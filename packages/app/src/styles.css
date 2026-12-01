@@ -4331,3 +4331,12 @@ body,
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+
+/* Font picker: each name in its own face. Rows out of view skip layout, so
+   only the fonts on screen load while the list scrolls. */
+.font-option {
+  font-size: 14px;
+  line-height: 1.35;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 30px;
+}

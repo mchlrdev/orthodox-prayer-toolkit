@@ -1,6 +1,6 @@
 import {
   DEFAULT_COLUMN_WIDTH,
-  isColumnWidth,
+  readColumnWidth,
   readVariantFonts,
   type ColumnWidth,
   type VariantFonts,
@@ -61,7 +61,7 @@ function readPrefs(): AppearancePrefs {
           ? DEFAULT_EDITOR_FONT_SIZE
           : obj.editorFontSize,
       ),
-      columnWidth: isColumnWidth(obj.columnWidth) ? obj.columnWidth : DEFAULT_COLUMN_WIDTH,
+      columnWidth: readColumnWidth(obj.columnWidth),
       variantFonts: readVariantFonts(obj.variantFonts),
     };
   } catch {

@@ -23,7 +23,14 @@ import { agentPrompt, type AgentAccess } from "../agentTools/useAgentAccess";
 import { BuiltInModelSection } from "./BuiltInModelSection";
 import { LanguageFontsSection } from "./LanguageFontsSection";
 import type { IndexedVariant, Prayer } from "@orthodox-prayer-toolkit/core";
-import type { ColumnWidth, VariantFonts } from "../languageFontPrefs";
+import {
+  COLUMN_WIDTH_MAX,
+  COLUMN_WIDTH_MIN,
+  COLUMN_WIDTH_STEP,
+  columnWidthLabel,
+  type ColumnWidth,
+  type VariantFonts,
+} from "../languageFontPrefs";
 import {
   EDITOR_FONT_SIZE_MAX,
   EDITOR_FONT_SIZE_MIN,
@@ -232,18 +239,22 @@ export function AppSettingsModal({
               </Stack>
 
               <Stack gap={6}>
-                <Text size="sm" fw={600}>
-                  Maximum column width
-                </Text>
-                <SegmentedControl
-                  fullWidth
+                <Group justify="space-between">
+                  <Text size="sm" fw={600}>
+                    Maximum column width
+                  </Text>
+                  <Text size="sm" c="dimmed">
+                    {columnWidthLabel(columnWidth)}
+                  </Text>
+                </Group>
+                <Slider
+                  aria-label="Maximum column width"
+                  min={COLUMN_WIDTH_MIN}
+                  max={COLUMN_WIDTH_MAX}
+                  step={COLUMN_WIDTH_STEP}
                   value={columnWidth}
-                  onChange={(v) => onColumnWidthChange(v as ColumnWidth)}
-                  data={[
-                    { label: "Narrow", value: "narrow" },
-                    { label: "Medium", value: "medium" },
-                    { label: "Wide", value: "wide" },
-                  ]}
+                  onChange={onColumnWidthChange}
+                  label={null}
                 />
               </Stack>
             </Stack>
