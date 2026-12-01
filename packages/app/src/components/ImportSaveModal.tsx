@@ -12,6 +12,8 @@ import {
 import {
   freePrayerId,
   prayerIdFromTitle,
+  prayerIdKey,
+  prayerIdProblem,
   type DraftPrayerMeta,
   type DraftVariant,
   type ImportDraft,
@@ -35,8 +37,6 @@ type Props = {
   onClose: () => void;
   onSave: (input: ImportSaveInput) => void;
 };
-
-const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Title, file name and metadata; refuses an id the library already has. */
 export function ImportSaveModal({
@@ -94,12 +94,12 @@ export function ImportSaveModal({
   }, [opened]);
 
   const fileId = idTouched ? id : prayerIdFromTitle(title);
-  const taken = fileId !== "" && takenIds.has(fileId);
+  const taken = fileId !== "" && [...takenIds].some((t) => prayerIdKey(t) === prayerIdKey(fileId));
   const idError =
     fileId === ""
       ? null
-      : !ID_PATTERN.test(fileId)
-        ? "Lowercase letters, digits and single hyphens only."
+      : prayerIdProblem(fileId)
+        ? prayerIdProblem(fileId)
         : taken
           ? "Already in the library. Nothing is overwritten."
           : null;

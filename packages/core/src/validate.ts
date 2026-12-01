@@ -1,4 +1,5 @@
 import Ajv2020, { type ErrorObject } from "ajv/dist/2020.js";
+import { PRAYER_ID_PATTERN, prayerIdProblem } from "./library.js";
 import addFormats from "ajv-formats";
 import prayerSchema from "../schema/prayer.schema.json";
 import {
@@ -65,6 +66,12 @@ function checkInline(
 
 function semanticChecks(prayer: Prayer): ValidationError[] {
   const errors: ValidationError[] = [];
+
+  // The schema pattern covers the characters; this adds Windows' reserved names.
+  if (typeof prayer.id === "string" && PRAYER_ID_PATTERN.test(prayer.id)) {
+    const problem = prayerIdProblem(prayer.id);
+    if (problem) errors.push({ path: "/id", message: problem });
+  }
 
   const declared = new Set<string>();
   for (const [i, def] of (prayer.kinds ?? []).entries()) {

@@ -9,6 +9,9 @@ import {
   exportVariant,
   filenameMatchesId,
   findIdCollisions,
+  freePrayerId,
+  isValidPrayerId,
+  prayerIdProblem,
   indexKinds,
   indexVariants,
   isLibraryManifest,
@@ -1240,6 +1243,42 @@ describe("library helpers", () => {
     expect(collisions).toEqual([
       { id: "foo", paths: ["a/foo.json", "b/foo.json"] },
     ]);
+  });
+
+  it("treats ids that differ only in case as one file", () => {
+    const collisions = findIdCollisions([
+      { path: "Vater Unser.json", id: "Vater Unser" },
+      { path: "sub/vater unser.json", id: "vater unser" },
+    ]);
+    expect(collisions).toEqual([
+      { id: "Vater Unser", paths: ["Vater Unser.json", "sub/vater unser.json"] },
+    ]);
+    expect(freePrayerId("Vater Unser", ["vater unser"])).toBe("Vater Unser-2");
+  });
+
+  it("accepts spaces, underscores and capitals in prayer ids", () => {
+    for (const id of ["vater-unser", "Vater Unser", "tropar_ton_5", "A", "2024 Ostern"]) {
+      expect(prayerIdProblem(id)).toBeNull();
+    }
+    for (const id of ["", " lead", "trail ", "-x", "x_", "a/b", "ä", "x.y", "a".repeat(121)]) {
+      expect(isValidPrayerId(id)).toBe(false);
+    }
+    expect(prayerIdProblem("CON")).toMatch(/reserved/);
+    expect(prayerIdProblem("con")).toMatch(/reserved/);
+    expect(prayerIdProblem("console")).toBeNull();
+  });
+
+  it("validates a prayer whose id has spaces, but not a reserved one", () => {
+    const prayer = (id: string) => ({
+      id,
+      type: "prayer",
+      variants: [{ lang: "en", variant: "std", title: "T", license: "unknown", source: "draft" }],
+      structure: [{ id: "b1", kind: "verse", translations: [{ lang: "en", variant: "std", text: "x" }] }],
+    });
+    expect(validate(prayer("Our Father_2")).ok).toBe(true);
+    const bad = validate(prayer("nul"));
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.errors.map((e) => e.path)).toEqual(["/id"]);
   });
 
   it("checks filename matches id", () => {

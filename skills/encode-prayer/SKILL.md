@@ -19,7 +19,7 @@ Always emit a markdown `json` fence so the prayer can be copied. Agents may also
 
 1. **Read the entire source**, first line through last. The page title becomes `variants[].title`. The first rubric or spoken line after the title is the first block — encode it. Completion: every paragraph of the source is encoded or deliberately left out as not part of the prayer (see **Role**); no empty `text` / `lines`.
 2. **Outline by role** (see below). Show it before JSON unless the user said to skip questions.
-3. **Encode one prayer object.** One source page is one file. Filename `{id}.json` (`id` kebab-case: `^[a-z0-9]+(?:-[a-z0-9]+)*$`).
+3. **Encode one prayer object.** One source page is one file. Filename `{id}.json` (`id`: kebab-case preferred, e.g. `vater-unser`; letters, digits, spaces, `_` and `-` are allowed, see `docs/prayer-format.md`).
 
 ## Shape
 
