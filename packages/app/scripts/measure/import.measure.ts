@@ -56,6 +56,8 @@ it("first draft on the test set", async () => {
   /** Model kind decisions by confidence: [right, all] per 0.1 bucket (calibration for UNCERTAIN_BELOW). */
   const buckets = new Map<number, [number, number]>();
   const structureLog: string[] = [];
+  /** Role answers "not part of the prayer", with whether the block is in the expected prayer. */
+  const excludeLog: string[] = [];
   const total = { blocks: 0, found: 0, merged: 0, cut: 0, joins: 0, joinHits: 0, level: 0, kind: 0, speakers: 0, speakerHits: 0, notes: 0, noteHits: 0, noise: 0, titles: 0, titleHits: 0, ms: 0 };
 
   await withModel(async (runtime) => {
@@ -87,6 +89,16 @@ it("first draft on the test set", async () => {
           draft = r.draft;
         },
         signal: new AbortController().signal,
+        perPrompt: process.env.PER_PROMPT ? Number(process.env.PER_PROMPT) : undefined,
+        onAnswer: (batch, item, p) => {
+          if (batch.kind !== "role") return;
+          const at = batch.options.findIndex((o) => o.id === "exclude");
+          const best = p.indexOf(Math.max(...p));
+          if (best !== at) return;
+          const second = batch.options[p.map((v, i) => (i === at ? -1 : v)).indexOf(Math.max(...p.filter((_, i) => i !== at)))]!.id;
+          const wantedHere = expected.structure.some((b) => norm(textOf(b, expected)) === norm(item.text.replace(/^\([^)]*\) /, "")));
+          excludeLog.push(`- ${wantedHere ? "**in the prayer**" : "noise"} ${p[at]!.toFixed(2)} (next: ${second}) ${file}: ${item.text.slice(0, 90)}`);
+        },
       });
       const ms = Date.now() - started;
       const got = importDraftToPrayer(draft);
@@ -196,7 +208,7 @@ it("first draft on the test set", async () => {
     .map(([k, [ok, n]]) => `| ${(k / 10).toFixed(1)}–${((k + 1) / 10).toFixed(1)} | ${n} | ${pct(ok, n)} |`)
     .join("\n");
   console.log(`\nCalibration (model kind decisions)\n${calibration}`);
-  const report = `# First draft ${stamp()}\n\nSource mode: ${process.env.SOURCE ?? "raw"}\n\n${summary}\n\n## Joins by the reader\n\n${structureLog.join("\n") || "none"}\n\n## Calibration (model kind decisions)\n\n| confidence | decisions | right |\n|---|---|---|\n${calibration}\n\n| prayer | blocks | found | merged | kind | speaker | inline | noise | title | time |\n|---|---|---|---|---|---|---|---|---|---|\n${rows.join("\n")}\n\n${details.join("\n")}`;
+  const report = `# First draft ${stamp()}\n\nSource mode: ${process.env.SOURCE ?? "raw"}\n\n${summary}\n\nPer prompt: ${process.env.PER_PROMPT ?? 40}\n\n## Joins by the reader\n\n${structureLog.join("\n") || "none"}\n\n## Excluded by the model\n\n${excludeLog.join("\n") || "none"}\n\n## Calibration (model kind decisions)\n\n| confidence | decisions | right |\n|---|---|---|\n${calibration}\n\n| prayer | blocks | found | merged | kind | speaker | inline | noise | title | time |\n|---|---|---|---|---|---|---|---|---|---|\n${rows.join("\n")}\n\n${details.join("\n")}`;
   console.log(`\n${summary}\n${writeReport(`import-${stamp()}.md`, report)}`);
   if (existsSync(join(TESTSET, "reports"))) return;
 });

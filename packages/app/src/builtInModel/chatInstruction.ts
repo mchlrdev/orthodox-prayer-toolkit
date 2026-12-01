@@ -84,9 +84,12 @@ const ANSWER_SYSTEM =
 const EDIT_SYSTEM =
   "You change one paragraph of a liturgical text exactly as the instruction says and nothing else. Keep every other word, spelling and punctuation. Reply with the changed paragraph only, no quotes, no explanation.";
 
-async function decide(runtime: DecisionRuntime, batch: DecisionBatch, signal: AbortSignal): Promise<number[][]> {
+/** Blocks per prompt when deciding which blocks an instruction applies to (the measurement changes it). */
+export const chatTuning = { targetsPerPrompt: 40 };
+
+async function decide(runtime: DecisionRuntime, batch: DecisionBatch, signal: AbortSignal, perPrompt = 40): Promise<number[][]> {
   const answers: number[][] = [];
-  for (const prompt of decisionPrompts(batch, 40)) {
+  for (const prompt of decisionPrompts(batch, perPrompt)) {
     await runtime.decide(batch, prompt, (i, p) => (answers[i] = p), signal);
   }
   return answers;
@@ -503,6 +506,6 @@ export async function runInstruction(options: {
 /** One Decision per block: does the instruction apply to it? */
 async function decidedTargets(instruction: string, all: Target[], runtime: DecisionRuntime, signal: AbortSignal): Promise<Target[]> {
   const batch = targetBatch(instruction, all.map((t) => ({ block: t.block, text: t.text })));
-  const answers = await decide(runtime, batch, signal);
+  const answers = await decide(runtime, batch, signal, chatTuning.targetsPerPrompt);
   return all.filter((_, i) => (answers[i]?.[0] ?? 0) >= 0.5);
 }

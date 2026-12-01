@@ -161,6 +161,16 @@ describe("cutting and joining paragraphs by rule", () => {
   it("the reader cuts a genre label off its text", () => {
     expect(lineSplitOffsets("Troparion, 4. Ton\nDein Märtyrer, o Herr")).toEqual([18]);
     expect(lineSplitOffsets("Herr, erbarme Dich\nPsalm 50\nErbarme Dich meiner")).toEqual([19, 28]);
+  });
+
+  it("splits a line in capitals from running text", () => {
+    expect(lineSplitOffsets("Ο ΚΑΝΩΝ\nᾨδὴ α´. Ἦχος β´.")).toEqual([8]);
+    expect(lineSplitOffsets("SECOND PRAYER FOR THE FAITHFUL\nPRIEST (in a low voice)")).toEqual([31]);
+    expect(lineSplitOffsets("and to the ages of ages.\nLITANY OF COMPLETION\nLet us complete")).toEqual([25, 46]);
+    // One capital word, or capitals on both sides, stay together.
+    expect(lineSplitOffsets("Ehre sei dem Vater\nAMEN.")).toEqual([]);
+    expect(lineSplitOffsets("THE DIVINE LITURGY OF\nST. JOHN CHRYSOSTOM")).toEqual([]);
+    expect(lineSplitOffsets("6. Dezember (19. Dezember): GEDÄCHTNIS DES HEILIGEN NIKOLAUS, DES\nERZBISCHOFS VON MYRA")).toEqual([]);
     expect(lineSplitOffsets("Heiliger Gott\nHeiliger Starker")).toEqual([]);
     const d = start("Troparion, 4. Ton\nDein Märtyrer, o Herr");
     const read = applyImportOps(d, readerRuleOps(d), { by: "reader" });

@@ -80,6 +80,10 @@ export async function runFirstDraft(options: {
   memory?: LibraryMemory;
   /** Apply the reader's fixed rules first (default; off when the caller did, see {@link applyReaderRules}). */
   readerRules?: boolean;
+  /** Items per prompt (measurement only; the app keeps the default). */
+  perPrompt?: number;
+  /** Every answer with its probabilities, in option order (measurement only). */
+  onAnswer?: (batch: DecisionBatch, item: DecisionItem, probabilities: number[]) => void;
 }): Promise<void> {
   const { runtime, current, apply, onProgress, signal, only, memory } = options;
   if (options.readerRules !== false && !only) {
@@ -95,7 +99,7 @@ export async function runFirstDraft(options: {
   let done = 0;
 
   async function ask(batch: DecisionBatch, onAnswer?: (item: DecisionItem, choice: string) => void) {
-    for (const prompt of decisionPrompts(batch, 40)) {
+    for (const prompt of decisionPrompts(batch, options.perPrompt ?? 40)) {
       if (signal.aborted) return;
       onProgress?.({ done, total, pending: batch.items[prompt.first]?.block ?? null });
       await runtime.decide(
@@ -107,6 +111,7 @@ export async function runFirstDraft(options: {
           if (!draft || !item || signal.aborted) return;
           const step = decisionStep(draft, batch, item, probabilities);
           if (step) apply(step);
+          options.onAnswer?.(batch, item, probabilities);
           let best = 0;
           for (let k = 1; k < probabilities.length; k++) if (probabilities[k]! > probabilities[best]!) best = k;
           onAnswer?.(item, batch.options[best]!.id);

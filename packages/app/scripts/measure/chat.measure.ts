@@ -18,7 +18,7 @@ import { it } from "vitest";
 import { applyImportOps, groupSkips, readText, suggestTitle, type ChatTurn } from "@orthodox-prayer-toolkit/core";
 import { callTool } from "../../src/agentTools/toolDirectory";
 import { changeLines } from "../../src/builtInModel/changeLines";
-import { runInstruction } from "../../src/builtInModel/chatInstruction";
+import { chatTuning, runInstruction } from "../../src/builtInModel/chatInstruction";
 import { runFirstDraft } from "../../src/builtInModel/firstDraft";
 import { segmentIndex } from "../../src/importDraft/sourceView";
 import { memoryHost } from "../../tests/fixtures/memoryToolHost";
@@ -33,6 +33,7 @@ type Scenario = {
 };
 
 it("chat scenarios", async () => {
+  if (process.env.PER_PROMPT) chatTuning.targetsPerPrompt = Number(process.env.PER_PROMPT);
   const only = process.env.ONLY?.split(",").map((s) => s.trim()).filter(Boolean);
   const dir = join(TESTSET, process.env.CHATDIR ?? "chat");
   const names = readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => f.replace(/\.json$/, "")).filter((n) => !only || only.includes(n)).sort();
@@ -105,7 +106,7 @@ it("chat scenarios", async () => {
         );
         console.log(`${name} › ${message.text}\n  → ${reply.split("\n").join("\n    ")}`);
       }
-      console.log(writeReport(`chat-${name}-${stamp()}.md`, out.join("\n")));
+      console.log(writeReport(`chat-${name}-pp${chatTuning.targetsPerPrompt}-${stamp()}.md`, out.join("\n")));
       void callTool;
       void applyImportOps;
     }
