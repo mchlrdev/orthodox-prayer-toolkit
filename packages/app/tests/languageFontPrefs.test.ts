@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Prayer } from "@orthodox-prayer-toolkit/core";
-import { columnWidthCss, readVariantFonts, variantFontCss, variantSamples } from "../src/languageFontPrefs";
+import { columnWidthCss, columnWidthLabel, readColumnWidth, readVariantFonts, variantFontCss, variantSamples } from "../src/languageFontPrefs";
 import { parseVariantKey } from "../src/variant";
 
 describe("variantFontCss", () => {
@@ -93,6 +93,21 @@ describe("variantSamples", () => {
 
 describe("column width", () => {
   it("scales the width with the text", () => {
-    expect(columnWidthCss("narrow")).toBe("32em");
+    expect(columnWidthCss(32)).toBe("32em");
+  });
+
+  it("has no limit at the top of the slider", () => {
+    expect(columnWidthCss(100)).toBe("10000px");
+    expect(columnWidthLabel(100)).toBe("No limit");
+    expect(columnWidthLabel(40)).toBe("≈ 80 letters");
+  });
+
+  it("reads the old named steps and clamps numbers", () => {
+    expect(readColumnWidth("narrow")).toBe(32);
+    expect(readColumnWidth("wide")).toBe(64);
+    expect(readColumnWidth(3)).toBe(20);
+    expect(readColumnWidth(500)).toBe(100);
+    expect(readColumnWidth("x")).toBe(44);
+    expect(readColumnWidth(undefined)).toBe(44);
   });
 });

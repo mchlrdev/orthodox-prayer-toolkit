@@ -18,14 +18,16 @@ There is **no** top-level canonical `title`. Human-facing titles come from the a
 | Rule | Detail |
 |------|--------|
 | Filename | `{id}.json` |
-| `id` | Kebab-case slug: `^[a-z0-9]+(?:-[a-z0-9]+)*$` |
-| Rename | Changing `id` renames the file; collisions block save (no silent overwrite) |
+| `id` | ASCII letters, digits, spaces, `_` and `-`, starting and ending with a letter or digit, at most 120 characters: `^[A-Za-z0-9](?:[A-Za-z0-9 _-]{0,118}[A-Za-z0-9])?$`. Windows device names (`con`, `nul`, `com1` …) are refused. Kebab-case (`vater-unser`) stays the suggestion; `Vater Unser` and `tropar_ton_5` are valid too. |
+| Uniqueness | Ignoring case: macOS and Windows treat `Vater Unser.json` and `vater unser.json` as one file (`prayerIdKey`) |
+| Rename | Changing `id` renames the file; collisions block save (no silent overwrite). A change of case only goes through a temporary name |
+| Older apps | Up to 0.4.1 the id had to be kebab-case; those versions show a file with spaces, `_` or capitals as invalid |
 
 ## Top-level fields
 
 | Field | Required | Role |
 |-------|----------|------|
-| `id` | yes | Stable slug; must match filename |
+| `id` | yes | Stable name; must match filename |
 | `type` | yes | Genre slug (`prayer`, `troparion`, `kontakion`, …) — open string |
 | `variants` | yes | At least one language/edition entry |
 | `structure` | yes | At least one block |

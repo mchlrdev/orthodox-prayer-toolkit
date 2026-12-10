@@ -232,6 +232,39 @@ describe("persistPrayer folders and collisions", () => {
     expect(writeText).not.toHaveBeenCalled();
   });
 
+  it("blocks a rename onto an id that differs only in case", async () => {
+    const writeText = vi.fn(async () => undefined);
+    const api = fakeApi({ writeText });
+    const prayer = samplePrayer();
+    prayer.id = "Evening Prayer";
+    const result = await persistPrayer(api, "/lib", "morning.json", prayer, [
+      { path: "morning.json", id: "morning" },
+      { path: "evening prayer.json", id: "evening prayer" },
+    ]);
+    expect(result.ok).toBe(false);
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("changes only the case of a file name through a free name", async () => {
+    const writeText = vi.fn(async () => undefined);
+    const renameFile = vi.fn(async () => undefined);
+    const deleteFile = vi.fn(async () => undefined);
+    // A case-insensitive disk: the new name already "exists".
+    const api = fakeApi({ writeText, renameFile, deleteFile, exists: async () => true });
+    const prayer = samplePrayer();
+    prayer.id = "Morning";
+    const result = await persistPrayer(api, "/lib", "sub/morning.json", prayer, [
+      { path: "sub/morning.json", id: "morning" },
+    ]);
+    expect(result).toEqual({ ok: true, path: "sub/Morning.json" });
+    const [first, second] = renameFile.mock.calls as unknown as [string, string, string][];
+    expect(first?.[1]).toBe("sub/morning.json");
+    expect(second?.[2]).toBe("sub/Morning.json");
+    expect(first?.[2]).toBe(second?.[1]);
+    expect(writeText.mock.calls[0]?.[1]).toBe("sub/Morning.json");
+    expect(deleteFile).not.toHaveBeenCalled();
+  });
+
   it("does not overwrite a file that appears during the rename", async () => {
     const writeText = vi.fn(async () => undefined);
     const deleteFile = vi.fn(async () => undefined);

@@ -29,6 +29,39 @@ export function prayerFilename(id: string): string {
 }
 
 /**
+ * Prayer id (= file name without `.json`): ASCII letters, digits, spaces,
+ * `_` and `-`; starts and ends with a letter or digit; at most 120 characters.
+ * Kept to ASCII so names survive every file system unchanged (macOS stores
+ * accents decomposed). Same as the schema's `id` pattern.
+ */
+export const PRAYER_ID_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9 _-]{0,118}[A-Za-z0-9])?$/;
+
+/** Windows refuses these as file names, with or without an extension. */
+const RESERVED_FILE_NAMES = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+
+/** Why `id` cannot be a prayer file name, or null when it can. */
+export function prayerIdProblem(id: string): string | null {
+  if (id === "") return "Required";
+  if (!PRAYER_ID_PATTERN.test(id)) {
+    return "Letters, digits, spaces, _ and - only; start and end with a letter or digit.";
+  }
+  if (RESERVED_FILE_NAMES.test(id)) return `“${id}” is reserved by Windows.`;
+  return null;
+}
+
+export function isValidPrayerId(id: string): boolean {
+  return prayerIdProblem(id) === null;
+}
+
+/**
+ * Comparison key for prayer ids: macOS and Windows treat `Vater Unser.json`
+ * and `vater unser.json` as one file, so ids are unique ignoring case.
+ */
+export function prayerIdKey(id: string): string {
+  return id.toLowerCase();
+}
+
+/**
  * Prayer id suggested for a title: lowercase ASCII letters and digits joined
  * by "-" (accents dropped). Empty when the title has no such characters.
  */
@@ -42,34 +75,35 @@ export function prayerIdFromTitle(title: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** `id` when free, else the first free `id-2`, `id-3`, … */
+/** `id` when free, else the first free `id-2`, `id-3`, … (case ignored, see `prayerIdKey`). */
 export function freePrayerId(id: string, taken: Iterable<string>): string {
-  const used = new Set(taken);
-  if (!used.has(id)) return id;
+  const used = new Set([...taken].map(prayerIdKey));
+  if (!used.has(prayerIdKey(id))) return id;
   for (let n = 2; ; n++) {
     const next = `${id}-${n}`;
-    if (!used.has(next)) return next;
+    if (!used.has(prayerIdKey(next))) return next;
   }
 }
 
 /**
- * Detect duplicate ids and id/filename mismatches.
+ * Detect duplicate ids (case ignored, see `prayerIdKey`).
  * `entries` maps relative path → prayer id (from file contents when parseable).
  */
 export function findIdCollisions(
   entries: Array<{ path: string; id: string | null }>,
 ): IdCollision[] {
-  const byId = new Map<string, string[]>();
+  const byId = new Map<string, { id: string; paths: string[] }>();
   const collisions: IdCollision[] = [];
 
   for (const entry of entries) {
     if (entry.id === null) continue;
-    const list = byId.get(entry.id) ?? [];
-    list.push(entry.path);
-    byId.set(entry.id, list);
+    const key = prayerIdKey(entry.id);
+    const list = byId.get(key) ?? { id: entry.id, paths: [] };
+    list.paths.push(entry.path);
+    byId.set(key, list);
   }
 
-  for (const [id, paths] of byId) {
+  for (const { id, paths } of byId.values()) {
     if (paths.length > 1) {
       collisions.push({ id, paths: [...paths].sort() });
     }

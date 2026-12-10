@@ -189,6 +189,10 @@ export {
   prayerFilename,
   prayerIdFromTitle,
   freePrayerId,
+  isValidPrayerId,
+  prayerIdKey,
+  prayerIdProblem,
+  PRAYER_ID_PATTERN,
 } from "./library.js";
 
 export {

@@ -1,8 +1,9 @@
 import { Button, Group, Modal, Select, Stack, Text } from "@mantine/core";
-import type {
-  KindTemplate,
-  Prayer,
-  VariantMeta,
+import {
+  isValidPrayerId,
+  type KindTemplate,
+  type Prayer,
+  type VariantMeta,
 } from "@orthodox-prayer-toolkit/core";
 import { patchVariantMeta } from "../prayerEdit";
 import { PrayerBasicsFields } from "./PrayerBasicsFields";
@@ -58,7 +59,7 @@ export function NewPrayerModal({
   onTemplateChange,
 }: Props) {
   const first = prayer.variants[0];
-  const idOk = prayer.id.trim().length > 0;
+  const idOk = isValidPrayerId(prayer.id);
 
   const updateFirstVariant = (patch: Partial<VariantMeta>) => {
     const next = patchVariantMeta(prayer, 0, patch);

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Group, NumberInput, Textarea, TextInput, Stack } from "@mantine/core";
-import type { Prayer } from "@orthodox-prayer-toolkit/core";
+import { prayerIdProblem, type Prayer } from "@orthodox-prayer-toolkit/core";
 import { useSettingsDraft } from "./useSettingsDraft";
 
 type Props = {
@@ -65,7 +65,8 @@ export function PrayerBasicsFields({
       <TextInput
         label="File name"
         {...idDraft}
-        error={idDraft.value.trim().length > 0 ? undefined : "Required"}
+        description="Letters, digits, spaces, _ and -"
+        error={prayerIdProblem(idDraft.value) ?? undefined}
         data-autofocus={autoFocusId || undefined}
       />
       <Textarea

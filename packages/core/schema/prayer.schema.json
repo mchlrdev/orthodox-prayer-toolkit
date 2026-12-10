@@ -13,8 +13,8 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-      "description": "Stable slug; filename must be {id}.json"
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9 _-]{0,118}[A-Za-z0-9])?$",
+      "description": "Stable name; filename must be {id}.json. ASCII letters, digits, spaces, _ and -; unique ignoring case"
     },
     "type": {
       "type": "string",

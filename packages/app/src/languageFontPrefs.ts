@@ -7,19 +7,39 @@ import { parseVariantKey, variantKey } from "./variant";
  * Prayer JSON, styles.json or an export.
  */
 
-export type ColumnWidth = "narrow" | "medium" | "wide";
+/**
+ * Maximum column width in em of the editor text size, so the line length
+ * stays when the text grows. `COLUMN_WIDTH_MAX` means no limit.
+ */
+export type ColumnWidth = number;
 
-export const DEFAULT_COLUMN_WIDTH: ColumnWidth = "medium";
+export const COLUMN_WIDTH_MIN = 20;
+export const COLUMN_WIDTH_MAX = 100;
+export const COLUMN_WIDTH_STEP = 2;
+export const DEFAULT_COLUMN_WIDTH: ColumnWidth = 44;
 
-/** In em of the editor text size, so the line length stays when the text grows. */
-const COLUMN_WIDTH_EM: Record<ColumnWidth, number> = { narrow: 32, medium: 44, wide: 64 };
+/** The three steps before the slider (0.4.1). */
+const OLD_COLUMN_WIDTHS: Record<string, number> = { narrow: 32, medium: 44, wide: 64 };
 
-export function columnWidthCss(width: ColumnWidth): string {
-  return `${COLUMN_WIDTH_EM[width]}em`;
+/** A stored width, clamped; the old named steps become their em value. */
+export function readColumnWidth(value: unknown): ColumnWidth {
+  const n = typeof value === "string" ? OLD_COLUMN_WIDTHS[value] : value;
+  if (typeof n !== "number" || !Number.isFinite(n)) return DEFAULT_COLUMN_WIDTH;
+  return Math.min(COLUMN_WIDTH_MAX, Math.max(COLUMN_WIDTH_MIN, Math.round(n)));
 }
 
-export function isColumnWidth(value: unknown): value is ColumnWidth {
-  return value === "narrow" || value === "medium" || value === "wide";
+export function isUnlimitedColumnWidth(width: ColumnWidth): boolean {
+  return width >= COLUMN_WIDTH_MAX;
+}
+
+export function columnWidthCss(width: ColumnWidth): string {
+  // Wider than any screen: the layout's centering margin falls back to its nudge.
+  return isUnlimitedColumnWidth(width) ? "10000px" : `${width}em`;
+}
+
+/** Shown beside the slider: an em is about two letters of running text. */
+export function columnWidthLabel(width: ColumnWidth): string {
+  return isUnlimitedColumnWidth(width) ? "No limit" : `≈ ${width * 2} letters`;
 }
 
 export type VariantFont = {

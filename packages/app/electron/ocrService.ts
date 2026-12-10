@@ -73,6 +73,15 @@ export function linesOf(blocks: readonly TesseractBlock[] | null | undefined): R
   return out;
 }
 
+/**
+ * The Church Slavonic pack writes a dash between syllables, and a word broken
+ * at the line end, as "_": made a hyphen, so the layout rejoins broken words.
+ */
+export function slavonicDashes(line: RecognizedLine): RecognizedLine {
+  const dash = (text: string) => text.replace(/_/g, "-");
+  return { ...line, text: dash(line.text), words: line.words.map((w) => ({ ...w, text: dash(w.text) })) };
+}
+
 export function createOcrService(options: {
   root: string;
   fetch?: typeof fetch;
@@ -143,7 +152,8 @@ export function createOcrService(options: {
         if (cancelled()) throw new OcrCancelled();
         running.set(job, worker);
         const { data } = await worker.recognize(Buffer.from(image), {}, { blocks: true });
-        return linesOf((data as unknown as { blocks: TesseractBlock[] | null }).blocks);
+        const lines = linesOf((data as unknown as { blocks: TesseractBlock[] | null }).blocks);
+        return codes.includes("cu") ? lines.map(slavonicDashes) : lines;
       } catch (error) {
         throw cancelled() ? new OcrCancelled() : error;
       } finally {

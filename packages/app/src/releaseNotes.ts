@@ -12,6 +12,16 @@ export type ReleaseNotesEntry = { version: string; items: string[] };
  */
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
   {
+    version: "0.4.2",
+    items: [
+      "File names may have spaces, underscores and capitals (“Vater Unser”, “tropar_ton_5”)",
+      "The font list shows every installed font, each name in its own font",
+      "Maximum column width is a slider, from narrow to no limit",
+      "Scans in Church Slavonic read with their own language pack instead of the Russian one",
+      "Import cuts a heading set in capitals off the text above and below it",
+    ],
+  },
+  {
     version: "0.4.1",
     items: [
       "Built-in model moves to the CPU, in whole or in part, when the GPU has too little memory",

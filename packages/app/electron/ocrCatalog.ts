@@ -11,7 +11,15 @@ const DATA_VERSION = "1.0.0";
 const packUrl = (code: string) =>
   `https://cdn.jsdelivr.net/npm/@tesseract.js-data/${code}@${DATA_VERSION}/4.0.0_best_int/${code}.traineddata.gz`;
 
-type Pack = { code: string; name: string; sha256: string; size: number };
+type Pack = {
+  code: string;
+  name: string;
+  sha256: string;
+  size: number;
+  /** A pack from elsewhere than tessdata_best: its own address and version. */
+  url?: string;
+  version?: string;
+};
 
 const PACKS: Pack[] = [
   { code: "deu", name: "German", size: 1333102, sha256: "306c4280d0cbed46fbff727486bd43b92730181bae80f56941a091f363bdf28b" },
@@ -23,6 +31,18 @@ const PACKS: Pack[] = [
   { code: "ron", name: "Romanian", size: 1692160, sha256: "3c2f550b6369f43254adf637cfe1088c7b6faff3d0382555219315112a24582a" },
   { code: "ell", name: "Greek", size: 1324749, sha256: "e8a293abb398ec479176c1575aef24e2bacb0611c713f3fa996f97f0cd996fb3" },
   { code: "grc", name: "Ancient Greek", size: 1091626, sha256: "5900b2bf126da1d98f3d5aabeea871f3e7386323ee6292be069bc7ed2b6a15cf" },
+  // slavonic/church-slavonic-ocr v1.0 (MIT), converted to integer weights:
+  // the float release stops tesseract.js ("missing function DotProductSSE").
+  // Built by scripts/build-ocr-cu.mjs (also for a new upstream version) and
+  // mirrored as a release asset here. Writes a syllable dash as "_" (ocrService).
+  {
+    code: "cu",
+    name: "Church Slavonic",
+    size: 871653,
+    sha256: "507080d93dc9821efbf595dd50e78206d516d3dd0af5ccc9dcf7d9a1506d782b",
+    url: "https://github.com/mchlrdev/orthodox-prayer-toolkit/releases/download/ocr-cu-1.0/cu.traineddata.gz",
+    version: "1.0",
+  },
 ];
 
 export type OcrLanguage = { code: string; name: string };
@@ -36,7 +56,14 @@ export function ocrPackEntry(code: string): ModelEntry | null {
   return {
     id: `tesseract-${pack.code}`,
     name: pack.name,
-    version: DATA_VERSION,
-    files: [{ name: `${pack.code}.traineddata.gz`, url: packUrl(pack.code), sha256: pack.sha256, size: pack.size }],
+    version: pack.version ?? DATA_VERSION,
+    files: [
+      {
+        name: `${pack.code}.traineddata.gz`,
+        url: pack.url ?? packUrl(pack.code),
+        sha256: pack.sha256,
+        size: pack.size,
+      },
+    ],
   };
 }

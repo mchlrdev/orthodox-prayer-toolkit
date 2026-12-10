@@ -27,6 +27,11 @@ import {
 
 const UNCHANGED: VariantFont = { size: 100 };
 
+/** A font name as one quoted CSS family. */
+function fontFamilyCss(family: string): string {
+  return `"${family.replace(/["\\]/g, "")}"`;
+}
+
 type LocalFonts = () => Promise<{ family: string }[]>;
 
 /** Installed font families, or nothing where the platform will not list them; names can be typed too. */
@@ -85,7 +90,15 @@ function VariantFontRow({
         aria-label={`Font for ${label}`}
         placeholder="Prayer font"
         data={families}
-        limit={50}
+        maxDropdownHeight={280}
+        classNames={{ option: "font-option" }}
+        // Each name in its own face, as in Word; off-screen rows skip layout,
+        // so only the fonts scrolled into view are loaded.
+        renderOption={({ option }) => (
+          <span style={{ fontFamily: `${fontFamilyCss(option.value)}, var(--opt-prayer-font)` }}>
+            {option.value}
+          </span>
+        )}
         value={font.family ?? ""}
         onFocus={onFontsFocus}
         onChange={(family) => {
@@ -114,7 +127,7 @@ function VariantFontRow({
           dir="auto"
           lang={variant.lang}
           style={{
-            fontFamily: font.family ? `"${font.family.replace(/["\\]/g, "")}", var(--opt-prayer-font)` : undefined,
+            fontFamily: font.family ? `${fontFamilyCss(font.family)}, var(--opt-prayer-font)` : undefined,
             fontSize: `calc(var(--opt-editor-font-size) * ${font.size / 100})`,
           }}
         >

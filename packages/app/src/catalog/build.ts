@@ -3,6 +3,7 @@ import {
   findIdCollisions,
   indexKinds,
   indexVariants,
+  isValidPrayerId,
   migratePrayer,
   rawPrayerKinds,
   resolveDisplayTitle,
@@ -14,8 +15,6 @@ import {
 } from "@orthodox-prayer-toolkit/core";
 import type { CatalogEntry, LibraryCatalog } from "./types";
 
-/** Prayer `id` pattern from the schema — used for stub ids from filenames. */
-const PRAYER_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function parseJsonSafe(text: string): unknown | null {
   try {
@@ -55,7 +54,7 @@ export function stubIdFromPath(path: string): string | null {
   const base = path.replace(/\\/g, "/").split("/").pop() ?? path;
   if (!base.endsWith(".json")) return null;
   const stem = base.slice(0, -".json".length);
-  return PRAYER_ID_RE.test(stem) ? stem : null;
+  return isValidPrayerId(stem) ? stem : null;
 }
 
 export function stubEntry(path: string): CatalogEntry {

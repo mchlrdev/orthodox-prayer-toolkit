@@ -2,6 +2,7 @@ import {
   normalizeFormatVersion,
   normalizePrayerVariants,
   prayerFilename,
+  prayerIdKey,
   validate,
   type Prayer,
 } from "@orthodox-prayer-toolkit/core";
@@ -52,13 +53,22 @@ export async function persistPrayer(
     }
     const targetPath = folder + targetName;
     const clash = catalogEntries.find(
-      (e) => e.id === prayer.id && e.path !== path,
+      (e) => e.id !== null && prayerIdKey(e.id) === prayerIdKey(prayer.id) && e.path !== path,
     );
     if (clash) {
       return {
         ok: false,
         message: `Id collision: “${prayer.id}” already exists as ${clash.path}.`,
       };
+    }
+    if (currentBase.toLowerCase() === targetName.toLowerCase()) {
+      // Only the case changes: macOS and Windows see one file, so a create
+      // would collide with itself. Rename through a free name, then write.
+      const temp = `${folder}.${Date.now()}-${currentBase}`;
+      await api.renameFile(libraryRoot, path, temp);
+      await api.renameFile(libraryRoot, temp, targetPath);
+      await api.writeText(libraryRoot, targetPath, content);
+      return { ok: true, path: targetPath };
     }
     if (!(await api.createText(libraryRoot, targetPath, content))) {
       return {

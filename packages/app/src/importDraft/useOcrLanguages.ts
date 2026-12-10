@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import type { OcrLanguageStatus } from "../../electron/preload";
 import { getToolkitApi, isBrowserDev } from "../api";
 
-/** Tesseract pack for a Variant language ("de", "cu-Cyrl" …); Church Slavonic reads with Russian for now. */
+/** Tesseract pack for a Variant language ("de", "cu-Cyrl" …). */
 const PACK_FOR: Record<string, string> = {
   de: "deu",
   en: "eng",
   ru: "rus",
-  cu: "rus",
+  cu: "cu",
   uk: "ukr",
   sr: "srp",
   bg: "bul",

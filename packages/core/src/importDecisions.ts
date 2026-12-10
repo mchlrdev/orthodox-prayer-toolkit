@@ -411,12 +411,28 @@ const INSTRUCTION_START =
   /^(dann|danach|darauf|hierauf|anschließend|nun|und dann|der (priester|diakon|bischof|leser|chor|psalmist)|die (gläubigen|sänger)|then|after(wards)?|the (priest|deacon|reader|choir|people)|затем|потом|далее|и ныне|apoi|după aceea|preotul|diaconul)\b/iu;
 const SAYS = /(spricht|sagt|singt|liest|ruft|betet|says|sings|reads|exclaims|глаголет|поет|читает|zice|cântă)\b[^:]*:$/iu;
 
+const hasLower = (text: string) => /\p{Ll}/u.test(text);
+/** The last word is in capitals ("…: GEDÄCHTNIS DES HEILIGEN NIKOLAUS, DES"). */
+const endsInCaps = (text: string) => /\p{Lu}{2,}[^\p{L}]*$/u.test(text.trim()) && !/\p{Ll}[^\p{L}]*$/u.test(text.trim());
+
+/**
+ * A line set in capitals: two or more words, at least six cased letters and
+ * none in lower case ("Ο ΚΑΝΩΝ", "LITANY OF COMPLETION"). One capital word
+ * ("AMEN.") stays with its text.
+ */
+function capsHeading(line: string): boolean {
+  const text = line.trim();
+  if (hasLower(text) || text.split(/\s+/).filter((w) => /\p{Lu}/u.test(w)).length < 2) return false;
+  return (text.match(/\p{Lu}/gu) ?? []).length >= 6;
+}
+
 /**
  * Where one paragraph of the page holds several blocks (lines joined by
  * <br>): before a line with a known speaker label, before a line that is
  * an instruction ("Anschließend liest …", "Then the priest …"), after an
- * instruction ending in a colon ("… spricht vor den königlichen Türen:"), and
- * around a genre label on a line of its own.
+ * instruction ending in a colon ("… spricht vor den königlichen Türen:"),
+ * around a genre label on a line of its own, and between a line in capitals
+ * and a line in ordinary case.
  */
 export function lineSplitOffsets(text: string): number[] {
   const out: number[] = [];
@@ -432,7 +448,11 @@ export function lineSplitOffsets(text: string): number[] {
         (SAYS.test(prev) && !speakerLabelAt(prev)) ||
         // "Troparion, 4. Ton" / "Psalm 50" on a line of its own names what follows.
         readerKindOf(line) === "heading" ||
-        readerKindOf(prev) === "heading"
+        readerKindOf(prev) === "heading" ||
+        // "Ο ΚΑΝΩΝ" / "SECOND PRAYER FOR THE FAITHFUL" above or below running text.
+        // Not when the line above ends in capitals: the heading runs on ("…, DES" / "ERZBISCHOFS VON MYRA").
+        (capsHeading(line) !== capsHeading(prev) && hasLower(capsHeading(line) ? prev : line) &&
+          !(capsHeading(line) && endsInCaps(prev)))
       ) {
         out.push(at);
       }
