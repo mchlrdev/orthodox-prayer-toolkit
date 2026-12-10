@@ -220,6 +220,11 @@ type ChipProps = {
   /** Text direction of the cell: the chip floats to its inline start. */
   dir?: "ltr" | "rtl";
   onClick: () => void;
+  /**
+   * Shown only (print view, columns after the first): not clickable or
+   * focusable; clicks go to the text. The first column's chip opens the menu.
+   */
+  passive?: boolean;
 };
 
 /**
@@ -228,7 +233,7 @@ type ChipProps = {
  * serialize, split / join and the accent initial are untouched.
  */
 export const SpeakerChip = forwardRef<HTMLButtonElement, ChipProps>(
-  function SpeakerChip({ chip, name, fontSize, dir, onClick, ...rest }, ref) {
+  function SpeakerChip({ chip, name, fontSize, dir, onClick, passive, ...rest }, ref) {
     return (
       <button
         {...rest}
@@ -236,6 +241,9 @@ export const SpeakerChip = forwardRef<HTMLButtonElement, ChipProps>(
         type="button"
         className="speaker-chip"
         data-dir={dir === "rtl" ? "rtl" : undefined}
+        data-passive={passive ? "true" : undefined}
+        tabIndex={passive ? -1 : undefined}
+        aria-hidden={passive ? true : undefined}
         aria-label={`Speaker: ${name}`}
         title={name}
         style={{ fontSize }}
@@ -243,7 +251,7 @@ export const SpeakerChip = forwardRef<HTMLButtonElement, ChipProps>(
           // Keep the click off the block's "focus the text" handler.
           e.stopPropagation();
         }}
-        onClick={onClick}
+        onClick={passive ? undefined : onClick}
       >
         <span className="speaker-chip-pill">{chip}</span>
       </button>

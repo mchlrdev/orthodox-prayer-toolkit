@@ -37,6 +37,8 @@ import { otherGpus, type ModelDevice, type ModelDeviceInfo } from "./modelDevice
 import { systemGpus } from "./systemGpus";
 import { createOcrService, OcrCancelled } from "./ocrService";
 import { fetchSource } from "../sourceFetch";
+import { checkTypesetSource, MAX_OUTPUT_PROFILE } from "../typesetService";
+import { createTypesetProcess } from "./typesetProcess";
 import { nativeEditContextMenu } from "./nativeContextMenu";
 import { createTrustedRoots, type TrustedRoots } from "./trustedRoots";
 import { startMacUpdateInstall } from "./macUpdateInstall";
@@ -243,6 +245,26 @@ const modelProcess = createModelProcess(join(__dirname, "modelWorker.js"), (devi
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send("model:device", info);
   });
 });
+
+const typesetProcess = createTypesetProcess(join(__dirname, "typesetWorker.js"));
+
+/**
+ * The printer's output profile for PDF/X-4, chosen once (this computer). A
+ * copy lives in userData, so moving or deleting the original does not matter.
+ */
+type OutputProfile = { name: string };
+const outputProfileFile = () => join(app.getPath("userData"), "print-output-profile.json");
+const outputProfileData = () => join(app.getPath("userData"), "print-output-profile.icc");
+
+function readOutputProfile(): OutputProfile | null {
+  try {
+    const stored = JSON.parse(readFileSync(outputProfileFile(), "utf8")) as Partial<OutputProfile>;
+    if (typeof stored.name !== "string" || !existsSync(outputProfileData())) return null;
+    return { name: stored.name };
+  } catch {
+    return null;
+  }
+}
 
 function sendCommand(command: AppCommand): void {
   const win =
@@ -627,6 +649,74 @@ function registerIpc(): void {
     },
   );
 
+  ipcMain.handle("typeset:compile", (_evt, source: unknown) =>
+    typesetProcess.compile(checkTypesetSource(source)),
+  );
+  ipcMain.handle("typeset:pageSvg", (_evt, index: unknown, hash: unknown) => {
+    if (typeof index !== "number" || !Number.isInteger(index) || index < 0) {
+      throw new Error("Invalid page index");
+    }
+    if (hash !== undefined && (typeof hash !== "string" || !/^[0-9a-f]{32}$/.test(hash))) {
+      throw new Error("Invalid page hash");
+    }
+    return typesetProcess.pageSvg(index, hash);
+  });
+  // Print view closed: stop the engine so its memory is freed.
+  ipcMain.handle("typeset:close", () => {
+    typesetProcess.close();
+  });
+  // PDF/X-4 stays a development feature until its output passed an external
+  // preflight (docs/print-view.md); the menu is hidden in release builds.
+  const requirePdfx = () => {
+    if (app.isPackaged) throw new Error("PDF/X-4 output is not available in this version.");
+  };
+  ipcMain.handle("typeset:outputProfile", () => {
+    const profile = readOutputProfile();
+    return profile ? { name: profile.name } : null;
+  });
+  ipcMain.handle("typeset:pickOutputProfile", async (event) => {
+    requirePdfx();
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const options = {
+      title: "Choose the printer's output profile",
+      message: "The CMYK ICC profile your printer asks for (for example FOGRA39 or FOGRA51).",
+      properties: ["openFile" as const],
+      filters: [{ name: "ICC profile", extensions: ["icc", "icm"] }],
+    };
+    const picked = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    const path = picked.filePaths[0];
+    if (picked.canceled || !path) return readOutputProfile();
+    if (statSync(path).size > MAX_OUTPUT_PROFILE) throw new Error("This file is not an ICC colour profile.");
+    const bytes = new Uint8Array(readFileSync(path));
+    // The engine checks it is a CMYK printer profile and reads its name.
+    const { description } = await typesetProcess.inspectProfile(bytes);
+    const profile: OutputProfile = { name: description || basename(path).replace(/\.(icc|icm)$/i, "") };
+    writeFileSync(outputProfileData(), bytes);
+    writeFileSync(outputProfileFile(), JSON.stringify(profile));
+    return profile;
+  });
+  ipcMain.handle("typeset:savePdf", async (event, source: unknown, suggestedName: unknown, pdfx: unknown) => {
+    const text = checkTypesetSource(source);
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const name = typeof suggestedName === "string" && suggestedName ? suggestedName : "book";
+    let pdfOptions = {};
+    if (pdfx === true) {
+      requirePdfx();
+      if (!readOutputProfile()) throw new Error("Choose the printer's output profile first.");
+      // The engine checks the profile again before it writes PDF/X.
+      pdfOptions = { outputProfile: new Uint8Array(readFileSync(outputProfileData())) };
+    }
+    const options = {
+      title: pdfx === true ? "Save PDF/X-4" : "Save print PDF",
+      defaultPath: `${name.replace(/[\\/:*?"<>|]/g, "-")}${pdfx === true ? " (PDF-X4)" : ""}.pdf`,
+      filters: [{ name: "PDF", extensions: ["pdf"] }],
+    };
+    const picked = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
+    if (picked.canceled || !picked.filePath) return null;
+    // Exactly this source: the engine sets it and refuses when it has errors.
+    writeFileSync(picked.filePath, await typesetProcess.pdf(text, pdfOptions));
+    return picked.filePath;
+  });
   ipcMain.handle("import:fetchSource", async (_evt, url: unknown) => {
     if (typeof url !== "string") throw new Error("Invalid address");
     return fetchSource(url, (input, init) => net.fetch(String(input), init));
@@ -1330,6 +1420,7 @@ app.whenReady().then(() => {
 });
 
 app.on("will-quit", () => {
+  typesetProcess.stop();
   globalShortcut.unregisterAll();
   void stopAgentAccess();
   modelStore?.cancel();

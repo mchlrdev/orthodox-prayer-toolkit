@@ -17,6 +17,7 @@ Guides for people using or extending the Orthodox Prayer Toolkit, and for agents
 | Speak the domain language | [Glossary](glossary.md) |
 | Ship a desktop build | [Releasing](RELEASE.md) |
 | Plan Affinity / layout print | [Affinity bridge](affinity-bridge.md) |
+| Print a Prayer (Typst print view, PDF/X) | [Print view](print-view.md) |
 | Orient a coding agent | [../AGENTS.md](../AGENTS.md) |
 
 ## Product decisions
@@ -33,6 +34,7 @@ The **schema and file shape** in [prayer-format.md](prayer-format.md) are the so
 orthodox-prayer-toolkit/
   packages/core/     Pure TypeScript: schema, validate, export, styles
   packages/app/      Electron + React + Mantine editor
+  packages/typeset/  Print engine: Typst as a native addon (Rust)
   examples/          Dev sample library (not production content)
   docs/              This documentation
   skills/            Portable LLM ingest skill (`encode-prayer/SKILL.md`)

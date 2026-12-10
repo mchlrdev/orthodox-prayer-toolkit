@@ -17,6 +17,10 @@ files:
   - dist/**/*
   - dist-electron/**/*
   - package.json
+  # Print engine: ship the addon, loader and fonts only (not the Rust sources or
+  # the multi-GB cargo target folder).
+  - "!node_modules/@orthodox-prayer-toolkit/typeset/{target,src,scripts,bench-out,node_modules}/**"
+  - "!node_modules/@orthodox-prayer-toolkit/typeset/{Cargo.toml,Cargo.lock,build.rs}"
 
 asar: true
 # The Built-in model's runtime loads native binaries; they cannot run from inside the asar.
@@ -26,6 +30,8 @@ asarUnpack:
   # Tesseract runs its WebAssembly in a worker thread started from a file path.
   - node_modules/tesseract.js/**
   - node_modules/tesseract.js-core/**
+  # The print engine (Typst) is a native addon and loads its fonts from disk.
+  - node_modules/@orthodox-prayer-toolkit/typeset/**
 
 # electron-updater reads these from GitHub Releases (latest*.yml).
 publish:

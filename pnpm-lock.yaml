@@ -26,6 +26,9 @@ importers:
       '@orthodox-prayer-toolkit/core':
         specifier: workspace:*
         version: link:../core
+      '@orthodox-prayer-toolkit/typeset':
+        specifier: workspace:*
+        version: link:../typeset
       '@tabler/icons-react':
         specifier: ^3.31.0
         version: 3.46.0(react@19.2.8)
@@ -112,6 +115,15 @@ importers:
       typescript:
         specifier: ^5.8.2
         version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@26.2.0)(jiti@2.7.0)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(yaml@2.9.0)
+
+  packages/typeset:
+    devDependencies:
+      '@orthodox-prayer-toolkit/core':
+        specifier: workspace:*
+        version: link:../core
       vitest:
         specifier: ^3.0.9
         version: 3.2.7(@types/debug@4.1.13)(@types/node@26.2.0)(jiti@2.7.0)(jsdom@26.1.0(supports-color@7.2.0))(supports-color@7.2.0)(yaml@2.9.0)
@@ -1096,6 +1108,7 @@ packages:
   '@tinyhttp/content-disposition@2.2.4':
     resolution: {integrity: sha512-5Kc5CM2Ysn3vTTArBs2vESUt0AQiWZA86yc1TI3B+lxXmtEq133C1nxXNOgnzhrivdPZIh3zLj5gDnZjoLL5GA==}
     engines: {node: '>=12.17.0'}
+    deprecated: No longer maintained. Use content-disposition@3 instead.
 
   '@types/babel__core@7.20.5':
     resolution: {integrity: sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==}

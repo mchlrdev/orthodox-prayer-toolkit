@@ -27,6 +27,24 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # Print engine (Typst, Rust addon): its tests skip when it is not built.
+      # Version pinned in packages/typeset/rust-toolchain.toml.
+      - uses: dtolnay/rust-toolchain@1.99.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/typeset
+
+      - name: Build print engine
+        run: pnpm --filter @orthodox-prayer-toolkit/typeset build:addon
+
+      - name: Print engine unit tests (PDF/X)
+        working-directory: packages/typeset
+        run: cargo test --release --lib --locked
+
+      - name: Print engine third-party notices up to date
+        run: node packages/typeset/scripts/gen-notices.mjs --check
+
       # App typecheck resolves @orthodox-prayer-toolkit/core via packages/core/dist.
       - name: Build core
         run: pnpm --filter @orthodox-prayer-toolkit/core build

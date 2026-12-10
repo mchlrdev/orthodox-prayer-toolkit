@@ -368,3 +368,34 @@ export type {
   MemoryRuleStep,
   MemorySuggestion,
 } from "./libraryMemory.js";
+
+export {
+  buildPrintBook,
+  printAnchorKey,
+  parsePrintAnchorKey,
+  DEFAULT_PRINT_GEOMETRY,
+  DEFAULT_PRINT_FONT,
+  DEFAULT_PRINT_FONTS,
+  DEFAULT_RUBRIC,
+  PRINT_LINE_PITCH,
+  PRINT_TOP_EDGE_EM,
+  typstLangArgs,
+} from "./printBook.js";
+export {
+  printCells,
+  printTextLeft,
+  printSpreads,
+  printLinesBefore,
+  printLineAt,
+} from "./printLayout.js";
+export type { PrintAnchor, PrintCell, PrintCellRect, PrintPageLines } from "./printLayout.js";
+export { hyphenateText, hasHyphenationPatterns, SOFT_HYPHEN } from "./hyphenate.js";
+export type {
+  PrintBook,
+  PrintBookOptions,
+  PrintColumn,
+  PrintGeometry,
+  PrintLayoutGeometry,
+  PrintAnchorKey,
+  PrintSwatch,
+} from "./printBook.js";

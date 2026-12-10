@@ -16,6 +16,9 @@ export type { ModelDeviceInfo } from "./modelDevice";
 export type { OcrLanguageStatus, RecognizedLine } from "./ocrService";
 export type { GenerateRequest, ModelJobMessage } from "./modelWorker";
 
+export type { TypesetCompileResult } from "../typesetService";
+import type { TypesetCompileResult } from "../typesetService";
+
 export type CreateLibraryOptions = {
   name: string;
   /** Pretty-printed JSON body for manifest.json (including trailing newline). */
@@ -101,6 +104,25 @@ export type PrayerToolkitApi = {
   recognizeImage: (job: number, image: Uint8Array, languages: string[]) => Promise<RecognizedLine[] | null>;
   cancelRecognize: (job: number) => Promise<void>;
   onOcrProgress: (cb: (job: number, progress: number) => void) => () => void;
+  /** Print view: compile Typst source with the embedded engine. */
+  typesetCompile: (source: string) => Promise<TypesetCompileResult>;
+  /**
+   * SVG of one page of the last good compile (bleed included). With `hash`,
+   * rejects with "stale page" when the engine has since set it differently.
+   */
+  typesetPageSvg: (index: number, hash?: string) => Promise<string>;
+  /** Print view closed: the engine and its memory go away. */
+  typesetClose: () => Promise<void>;
+  /** The chosen printer output profile (PDF/X-4), or null. */
+  typesetOutputProfile: () => Promise<{ name: string } | null>;
+  /** Ask for the printer's CMYK .icc; the profile then in use (null: none). */
+  typesetPickOutputProfile: () => Promise<{ name: string } | null>;
+  /**
+   * Set `source` and save its PDF; the chosen path, or null when cancelled.
+   * Rejects when the source has errors. `pdfx`: PDF/X-4 with the chosen
+   * output profile.
+   */
+  typesetSavePdf: (source: string, suggestedName: string, pdfx: boolean) => Promise<string | null>;
   /** Fetch a web page for the import (http/https, size-capped). */
   fetchSource: (
     url: string,
@@ -174,6 +196,13 @@ const api: PrayerToolkitApi = {
   saveExport: (defaultName, content) =>
     ipcRenderer.invoke("dialog:saveExport", defaultName, content),
   pickPrayerJson: () => ipcRenderer.invoke("dialog:pickPrayerJson"),
+  typesetCompile: (source) => ipcRenderer.invoke("typeset:compile", source),
+  typesetPageSvg: (index, hash) => ipcRenderer.invoke("typeset:pageSvg", index, hash),
+  typesetClose: () => ipcRenderer.invoke("typeset:close"),
+  typesetOutputProfile: () => ipcRenderer.invoke("typeset:outputProfile"),
+  typesetPickOutputProfile: () => ipcRenderer.invoke("typeset:pickOutputProfile"),
+  typesetSavePdf: (source, suggestedName, pdfx) =>
+    ipcRenderer.invoke("typeset:savePdf", source, suggestedName, pdfx),
   fetchSource: (url: string) => ipcRenderer.invoke("import:fetchSource", url),
   setAgentAccess: (enabled) => ipcRenderer.invoke("agent:setEnabled", enabled),
   getAgentAccess: () => ipcRenderer.invoke("agent:status"),

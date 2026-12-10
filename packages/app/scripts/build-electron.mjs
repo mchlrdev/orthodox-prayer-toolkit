@@ -88,6 +88,24 @@ async function buildModelWorker() {
   });
 }
 
+async function buildTypesetWorker() {
+  console.log("[build-electron] print engine worker…");
+  await buildElectronEntry({
+    entry: resolve(appRoot, "electron/typesetWorker.ts"),
+    vite: {
+      root: appRoot,
+      build: {
+        outDir: "dist-electron",
+        emptyOutDir: false,
+        rollupOptions: {
+          // Native addon: shipped from node_modules (unpacked from the asar).
+          external: ["electron", "@orthodox-prayer-toolkit/typeset"],
+        },
+      },
+    },
+  });
+}
+
 async function buildPreload() {
   console.log("[build-electron] preload…");
   const config = withExternalBuiltins(
@@ -121,6 +139,7 @@ async function main() {
   await buildRenderer();
   await buildMain();
   await buildModelWorker();
+  await buildTypesetWorker();
   await buildPreload();
   console.log("[build-electron] done");
   // Ensure CI shells exit even if a stray handle remains.

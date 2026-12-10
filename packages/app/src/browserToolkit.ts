@@ -19,6 +19,20 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
+/** Browser dev: the output profile for PDF/X-4 lives only in this tab. */
+let browserOutputProfile: { name: string; bytes: Uint8Array } | null = null;
+
+function pickFile(accept: string): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = accept;
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
 /**
  * Browser-dev implementation of the toolkit API (Vite middleware → examples/).
  */
@@ -158,6 +172,48 @@ export function createBrowserToolkitApi(): PrayerToolkitApi {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ root: libraryRoot, content }),
       });
+    },
+
+    typesetCompile: (source) =>
+      getJson(`${PREFIX}/typeset/compile`, { method: "POST", body: source }),
+    typesetPageSvg: async (index, hash) => {
+      const params = new URLSearchParams({ page: String(index), ...(hash ? { hash } : {}) });
+      const res = await fetch(`${PREFIX}/typeset/svg?${params}`);
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Page ${index + 1} could not be drawn`);
+      return res.text();
+    },
+    typesetClose: async () => {
+      await fetch(`${PREFIX}/typeset/close`, { method: "POST" });
+    },
+    typesetOutputProfile: async () => (browserOutputProfile ? { name: browserOutputProfile.name } : null),
+    typesetPickOutputProfile: async () => {
+      const file = await pickFile(".icc,.icm");
+      if (file) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        // The engine checks it is a CMYK printer profile and reads its name.
+        const { description } = (await getJson(`${PREFIX}/typeset/profile`, {
+          method: "POST",
+          body: bytes as BodyInit,
+        })) as { description: string };
+        browserOutputProfile = { name: description || file.name.replace(/\.(icc|icm)$/i, ""), bytes };
+      }
+      return browserOutputProfile ? { name: browserOutputProfile.name } : null;
+    },
+    typesetSavePdf: async (source, suggestedName, pdfx) => {
+      // Browser dev: download instead of a save dialog.
+      if (pdfx && !browserOutputProfile) throw new Error("Choose the printer's output profile first.");
+      const form = new FormData();
+      form.set("source", source);
+      if (pdfx) form.set("profile", new Blob([browserOutputProfile!.bytes as BlobPart]));
+      const res = await fetch(`${PREFIX}/typeset/pdf`, { method: "POST", body: form });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "PDF could not be made");
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${suggestedName || "book"}${pdfx ? " (PDF-X4)" : ""}.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      return a.download;
     },
 
     fetchSource: async (address) => {

@@ -14,6 +14,7 @@ import {
 } from "@mantine/core";
 import {
   IconAlertTriangle,
+  IconBook,
   IconColumns2,
   IconDownload,
   IconPlus,
@@ -43,6 +44,7 @@ import {
 } from "../appCommands";
 import type { DiskConflict } from "../session";
 import { FindReplacePanel } from "./FindReplacePanel";
+import { PrintView } from "./PrintView";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { usePrayerScroll } from "../prayerScroll";
 import { useFindReplace } from "../findReplace/useFindReplace";
@@ -212,6 +214,8 @@ export function PrayerWorkspace({
     return () => window.removeEventListener(UNCOMMITTED_CHANGE_EVENT, sync);
   }, [prayerPath]);
   const split = visibleVariants.length > 1;
+  /** The same Prayer as Typst sets it for print, still editable. */
+  const [printView, setPrintView] = useState(false);
 
   const availableToAdd = useMemo(() => {
     return prayer.variants.filter(
@@ -414,6 +418,21 @@ export function PrayerWorkspace({
                 <IconSearch size={16} />
               </ActionIcon>
             </Tooltip>
+            <Tooltip label={printView ? "Back to the editor view" : "Print view"} withArrow openDelay={300}>
+              <ActionIcon
+                size="sm"
+                variant={printView ? "light" : "subtle"}
+                color={printView ? "accent" : "gray"}
+                aria-label="Print view"
+                aria-pressed={printView}
+                onClick={() => {
+                  flushPendingEdits();
+                  setPrintView((on) => !on);
+                }}
+              >
+                <IconBook size={16} />
+              </ActionIcon>
+            </Tooltip>
             <Tooltip label="Settings" withArrow openDelay={300}>
               <ActionIcon
                 size="sm"
@@ -601,6 +620,21 @@ export function PrayerWorkspace({
           assignRef(scrollRootRef, el);
         }}
       >
+        {printView ? (
+          <PrintView
+            editorRef={setEditorRef}
+            prayer={prayer}
+            visibleVariants={visibleVariants}
+            styles={styles}
+            styleEditing={styleEditing}
+            issues={issues}
+            onChange={onChange}
+            onRenameKind={onRenameKind}
+            onDeleteKind={onDeleteKind}
+            onSetKindSpeaker={onSetKindSpeaker}
+            onOpenSettings={onSettings}
+          />
+        ) : (
         <div className="workspace-body-inner" data-split={split ? "true" : undefined}>
           <InlineEditor
             ref={setEditorRef}
@@ -616,6 +650,7 @@ export function PrayerWorkspace({
             onOpenSettings={onSettings}
           />
         </div>
+        )}
       </div>
 
       <ConfirmDialog

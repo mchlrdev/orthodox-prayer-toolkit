@@ -11,6 +11,16 @@ import { dirname, resolve } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createFileExclusive, resolveUnderRoot, walkJsonFiles } from "./nodeFs";
 import { fetchSource } from "./sourceFetch";
+import {
+  checkTypesetSource,
+  MAX_OUTPUT_PROFILE,
+  MAX_TYPESET_SOURCE,
+  typesetCompile,
+  typesetInspectProfile,
+  typesetPageSvg,
+  typesetPdf,
+  typesetRelease,
+} from "./typesetService";
 
 const PREFIX = "/__ptk";
 
@@ -19,6 +29,25 @@ function readBody(req: IncomingMessage): Promise<string> {
     const chunks: Buffer[] = [];
     req.on("data", (c) => chunks.push(Buffer.from(c)));
     req.on("end", () => resolveBody(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+/** Request body as bytes; rejects (and stops reading) past `limit`. */
+function readBytes(req: IncomingMessage, limit: number): Promise<Uint8Array> {
+  return new Promise((resolveBody, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error("Request too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(Buffer.from(c));
+    });
+    req.on("end", () => resolveBody(new Uint8Array(Buffer.concat(chunks))));
     req.on("error", reject);
   });
 }
@@ -48,6 +77,62 @@ export function prayerToolkitBrowserFs(toolkitRoot: string): Plugin {
         try {
           const url = new URL(req.url, "http://localhost");
           const route = url.pathname.slice(PREFIX.length);
+
+          if (route === "/typeset/compile" && req.method === "POST") {
+            const body = await readBytes(req, MAX_TYPESET_SOURCE * 4);
+            sendJson(res, 200, await typesetCompile(checkTypesetSource(Buffer.from(body).toString("utf8"))));
+            return;
+          }
+          if (route === "/typeset/svg" && req.method === "GET") {
+            const page = Number(url.searchParams.get("page"));
+            const hash = url.searchParams.get("hash") ?? undefined;
+            if (!Number.isInteger(page) || page < 0 || (hash !== undefined && !/^[0-9a-f]{32}$/.test(hash))) {
+              sendJson(res, 400, { error: "Invalid page" });
+              return;
+            }
+            try {
+              const svg = await typesetPageSvg(page, hash);
+              res.statusCode = 200;
+              res.setHeader("Content-Type", "image/svg+xml");
+              res.end(svg);
+            } catch (err) {
+              sendJson(res, 409, { error: err instanceof Error ? err.message : String(err) });
+            }
+            return;
+          }
+          if (route === "/typeset/profile" && req.method === "POST") {
+            try {
+              sendJson(res, 200, await typesetInspectProfile(await readBytes(req, MAX_OUTPUT_PROFILE)));
+            } catch (err) {
+              sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+            }
+            return;
+          }
+          if (route === "/typeset/pdf" && req.method === "POST") {
+            try {
+              const raw = await readBytes(req, MAX_TYPESET_SOURCE * 4 + MAX_OUTPUT_PROFILE);
+              const form = await new Response(raw as BodyInit, {
+                headers: { "Content-Type": String(req.headers["content-type"] ?? "") },
+              }).formData();
+              const source = checkTypesetSource(form.get("source"));
+              const profile = form.get("profile");
+              const pdf = await typesetPdf(
+                source,
+                profile instanceof Blob ? { outputProfile: new Uint8Array(await profile.arrayBuffer()) } : {},
+              );
+              res.statusCode = 200;
+              res.setHeader("Content-Type", "application/pdf");
+              res.end(Buffer.from(pdf));
+            } catch (err) {
+              sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+            }
+            return;
+          }
+          if (route === "/typeset/close" && req.method === "POST") {
+            await typesetRelease();
+            sendJson(res, 200, { ok: true });
+            return;
+          }
 
           if (route === "/fetch" && req.method === "GET") {
             try {

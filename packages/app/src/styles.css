@@ -15,6 +15,16 @@
   src: url("./assets/fonts/SourceSerif4-Italic-Variable.woff2") format("woff2");
 }
 
+/* Ponomar (SIL OFL 1.1): the print font for Church Slavonic, so the print
+   view's editor shows the same face Typst sets. Shared with packages/typeset. */
+@font-face {
+  font-family: "Ponomar";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../typeset/fonts/Ponomar-Regular.ttf") format("truetype");
+}
+
 :root {
   /* Hex literals live ONLY here (and the dark block below). */
   --opt-base: #1a1a1a;
@@ -31,6 +41,9 @@
   --opt-warning: #b26b00;
   /* A printed page stays white in both themes. */
   --opt-paper: #ffffff;
+  /* Print view: ink and rubric as printed (screen stand-ins for K and the spot red). */
+  --opt-print-ink: #1a1a1a;
+  --opt-print-rubric: #d0102a;
   --opt-hover: rgba(0, 0, 0, 0.04);
   --opt-hover-strong: rgba(0, 0, 0, 0.08);
   /* Rows of menus / pick-one popovers (Menu items, .option-row). */
@@ -4330,4 +4343,243 @@ body,
   font-family: var(--opt-prayer-font);
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+/* ── Print view ─────────────────────────────────────────────── */
+
+.print-view {
+  display: flex;
+  flex-direction: column;
+  /* Grow with the pages, so the sticky toolbar stays up the whole way. */
+  flex: 1 0 auto;
+  min-height: 100%;
+  background: var(--opt-bg);
+}
+
+.print-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 16px;
+  background: var(--opt-glass);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--opt-border);
+}
+
+.print-status {
+  font-variant-numeric: tabular-nums;
+  transition: opacity 120ms ease;
+}
+
+.print-status[data-busy="true"] {
+  opacity: 0.6;
+}
+
+.print-errors {
+  margin: 12px 16px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+  color: var(--opt-accent);
+  background: color-mix(in srgb, var(--opt-accent) 8%, transparent);
+}
+
+.print-warnings {
+  color: var(--opt-text);
+  background: color-mix(in srgb, var(--opt-accent) 4%, transparent);
+}
+
+.print-spreads {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 28px 16px 96px;
+}
+
+.print-spread {
+  display: flex;
+  gap: 2px;
+}
+
+.print-page,
+.print-page-slot {
+  position: relative;
+  flex: none;
+}
+
+.print-page {
+  background: var(--opt-paper);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 6px 24px rgba(0, 0, 0, 0.1);
+  cursor: text;
+}
+
+.print-page-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Trim box: the bleed outside it is cut off. */
+.print-trim {
+  position: absolute;
+  pointer-events: none;
+  outline: 1px dashed color-mix(in srgb, var(--opt-print-ink) 22%, transparent);
+}
+
+/* The editor laid over one Block cell, in print size and font. */
+/* The editor over the pages: one InlineEditor for the whole Prayer; each
+   Block row is placed on its Typst cell (positions come from PrintView). */
+.print-spreads {
+  position: relative;
+}
+
+.print-editor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --opt-base: var(--opt-print-ink);
+  --opt-text: var(--opt-print-ink);
+  --opt-accent: var(--opt-print-rubric);
+  color: var(--opt-print-ink);
+}
+
+.print-editor .split-layout,
+.print-editor .split-layout[data-split="true"] {
+  position: static;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.print-editor .split-rules,
+.print-editor .split-col-labels,
+.print-editor .add-block,
+.print-editor .inline-lead,
+.print-editor .inline-block[data-indicate="true"]::before {
+  display: none;
+}
+
+.print-editor .inline-block {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border-radius: 1px;
+  pointer-events: auto;
+  background: transparent;
+  transition: none;
+}
+
+/* Typst draws the text; the editor's own text shows only while editing. */
+.print-editor .inline-block:not(:focus-within):not([data-menu-open="true"]) .split-row {
+  opacity: 0;
+}
+
+/* Find and replace marks text in the editor: while Find is open, show the
+   editor's text over the pages so the matches can be seen. */
+.workspace:has(.workspace-header[data-find-open="true"]) .print-editor .inline-block .split-row {
+  opacity: 1;
+}
+
+.workspace:has(.workspace-header[data-find-open="true"]) .print-editor .inline-block {
+  background: var(--opt-paper);
+}
+
+.print-editor .inline-block:hover,
+.print-editor .inline-block[data-jump-target="true"] {
+  background: transparent;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--opt-print-rubric) 25%, transparent);
+}
+
+.print-editor .inline-block:focus-within,
+.print-editor .inline-block[data-menu-open="true"] {
+  z-index: 5;
+  background: var(--opt-paper);
+  box-shadow:
+    0 0 0 3px var(--opt-paper),
+    0 0 0 4.5px color-mix(in srgb, var(--opt-print-rubric) 55%, transparent);
+}
+
+.print-editor .split-row,
+.print-editor .split-layout[data-split="true"] .split-row {
+  display: grid;
+  grid-template-columns: var(--print-grid);
+  column-gap: var(--print-gap);
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.print-editor .split-cell,
+.print-editor .inline-block[data-split="true"] .split-row > .split-cell {
+  padding: 0 !important;
+  gap: 0;
+  font-size: 1em !important;
+}
+
+.print-editor .speaker-chip {
+  /* Both are moved by the baseline shift (position: relative); the label
+     must stay above the text so a click on it opens the speaker menu. */
+  z-index: 1;
+  font-optical-sizing: none;
+  /* Typst sets the label plus a space in the cell font (see ::after). */
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  height: auto;
+  background: none;
+  border: 0;
+  color: var(--opt-print-rubric);
+  font-weight: 600;
+  font-size: 1em;
+  line-height: var(--print-line-pitch);
+}
+
+/* The label as Typst sets it (#opt-speaker): the cell's font and size, semibold,
+   no pill, so the first line breaks where it does on the page. */
+.print-editor .speaker-chip-pill {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  font: inherit;
+  letter-spacing: 0;
+  color: inherit;
+  background: none;
+}
+
+/* Labels after the first column only show; a click there goes to the text. */
+.print-editor .speaker-chip[data-passive="true"] {
+  pointer-events: none;
+}
+
+.print-editor .speaker-chip-pill::after {
+  content: " ";
+  white-space: pre;
+}
+
+.print-editor .speaker-chip:hover .speaker-chip-pill,
+.print-editor .speaker-chip:focus-visible .speaker-chip-pill {
+  background: color-mix(in srgb, var(--opt-accent) 14%, transparent);
+}
+
+.print-editor .inline-content {
+  /* Typst sets the static text cut of Source Serif 4 (optical size 20); the
+     browser's variable font would pick a wider small-size cut at print size. */
+  font-optical-sizing: none;
+  line-height: var(--print-line-pitch);
+  letter-spacing: 0;
+  min-height: calc(var(--print-line-pitch) * 1em);
+  hyphens: auto;
+  white-space: pre-wrap;
 }

@@ -79,7 +79,7 @@ export function ContentOutline({
     const flat = flattenOutlineEntries(outline);
 
     const update = () => {
-      const sticky = root.querySelector<HTMLElement>(".split-col-labels");
+      const sticky = root.querySelector<HTMLElement>("[data-sticky-header], .split-col-labels");
       const headerOffset = sticky?.offsetHeight ?? 0;
       const rootRect = root.getBoundingClientRect();
       const anchors = flat.flatMap((meta) => {

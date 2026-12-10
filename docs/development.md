@@ -6,6 +6,7 @@ How to work on this repository as a contributor or agent.
 
 - **Node.js** ≥ 20 (CI uses 22)
 - **pnpm** 11.15.x (`packageManager` field in root `package.json`)
+- **Rust** (stable, [rustup](https://rustup.rs)) only for the print engine; the app runs without it, the print view does not
 
 ```bash
 git clone https://github.com/mchlrdev/orthodox-prayer-toolkit.git
@@ -26,6 +27,7 @@ If pnpm asks to approve native builds (Electron / esbuild), allow them for local
 | `pnpm build` | Build all packages |
 | `pnpm --filter @orthodox-prayer-toolkit/core build` | Core dist (needed before app typecheck in clean clones) |
 | `pnpm dist:dir` | Unpacked macOS app under `packages/app/release/` |
+| `pnpm --filter @orthodox-prayer-toolkit/typeset build:addon` | Print engine (Typst addon); needs Rust — see [print-view.md](print-view.md) |
 | `pnpm release` | Interactive version bump + tag + push (see [RELEASE.md](RELEASE.md)) |
 
 ## Package responsibilities
@@ -34,6 +36,7 @@ If pnpm asks to approve native builds (Electron / esbuild), allow them for local
 |---------|------|
 | `packages/core` | Schema, validation, exports, kind/style/library helpers — **all business rules** |
 | `packages/app` | Electron main/preload, React UI, filesystem / browser FS bridge, prefs |
+| `packages/typeset` | Print engine: Typst as a native Node addon (Rust), print fonts, PDF/X finishing |
 
 Rule of thumb: if a behaviour should be true without a UI, implement and test it in Core.
 
@@ -66,10 +69,11 @@ Prefer Node **20** or **22** (see Prerequisites) for day-to-day Electron work.
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) on `main` / PRs:
 
 1. `pnpm install --frozen-lockfile`
-2. Build Core
-3. Typecheck
-4. Test
-5. Build packages + Electron bundles (no publish)
+2. Rust toolchain + print engine addon (`build:addon`)
+3. Build Core
+4. Typecheck
+5. Test
+6. Build packages + Electron bundles (no publish)
 
 Release builds: [RELEASE.md](RELEASE.md) and `.github/workflows/release.yml`.
 

@@ -122,6 +122,7 @@ import {
   translationEditorContent,
   usesLines,
 } from "../prayerEdit";
+import { groupLineBoxes } from "../lineBoxes";
 
 type StyleEditing = {
   resolved: StyleMap;
@@ -142,6 +143,8 @@ export type BlockIssues = {
 type Props = {
   prayer: Prayer;
   visibleVariants: ActiveVariant[];
+  /** Print view: a speaker label in every column, as Typst sets it. */
+  speakerInEveryColumn?: boolean;
   styles: StyleMap;
   styleEditing: StyleEditing;
   issues?: Map<string, BlockIssues>;
@@ -333,31 +336,7 @@ function rangeBox(range: Range): DOMRect | null {
 function contentLineBoxes(el: HTMLElement): DOMRect[] {
   const range = document.createRange();
   range.selectNodeContents(el);
-  const rects = [...range.getClientRects()].filter((r) => r.height > 0);
-  // Inline spans (initial, notes) split one visual line into extra boxes.
-  const lines: Array<{
-    left: number;
-    top: number;
-    right: number;
-    bottom: number;
-  }> = [];
-  for (const r of rects) {
-    const current = lines[lines.length - 1];
-    if (current && r.top < current.bottom && current.top < r.bottom) {
-      current.left = Math.min(current.left, r.left);
-      current.right = Math.max(current.right, r.right);
-      current.top = Math.min(current.top, r.top);
-      current.bottom = Math.max(current.bottom, r.bottom);
-    } else {
-      lines.push({
-        left: r.left,
-        top: r.top,
-        right: r.right,
-        bottom: r.bottom,
-      });
-    }
-  }
-  return lines.map(
+  return groupLineBoxes([...range.getClientRects()]).map(
     (l) => new DOMRect(l.left, l.top, l.right - l.left, l.bottom - l.top),
   );
 }
@@ -1174,6 +1153,8 @@ type BlockRowProps = {
   showSpeakerTrigger: boolean;
   chipText: string | null;
   chipName: string | null;
+  /** Labels per column (joined by NUL) when every column shows one. */
+  chipColumns: string | null;
   kinds: string[];
   speakerOpts: { id: string; chip: string; name: string }[];
   visibleVariants: ActiveVariant[];
@@ -1204,7 +1185,11 @@ function sameBlockRowProps(prev: BlockRowProps, next: BlockRowProps): boolean {
   }
   if (prev.blockIssues !== next.blockIssues) return false;
   if (prev.showSpeakerTrigger !== next.showSpeakerTrigger) return false;
-  if (prev.chipText !== next.chipText || prev.chipName !== next.chipName) {
+  if (
+    prev.chipText !== next.chipText ||
+    prev.chipName !== next.chipName ||
+    prev.chipColumns !== next.chipColumns
+  ) {
     return false;
   }
   if (prev.split !== next.split || prev.marked !== next.marked) return false;
@@ -1271,6 +1256,7 @@ const BlockRow = memo(function BlockRow({
   showSpeakerTrigger,
   chipText,
   chipName,
+  chipColumns,
   kinds,
   speakerOpts,
   visibleVariants,
@@ -1457,10 +1443,12 @@ const BlockRow = memo(function BlockRow({
               rtlByVisible[colIndex] ? true : undefined,
               blockStyle.dir,
             );
-            const showChip = colIndex === 0 && chipText !== null;
+            const columnChip = chipColumns !== null ? (chipColumns.split("\u0000")[colIndex] ?? null) : null;
+            const showChip = chipColumns !== null ? columnChip !== null : colIndex === 0 && chipText !== null;
             const chip = showChip ? (
               <SpeakerChip
-                chip={chipText}
+                chip={columnChip ?? chipText ?? ""}
+                passive={chipColumns !== null && colIndex > 0}
                 name={chipName ?? ""}
                 dir={dir}
                 fontSize={styleCss.fontSize}
@@ -1482,6 +1470,7 @@ const BlockRow = memo(function BlockRow({
                 }
               >
                 {chip &&
+                colIndex === 0 &&
                 speakerUi?.blockId === block.id &&
                 speakerUi.anchor === "chip" ? (
                   <SpeakerMenu
@@ -1531,6 +1520,7 @@ export const InlineEditor = forwardRef<InlineEditorHandle, Props>(
     {
       prayer,
       visibleVariants,
+      speakerInEveryColumn,
       styles,
       styleEditing,
       issues,
@@ -1703,7 +1693,8 @@ export const InlineEditor = forwardRef<InlineEditorHandle, Props>(
       } else {
         const scroller = blockEl.closest(".workspace-body") as HTMLElement | null;
         if (scroller) {
-          const sticky = scroller.querySelector<HTMLElement>(".split-col-labels");
+          // Print view: its toolbar is the sticky header (comes first in the DOM).
+          const sticky = scroller.querySelector<HTMLElement>("[data-sticky-header], .split-col-labels");
           const offset = sticky?.offsetHeight ?? 0;
           const blockRect = blockEl.getBoundingClientRect();
           const scrollerRect = scroller.getBoundingClientRect();
@@ -2339,6 +2330,11 @@ export const InlineEditor = forwardRef<InlineEditorHandle, Props>(
               showSpeakerTrigger={showSpeakerTrigger}
               chipText={chipText}
               chipName={chipName}
+              chipColumns={
+                speakerInEveryColumn && block.speaker !== undefined
+                  ? visibleVariants.map((col) => speakerChipLabel(prayer, col, block.speaker!)).join("\u0000")
+                  : null
+              }
               kinds={kinds}
               speakerOpts={speakerOpts}
               visibleVariants={visibleVariants}

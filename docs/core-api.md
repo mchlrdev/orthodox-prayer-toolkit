@@ -100,6 +100,25 @@ const docx = await exportLayoutDocxParallel(prayer, {
 
 See also [Affinity bridge](affinity-bridge.md).
 
+### Print book
+
+```ts
+import { buildPrintBook, hyphenateText, parsePrintAnchorKey } from "@orthodox-prayer-toolkit/core";
+
+const { source, geometry } = buildPrintBook({
+  prayers: [prayer],
+  columns: [{ lang: "de", variant: "standard" }, { lang: "cu", variant: "standard" }],
+  styles,
+  spotColors: true, // false: rubric red as a CMYK mix
+});
+```
+
+Typst source for the print engine plus the page geometry (pt) the print view needs to map clicks to Block cells. Each cell is wrapped in markers read back with `parsePrintAnchorKey`. `hyphenateText(text, "cu")` adds soft hyphens for Church Slavonic; they go into the print source only. Details and limits: [print-view.md](print-view.md).
+
+Options beyond Prayers, columns and styles: `frontMatter` (title page + contents), `contentsTitle` (default `"Contents"`), `padPagesTo` (pad to a multiple of pages), `spotColors` (false: rubric red as a CMYK mix). `typstLangArgs(tag)` turns a BCP 47 tag into Typst's `lang` / `region`. `geometry.linePitch` is the line pitch in pt (`baseSize` × `PRINT_LINE_PITCH`, 1.17em) that the editor overlay uses; `PRINT_TOP_EDGE_EM` (0.67) is how far the first baseline of a cell lies below its top.
+
+Cell geometry for an editor overlay (`printLayout.ts`): `printCells(anchors, geometry, pages?)` pairs the start and end markers of each Block cell into page rectangles (one per page piece); with the engine's `pages` (their `lines`: text run starts), each piece of a cell over a page break also gets `lines`, the number of lines Typst set in it, which `printLinesBefore` uses; `printSpreads(pageCount)` groups page indices into spreads (first page alone on the right); `printTextLeft(geometry, page)` is the text column's left edge on a mirrored page; `printLinesBefore` / `printLineAt` count the body lines Typst set before a page piece or at a y position (pt).
+
 ## Kinds
 
 Every prayer has the four preset kinds (`KIND_PRESETS`) implicitly; custom kinds are declared in the prayer's `kinds` (`KindDef[]`: `{ id, speaker?: true }`). `validate` errors with `code` `kind-undeclared` (block kind neither preset nor declared), `kind-duplicate`, `kind-preset-declared` and `speaker-kind-not-allowed` (a block `speaker` on a kind that takes none, see `kindAllowsSpeaker`). `setKindSpeaker(…, false)`, `renameKind` and `deleteKind` drop speakers that the new kind does not take; `dropDisallowedSpeakers(prayer)` does the same for a whole prayer.

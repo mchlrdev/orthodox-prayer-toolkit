@@ -29,7 +29,8 @@ jobs:
           - os: windows-latest
             eb_args: --win
             artifact: win
-          - os: ubuntu-latest
+          # Oldest supported runner: the print engine links against its glibc.
+          - os: ubuntu-22.04
             eb_args: --linux
             artifact: linux
 
@@ -50,6 +51,20 @@ jobs:
 
       - name: Install
         run: pnpm install --frozen-lockfile ${{ matrix.install_args }}
+
+      # The print engine (Typst) is a Rust addon; afterPack.cjs fails without it.
+      # Version pinned in packages/typeset/rust-toolchain.toml.
+      - uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          targets: ${{ matrix.artifact == 'mac' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/typeset
+
+      - name: Build print engine
+        shell: bash
+        run: pnpm --filter @orthodox-prayer-toolkit/typeset ${{ matrix.artifact == 'mac' && 'build:addon:mac' || 'build:addon' }}
 
       - name: Build Core + App renderer/main
         shell: bash
@@ -83,6 +98,10 @@ jobs:
             unset APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_TEAM_ID
           fi
           pnpm exec electron-builder --config electron-builder.yml ${{ matrix.eb_args }} --publish never
+
+      - name: Smoke-test the packaged print engine
+        working-directory: packages/app
+        run: node scripts/smoke-typeset.mjs release
 
       # Publish job has no checkout — hyphenate here while the repo is present.
       - name: Hyphenate artifact names for electron-updater
