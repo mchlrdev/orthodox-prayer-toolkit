@@ -4430,6 +4430,26 @@ body,
   user-select: none;
 }
 
+/* Where an image dragged over the pages would go in. */
+.print-drop-line {
+  position: absolute;
+  z-index: 4;
+  height: 0;
+  border-top: 2px solid var(--opt-accent);
+  pointer-events: none;
+}
+
+/* The cover sheet (print view → Cover): one wide page, nothing to edit. */
+.print-cover-sheet {
+  display: flex;
+  justify-content: center;
+  padding: 28px 24px 96px;
+}
+
+.print-cover-sheet .print-page {
+  cursor: default;
+}
+
 /* Trim box: the bleed outside it is cut off. */
 .print-trim {
   position: absolute;
@@ -4465,19 +4485,70 @@ body,
 .print-editor .split-rules,
 .print-editor .split-col-labels,
 .print-editor .add-block,
-.print-editor .inline-lead,
-.print-editor .inline-block[data-indicate="true"]::before {
+.print-editor .inline-lead {
   display: none;
 }
 
+/* A Block row looks as in the editor (rounded surface with 8px room either
+   side, chrome above on hover). The surface is drawn on ::before beyond the
+   row's box, so the text stays exactly where Typst set it. */
 .print-editor .inline-block {
   position: absolute;
   margin: 0;
   padding: 0;
-  border-radius: 1px;
+  border-radius: 10px;
   pointer-events: auto;
   background: transparent;
+  isolation: isolate;
   transition: none;
+  /* A long Prayer has thousands of rows: those far from the viewport skip
+     style, layout and paint. The paint containment this brings must not clip
+     what reaches past the row (plate and ring 8px, marks 1em above): 2em of
+     clip margin. Nothing in a row may rely on position: fixed. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto none;
+  overflow-clip-margin: 2em;
+}
+
+.print-editor .inline-block::before {
+  content: "";
+  position: absolute;
+  /* Around the ink (PrintView sets --plate-top / --plate-height per row). */
+  inset: auto -8px;
+  top: var(--plate-top, 0px);
+  height: var(--plate-height, 100%);
+  z-index: -1;
+  border-radius: 10px;
+  pointer-events: none;
+  transition: background-color 140ms ease;
+}
+
+/* The editor's dot for a Block with issues, moved out by the room above. */
+.print-editor .inline-block[data-indicate="true"]::before {
+  width: auto;
+  height: auto;
+  top: var(--plate-top, 0px);
+  left: -8px;
+  border-radius: 10px;
+  background: transparent;
+  z-index: -1;
+}
+
+.print-editor .inline-block[data-indicate="true"]::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+  top: 0.45em;
+  left: -20px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--opt-accent) 50%, transparent);
+  pointer-events: none;
+}
+
+.print-editor .inline-block-chrome {
+  right: -2px;
 }
 
 /* Typst draws the text; the editor's own text shows only while editing. */
@@ -4487,27 +4558,43 @@ body,
 
 /* Find and replace marks text in the editor: while Find is open, show the
    editor's text over the pages so the matches can be seen. */
-.workspace:has(.workspace-header[data-find-open="true"]) .print-editor .inline-block .split-row {
+/* Equal in specificity to the hidden-row rule above; wins by coming later. */
+.workspace[data-find-open="true"] .print-editor .inline-block .split-row {
   opacity: 1;
 }
 
-.workspace:has(.workspace-header[data-find-open="true"]) .print-editor .inline-block {
+.workspace[data-find-open="true"] .print-editor .inline-block::before {
   background: var(--opt-paper);
 }
 
 .print-editor .inline-block:hover,
+.print-editor .inline-block:focus-within,
+.print-editor .inline-block[data-menu-open="true"],
 .print-editor .inline-block[data-jump-target="true"] {
   background: transparent;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--opt-print-rubric) 25%, transparent);
+  box-shadow: none;
 }
 
+/* The editor's grey, made from the page's ink: the page is paper in dark
+   mode too, where the app's hover colour is light and would not show. */
+.print-editor .inline-block:hover::before {
+  background: color-mix(in srgb, var(--opt-print-ink) 4%, transparent);
+}
+
+.print-editor .inline-block[data-jump-target="true"]::before {
+  background: color-mix(in srgb, var(--opt-accent) 7%, transparent);
+}
+
+/* Editing: the editor's grey made opaque over paper, so Typst's text under
+   the row is hidden (only within the Block). */
 .print-editor .inline-block:focus-within,
 .print-editor .inline-block[data-menu-open="true"] {
   z-index: 5;
-  background: var(--opt-paper);
-  box-shadow:
-    0 0 0 3px var(--opt-paper),
-    0 0 0 4.5px color-mix(in srgb, var(--opt-print-rubric) 55%, transparent);
+}
+
+.print-editor .inline-block:focus-within::before,
+.print-editor .inline-block[data-menu-open="true"]::before {
+  background: color-mix(in srgb, var(--opt-print-ink) 4%, var(--opt-paper));
 }
 
 .print-editor .split-row,
@@ -4591,4 +4678,574 @@ body,
   line-height: 1.35;
   content-visibility: auto;
   contain-intrinsic-size: auto 30px;
+}
+
+/* Print settings pane (right sidebar in the print view). Three levels:
+   subject (what the settings change), section, row. */
+/* Spacing on a 4px grid: controls 28px high in 36px rows (8px between
+   fields), 8px inside groups, 12px between groups. */
+.print-pane {
+  --input-height-xs: 28px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  font-size: 13px;
+}
+
+.print-pane-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0 8px;
+}
+
+.print-content-button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 2px 4px;
+  margin-left: -4px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--opt-text-secondary);
+}
+
+.print-content-button:hover {
+  color: var(--opt-text);
+  background: var(--opt-hover, color-mix(in srgb, var(--opt-text) 6%, transparent));
+}
+
+.print-content-popover {
+  max-height: min(60vh, 520px);
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px !important;
+}
+
+.print-pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 2px 16px;
+}
+
+/* Segments in the pane are quiet: paper on grey, not filled. */
+.print-pane .mantine-SegmentedControl-root {
+  background: color-mix(in srgb, var(--opt-text) 6%, transparent);
+}
+
+.print-pane .mantine-SegmentedControl-indicator {
+  background: var(--opt-paper);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+
+.print-pane .mantine-SegmentedControl-label {
+  color: var(--opt-text-secondary);
+}
+
+.print-pane .mantine-SegmentedControl-label[data-active] {
+  color: var(--opt-text);
+}
+
+.print-pane .mantine-SegmentedControl-label[data-disabled] {
+  color: var(--opt-text-tertiary);
+}
+
+.print-pane-note {
+  padding: 0 2px 8px;
+  line-height: 1.35;
+}
+
+.print-subject {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 0;
+}
+
+.print-subject-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--opt-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-edition-select .mantine-Select-input {
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 0;
+  height: 24px;
+}
+
+.print-section {
+  border-top: 1px solid var(--opt-border);
+}
+
+.print-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--opt-text-secondary);
+}
+
+.print-section-head:hover {
+  color: var(--opt-text);
+}
+
+.print-section-body {
+  padding-bottom: 8px;
+}
+
+.print-field {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.print-field[data-wide="true"] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.print-field-label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--opt-text-secondary);
+}
+
+.print-field-label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ↺ (inherit again) shows on the row the pointer or keyboard is on. */
+.print-field-reset {
+  opacity: 0;
+  flex: 0 0 auto;
+}
+
+.print-field:hover .print-field-reset,
+.print-field:focus-within .print-field-reset,
+.print-field-reset:focus-visible {
+  opacity: 1;
+}
+
+.print-field-control {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.print-field-control .mantine-Switch-root {
+  align-self: flex-end;
+}
+
+.print-field-problem {
+  padding-top: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--mantine-color-red-7);
+}
+
+/* An inherited value: real, readable, but quieter than a value the layout sets. */
+.print-inherited input,
+.print-inherited .mantine-Select-input,
+.print-inherited .mantine-SegmentedControl-label[data-active] {
+  color: color-mix(in srgb, var(--opt-text) 62%, var(--opt-bg));
+}
+
+.print-readout {
+  font-variant-numeric: tabular-nums;
+  color: var(--opt-text);
+}
+
+/* A row that opens something in Selection (other text, a cover side). */
+.print-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 36px;
+  font-size: 13px;
+  color: var(--opt-text-secondary);
+}
+
+.print-link-row:hover,
+.print-link-row[data-set="true"] {
+  color: var(--opt-text);
+}
+
+.print-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: 0 0 auto;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+}
+
+.print-color-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.print-color {
+  padding: 4px 0;
+}
+
+.print-color + .print-color {
+  padding-top: 12px;
+}
+
+.print-color-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.print-color-head > .mantine-TextInput-root {
+  flex: 1;
+  min-width: 0;
+}
+
+.print-color-head .mantine-Switch-label {
+  font-size: 12px;
+  padding-left: 4px;
+  color: var(--opt-text-secondary);
+}
+
+.print-color-spacer {
+  width: 22px;
+  flex: 0 0 auto;
+}
+
+.print-color-cmyk {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 0 0 20px;
+}
+
+.print-cmyk-letter {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--opt-text-secondary);
+}
+
+.print-color-cmyk input {
+  padding-right: 4px;
+}
+
+.print-language + .print-language {
+  margin-top: 8px;
+}
+
+/* Cover: None / Separate sheet / First & last page, each with a little picture. */
+.cover-choice {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+
+.cover-choice-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--opt-text-secondary);
+  border: 1px solid transparent;
+  transition: transform 120ms ease-out;
+}
+
+.cover-choice-item:hover {
+  color: var(--opt-text);
+}
+
+.cover-choice-item:active {
+  transform: scale(0.97);
+}
+
+.cover-choice-item[data-active="true"] {
+  color: var(--opt-text);
+  border-color: var(--opt-accent);
+}
+
+.cover-thumb {
+  display: flex;
+  gap: 1px;
+  height: 22px;
+}
+
+.cover-thumb-page {
+  width: 15px;
+  height: 22px;
+  border-radius: 1px;
+  border: 1px solid color-mix(in srgb, var(--opt-text) 35%, transparent);
+  background: var(--opt-paper);
+}
+
+.cover-thumb-page[data-filled="true"] {
+  background: color-mix(in srgb, var(--opt-accent) 55%, var(--opt-paper));
+}
+
+.cover-thumb-spine {
+  width: 4px;
+  height: 22px;
+  background: color-mix(in srgb, var(--opt-accent) 35%, var(--opt-paper));
+  border: 1px solid color-mix(in srgb, var(--opt-text) 35%, transparent);
+}
+
+.print-cover-sides {
+  padding-bottom: 4px;
+}
+
+/* An insert's place in the text. */
+.print-insert-place {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.print-insert-words {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0 8px;
+}
+
+/* Actions on the row above (Earlier / Later) line up with its control. */
+.print-actions[data-under="control"] {
+  padding: 0 0 8px 104px;
+}
+
+.print-image-field {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.print-image-well {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 96px;
+  height: 72px;
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--opt-text-secondary);
+  background: var(--opt-paper);
+  border: 1px solid var(--opt-border);
+}
+
+.print-image-well[data-empty="true"] {
+  border-style: dashed;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 48px;
+}
+
+.print-image-well:hover {
+  color: var(--opt-text);
+  border-color: color-mix(in srgb, var(--opt-text) 35%, transparent);
+}
+
+.print-image-well img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.print-image-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--opt-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Status bar: problems to fix before printing, one list. */
+.print-problems-button {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mantine-color-orange-8);
+  background: color-mix(in srgb, var(--mantine-color-orange-5) 14%, transparent);
+}
+
+.print-problem {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--opt-text);
+}
+
+button.print-problem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+button.print-problem:hover {
+  background: color-mix(in srgb, var(--opt-text) 6%, transparent);
+}
+
+/* The sides of the cover sheet, to pick one. */
+.print-cover-side {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+
+.print-cover-side:hover {
+  outline-color: color-mix(in srgb, var(--opt-accent) 45%, transparent);
+}
+
+.print-cover-side[data-selected="true"],
+.print-cover-side:focus-visible {
+  outline: 2px solid var(--opt-accent);
+}
+
+/* Toolbar buttons answer the press. */
+.print-toolbar .mantine-Button-root,
+.print-toolbar .mantine-ActionIcon-root {
+  transition: transform 120ms ease-out;
+}
+
+.print-toolbar .mantine-Button-root:active:not(:disabled),
+.print-toolbar .mantine-ActionIcon-root:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* The trim line shows only while a page or margin field is being changed. */
+.print-spreads .print-trim {
+  display: none;
+}
+
+/* PrintPane sets the attribute while a field of a section with guides has focus. */
+body[data-print-guides] .print-spreads .print-trim {
+  display: block;
+}
+
+/* Inserts (page break, blank page, image) on the print pages: invisible until
+   hovered or picked; a page break shows where the page ends. */
+.print-insert {
+  position: absolute;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: 1px dashed transparent;
+  outline-offset: 2px;
+}
+
+.print-insert:hover {
+  outline-color: color-mix(in srgb, var(--opt-accent) 55%, transparent);
+}
+
+.print-insert[data-selected="true"],
+.print-insert:focus-visible {
+  outline: 2px solid var(--opt-accent);
+}
+
+.print-insert[data-shape="break"] {
+  height: 12px !important;
+  transform: translateY(6px);
+  border-top: 1px dashed color-mix(in srgb, var(--opt-print-ink) 30%, transparent);
+  outline-offset: 0;
+}
+
+.print-insert[data-shape="page"] {
+  outline-offset: -2px;
+}
+
+.print-insert-label {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  max-width: calc(100% - 4px);
+  overflow: hidden;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--opt-on-accent);
+  background: var(--opt-accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A page break's name stands in the margin beside its line, off the text. */
+.print-insert[data-shape="break"] .print-insert-label {
+  top: -9px;
+  left: auto;
+  right: calc(100% + 4px);
+  padding: 1px 4px;
+  font-size: 10px;
+}
+
+.print-insert[data-shape="break"] .print-insert-label,
+.print-insert:hover .print-insert-label,
+.print-insert[data-selected="true"] .print-insert-label {
+  opacity: 1;
+}
+
+.print-insert[data-shape="break"]:not(:hover):not([data-selected="true"]) .print-insert-label {
+  color: var(--mantine-color-dimmed);
+  background: var(--opt-paper);
 }

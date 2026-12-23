@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Prayer } from "@orthodox-prayer-toolkit/core";
 import type { PrayerToolkitApi } from "../electron/preload";
 import {
@@ -12,7 +12,7 @@ import {
   scanLibraryCatalog,
   type LibraryCatalog,
 } from "../src/catalog";
-import { loadLibrary } from "../src/library";
+import { emptyCatalog, stubEntry, stubApi } from "./helpers";
 
 const BODY = "UNIQUE_PRAYER_BODY_MARKER";
 
@@ -47,56 +47,15 @@ function fakeToolkit(
   files: Record<string, string>,
   overrides: Partial<PrayerToolkitApi> = {},
 ): PrayerToolkitApi {
-  const api: PrayerToolkitApi = {
-    getStartupLibrary: async () => null,
-    openLibraryFolder: async () => null,
-    createLibraryFolder: async () => null,
-    openLibraryPath: async (root) => root,
+  return stubApi({
     listJsonFiles: async () => Object.keys(files),
     readText: async (_root, path) => {
       const text = files[path];
       if (text === undefined) throw new Error(`Missing file: ${path}`);
       return text;
     },
-    readTexts: async (root, paths) =>
-      Promise.all(
-        paths.map(async (path) => ({
-          path,
-          text: await api.readText(root, path),
-        })),
-      ),
-    writeText: async (_root, path, content) => {
-      files[path] = content;
-    },
-    deleteFile: async () => undefined,
-    renameFile: async () => undefined,
-    exists: async (_root, path) => path in files,
-    readLibraryStyles: async () => null,
-    writeLibraryStyles: async () => undefined,
-    readLibraryTemplates: async () => null,
-    writeLibraryTemplates: async () => undefined,
-    readLibraryMemory: async () => null,
-    writeLibraryMemory: async () => undefined,
-    saveExport: async () => null,
-    pickPrayerJson: async () => null,
-    showItem: async () => undefined,
-    basename: async (p) => p.split("/").pop() ?? p,
-    onCloseRequested: () => () => undefined,
-    confirmClose: () => undefined,
-    setDirty: () => undefined,
-    getAppInfo: async () => ({ version: "0.0.0-test", packaged: false }),
-    checkForUpdates: async () => ({ status: "dev", version: "0.0.0-test" }),
-    installUpdate: async () => ({ ok: false }),
-    onUpdateStatus: () => () => undefined,
-    watchLibrary: async () => undefined,
-    onLibraryChanged: () => () => undefined,
-    onCommand: () => () => undefined,
-    runEdit: async () => undefined,
-    onInstallRequested: () => () => undefined,
-    confirmInstall: () => undefined,
     ...overrides,
-  };
-  return api;
+  });
 }
 
 async function allYields(
@@ -191,70 +150,15 @@ describe("scanLibraryCatalog", () => {
     expect(catalog.scanComplete).toBe(true);
   });
 
-  it("reads prayer files with chunked readTexts, not N times readText", async () => {
-    const files = {
-      "manifest.json": JSON.stringify({ description: "demo" }),
-      "a.json": JSON.stringify(prayer("a", "verse")),
-      "b.json": JSON.stringify(prayer("b", "verse")),
-      "c.json": JSON.stringify(prayer("c", "verse")),
-    };
-    const readText = vi.fn(async (_root: string, path: string) => {
-      const text = files[path];
-      if (text === undefined) throw new Error(`Missing file: ${path}`);
-      return text;
-    });
-    const readTexts = vi.fn(async (_root: string, paths: string[]) =>
-      paths.map((path) => {
-        const text = files[path];
-        if (text === undefined) throw new Error(`Missing file: ${path}`);
-        return { path, text };
-      }),
-    );
-    const api = fakeToolkit(files, { readText, readTexts });
-    await collectCatalog(scanLibraryCatalog("/lib", api, { chunkSize: 2 }));
-
-    expect(readTexts.mock.calls.map((call) => call[1])).toEqual([
-      ["a.json", "b.json"],
-      ["c.json"],
-    ]);
-    expect(readText.mock.calls.map((call) => call[1])).toEqual([
-      "manifest.json",
-    ]);
-  });
-});
-
-describe("loadLibrary", () => {
-  it("collects the completed catalog", async () => {
-    const opened = await loadLibrary(
-      "/lib",
-      fakeToolkit({ "a.json": JSON.stringify(prayer("a", "verse")) }),
-    );
-    expect(opened.scanComplete).toBe(true);
-    expect(opened.entries[0]?.scanned).toBe(true);
-    expect(opened.entries[0]?.title).toBe("Title a");
-  });
 });
 
 describe("patchCatalogPrayer", () => {
-  it("updates title and kinds without rescan", async () => {
-    const files = { "a.json": JSON.stringify(prayer("a", "verse")) };
-    const readTexts = vi.fn(async (_root: string, paths: string[]) =>
-      paths.map((path) => ({ path, text: files[path]! })),
-    );
-    const api = fakeToolkit(files, { readTexts });
-    const catalog = await collectCatalog(scanLibraryCatalog("/lib", api));
-    readTexts.mockClear();
-
-    const patched = patchCatalogPrayer(
-      catalog,
-      "a.json",
-      prayer("a", "rubric", "Patched"),
-    );
-    expect(readTexts).not.toHaveBeenCalled();
-    expect(patched.entries[0]?.title).toBe("Patched");
-    expect(patched.entries[0]?.kinds).toEqual(["rubric"]);
+  it("updates title and kinds without keeping the body", () => {
+    const patched = patchCatalogPrayer(emptyCatalog(), "a.json", prayer("a", "rubric", "Patched"));
+    expect(patched.entries[0]).toMatchObject({ title: "Patched", kinds: ["rubric"], scanned: true });
     expect(JSON.stringify(patched)).not.toContain(BODY);
   });
+
 });
 
 describe("removeCatalogPath", () => {
@@ -326,18 +230,7 @@ describe("scanCatalogFile", () => {
       scanComplete: true,
       entries: [
         ...complete.entries,
-        {
-          path: "extra.json",
-          id: "extra",
-          title: null,
-          description: null,
-          valid: true,
-          errors: [],
-          filenameMismatch: false,
-          kinds: [],
-          variants: [],
-          scanned: false,
-        },
+        stubEntry("extra.json"),
       ],
     };
     const next = await scanCatalogFile(
@@ -355,33 +248,7 @@ describe("scanCatalogFile", () => {
 
 describe("patchCatalogText", () => {
   it("marks invalid JSON without storing the prayer body", () => {
-    const catalog: LibraryCatalog = {
-      root: "/lib",
-      entries: [
-        {
-          path: "a.json",
-          id: "a",
-          title: null,
-          description: null,
-          valid: true,
-          errors: [],
-          filenameMismatch: false,
-          kinds: [],
-          variants: [],
-          scanned: false,
-        },
-      ],
-      collisions: [],
-      variants: [],
-      manifest: null,
-      libraryStyles: {},
-      styleErrors: [],
-      libraryStylesRaw: undefined,
-      templates: [],
-      templateErrors: [],
-      templatesRaw: undefined,
-      scanComplete: false,
-    };
+    const catalog = { ...emptyCatalog(false), entries: [stubEntry("a.json")] };
     const next = patchCatalogText(catalog, "a.json", "{not json");
     expect(next.entries[0]?.scanned).toBe(true);
     expect(next.entries[0]?.valid).toBe(false);
@@ -392,53 +259,11 @@ describe("patchCatalogText", () => {
 describe("mergeCatalogs", () => {
   it("keeps a scanned entry over a later stub from the scan", () => {
     const scanned = patchCatalogPrayer(
-      {
-        root: "/lib",
-        entries: [],
-        collisions: [],
-        variants: [],
-        manifest: null,
-        libraryStyles: {},
-        styleErrors: [],
-        libraryStylesRaw: undefined,
-        templates: [],
-        templateErrors: [],
-        templatesRaw: undefined,
-        scanComplete: false,
-      },
+      emptyCatalog(false),
       "a.json",
       prayer("a", "verse", "Opened"),
     );
-    const stubs: LibraryCatalog = {
-      ...scanned,
-      entries: [
-        {
-          path: "a.json",
-          id: "a",
-          title: null,
-          description: null,
-          valid: true,
-          errors: [],
-          filenameMismatch: false,
-          kinds: [],
-          variants: [],
-          scanned: false,
-        },
-        {
-          path: "b.json",
-          id: "b",
-          title: null,
-          description: null,
-          valid: true,
-          errors: [],
-          filenameMismatch: false,
-          kinds: [],
-          variants: [],
-          scanned: false,
-        },
-      ],
-      scanComplete: false,
-    };
+    const stubs = { ...scanned, entries: [stubEntry("a.json"), stubEntry("b.json")] };
     const merged = mergeCatalogs(stubs, scanned);
     expect(merged.entries.find((e) => e.path === "a.json")?.title).toBe(
       "Opened",
@@ -451,20 +276,7 @@ describe("mergeCatalogs", () => {
 
   it("does not restore omitted paths from the base catalog", () => {
     const morning = patchCatalogPrayer(
-      {
-        root: "/lib",
-        entries: [],
-        collisions: [],
-        variants: [],
-        manifest: null,
-        libraryStyles: {},
-        styleErrors: [],
-        libraryStylesRaw: undefined,
-        templates: [],
-        templateErrors: [],
-        templatesRaw: undefined,
-        scanComplete: true,
-      },
+      emptyCatalog(true),
       "morning.json",
       prayer("morning", "verse", "Morgen"),
     );

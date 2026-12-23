@@ -96,6 +96,31 @@ Shipping it would need: mount-before-reveal in `revealBlock` (outline, Find, nex
 
 - Code-splitting the import / assistant UI: at most a part of the ~24 ms module evaluation at start-up, and it adds loading states.
 
+## Print view
+
+Measured in the built app (`PERF_READABLE=1 node packages/app/scripts/build-electron.mjs`, then `node packages/app/scripts/perf-print.mjs --long 150 [--cover] --edits 5 --reopen`): a long Prayer of 2250 Blocks, 169 pages in two columns, MacBook (Apple silicon). *Edit* is keystroke → pages set again and includes the 400 ms idle commit; *blocked* is the longest main-thread task and the sum of tasks over 50 ms.
+
+| Step | Before | After |
+|------|--------|-------|
+| Open (page count shown / first page image) | 2.2 s / 2.5 s | 1.6 s / 1.75 s |
+| Open, blocked longest / sum | 700 / 1400 ms | 230 / 620 ms |
+| Open with a separate cover (all set) | + a second cold book compile (≈ 2 s) | 1.9–2.2 s in all |
+| Open again within 3 minutes | 2.2 s / 2.6 s | 0.7 s / 0.8 s |
+| Edit | 990 ms | 600 ms |
+| Edit, blocked longest / sum | 255 / 550 ms | 60 / 60 ms |
+| Edit after Export PDF | first edit set cold (≈ 1 s here) | as any edit |
+
+Causes and fixes:
+
+1. **One style sheet with a rule per Block** (`[data-block-id=…]`), written again on each commit: parsed again and matched against every row (thousands × thousands). Now each row and cell gets its place as inline styles, written only when they change (`src/print/rowPlacer.ts`); the shared sheet keeps the few rules per Kind and column.
+2. **`:has()` rules over the whole workspace** (`.workspace:has(.workspace-header[data-find-open])`, `body:has(.print-section[data-guides] :focus-within)`): Blink restyles every row / page on each DOM or focus change below them. Now attributes the app sets (`.workspace[data-find-open]`, `body[data-print-guides]`).
+3. **Rows off screen** still took style, layout and paint: `content-visibility: auto` on the rows (with a 2em `overflow-clip-margin`, so plates, rings and marks are not clipped; the note toolbar moved to a portal, as fixed elements inside a contained row would be placed in the row). A focused row's text snaps to whole device pixels (≤ 0.5 px).
+4. **Font baselines** measured one font at a time during render, forcing a layout each: now all at once, outside render, kept once the fonts are loaded.
+5. **Engine**: the cover had its own compile in the same document, so the book was set cold again after it; an identical book compile (PDF, reopening) aged out Typst's inner memo entries. Slots and the eviction rule above fix both; the process stays 3 minutes after the view closes.
+6. Per edit: validation results that change nothing keep the state (no extra render); print Kind styles keep their objects (rows skip their render); the font pickers build their 200 options only while open.
+
+What is left is mostly Typst: a cold compile of the long Prayer takes about 1.1 s (≈ 45 % of it hyphenation, which the output needs), an edit about 45 ms; and the browser laying out the 2250 rows when the view opens (only virtualizing the rows would cut that, see above).
+
 ## Reproducing
 
 1. `node packages/app/scripts/build-electron.mjs` (or `npx vite build --minify false --base ./` in `packages/app` for readable profiles).

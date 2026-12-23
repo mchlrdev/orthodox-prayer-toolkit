@@ -1,113 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Prayer } from "@orthodox-prayer-toolkit/core";
-import type { PrayerToolkitApi } from "../electron/preload";
-import { patchCatalogPrayer, type LibraryCatalog } from "../src/catalog";
+import { catalogOf, samplePrayer, stubApi } from "./helpers";
 import { emptySessionState } from "../src/session/operations";
 import {
   exportPrayerFile,
   importPrayerFile,
   resolveImportedPrayerPath,
 } from "../src/session/prayerFileIo";
-
-const samplePrayer = (): Prayer => ({
-  id: "morning",
-  type: "prayer",
-  tone: null,
-  variants: [
-    {
-      lang: "de",
-      variant: "standard",
-      title: "Morgen",
-      license: "unknown",
-      source: "test",
-    },
-  ],
-  structure: [
-    {
-      id: "b1",
-      kind: "verse",
-      translations: [
-        { lang: "de", variant: "standard", text: "Herr, erbarme dich." },
-      ],
-    },
-  ],
-  meta: {},
-});
-
-function fakeApi(
-  overrides: Partial<PrayerToolkitApi> = {},
-): PrayerToolkitApi {
-  const api: PrayerToolkitApi = {
-    getStartupLibrary: async () => null,
-    openLibraryFolder: async () => null,
-    createLibraryFolder: async () => null,
-    openLibraryPath: async (root) => root,
-    listJsonFiles: async () => [],
-    readText: async () => "",
-    readTexts: async (root, paths) =>
-      Promise.all(
-        paths.map(async (path) => ({
-          path,
-          text: await api.readText(root, path),
-        })),
-      ),
-    writeText: async () => undefined,
-    createText: async (root, path, content) => {
-      if (await api.exists(root, path)) return false;
-      await api.writeText(root, path, content);
-      return true;
-    },
-    deleteFile: async () => undefined,
-    renameFile: async () => undefined,
-    exists: async () => false,
-    readLibraryStyles: async () => null,
-    writeLibraryStyles: async () => undefined,
-    readLibraryTemplates: async () => null,
-    writeLibraryTemplates: async () => undefined,
-    readLibraryMemory: async () => null,
-    writeLibraryMemory: async () => undefined,
-    saveExport: async () => null,
-    pickPrayerJson: async () => null,
-    showItem: async () => undefined,
-    basename: async (p) => p.split("/").pop() ?? p,
-    onCloseRequested: () => () => undefined,
-    confirmClose: () => undefined,
-    setDirty: () => undefined,
-    getAppInfo: async () => ({ version: "0.0.0-test", packaged: false }),
-    checkForUpdates: async () => ({ status: "dev", version: "0.0.0-test" }),
-    installUpdate: async () => ({ ok: false }),
-    onUpdateStatus: () => () => undefined,
-    watchLibrary: async () => undefined,
-    onLibraryChanged: () => () => undefined,
-    onCommand: () => () => undefined,
-    runEdit: async () => undefined,
-    onInstallRequested: () => () => undefined,
-    confirmInstall: () => undefined,
-    ...overrides,
-  };
-  return api;
-}
-
-function catalogOf(files: Record<string, Prayer>): LibraryCatalog {
-  let catalog: LibraryCatalog = {
-    root: "/lib",
-    entries: [],
-    collisions: [],
-    variants: [],
-    manifest: null,
-    libraryStyles: {},
-    styleErrors: [],
-    libraryStylesRaw: undefined,
-    templates: [],
-    templateErrors: [],
-    templatesRaw: undefined,
-    scanComplete: true,
-  };
-  for (const [path, prayer] of Object.entries(files)) {
-    catalog = patchCatalogPrayer(catalog, path, prayer);
-  }
-  return catalog;
-}
 
 describe("resolveImportedPrayerPath", () => {
   it("names the file from the prayer id, not the source name", () => {
@@ -146,7 +44,7 @@ describe("exportPrayerFile", () => {
   it("saves the on-disk prayer JSON under {id}.json", async () => {
     const raw = `${JSON.stringify(samplePrayer(), null, 2)}\n`;
     const saveExport = vi.fn(async () => "/tmp/morning.json");
-    const api = fakeApi({
+    const api = stubApi({
       readText: async () => raw,
       saveExport,
     });
@@ -165,7 +63,7 @@ describe("exportPrayerFile", () => {
     const readText = vi.fn(async () => {
       throw new Error("disk should not be read for a dirty draft");
     });
-    const api = fakeApi({ readText, saveExport });
+    const api = stubApi({ readText, saveExport });
     const prayer = samplePrayer();
     prayer.variants[0]!.title = "Unsaved";
     const catalog = catalogOf({ "morning.json": samplePrayer() });
@@ -198,7 +96,7 @@ describe("importPrayerFile", () => {
   it("copies the picked JSON into the library and selects it", async () => {
     const incoming = `${JSON.stringify(samplePrayer(), null, 2)}\n`;
     const writeText = vi.fn(async () => undefined);
-    const api = fakeApi({
+    const api = stubApi({
       pickPrayerJson: async () => ({ name: "copy.json", content: incoming }),
       writeText,
     });
@@ -225,7 +123,7 @@ describe("importPrayerFile", () => {
     old.structure[0]!.kind = "refrain";
     const incoming = `${JSON.stringify(old, null, 2)}\n`;
     const writeText = vi.fn(async () => undefined);
-    const api = fakeApi({
+    const api = stubApi({
       pickPrayerJson: async () => ({ name: "morning.json", content: incoming }),
       writeText,
     });
@@ -243,7 +141,7 @@ describe("importPrayerFile", () => {
 
   it("does nothing when the picker is cancelled", async () => {
     const writeText = vi.fn(async () => undefined);
-    const api = fakeApi({
+    const api = stubApi({
       pickPrayerJson: async () => null,
       writeText,
     });
@@ -256,7 +154,7 @@ describe("importPrayerFile", () => {
 
   it("refuses to overwrite an existing prayer file", async () => {
     const writeText = vi.fn(async () => undefined);
-    const api = fakeApi({
+    const api = stubApi({
       pickPrayerJson: async () => ({
         name: "morning.json",
         content: JSON.stringify(samplePrayer()),
@@ -274,7 +172,7 @@ describe("importPrayerFile", () => {
 
   it("refuses an id that already exists under another filename", async () => {
     const writeText = vi.fn(async () => undefined);
-    const api = fakeApi({
+    const api = stubApi({
       pickPrayerJson: async () => ({
         name: "morning.json",
         content: JSON.stringify(samplePrayer()),

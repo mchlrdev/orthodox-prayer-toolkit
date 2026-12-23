@@ -33,8 +33,7 @@ function book(copies, edit = "") {
     styles: DEFAULT_KIND_STYLES,
     title: "Gebetbuch",
     subtitle: "Prototyp",
-    frontMatter: true,
-    padPagesTo: 16,
+    layout: { page: { titlePage: true, contents: true, padTo: "16" } },
   });
 }
 
@@ -89,7 +88,7 @@ let t = performance.now();
 const svg = fresh.pageSvg(5);
 console.log(`one page SVG: ${(performance.now() - t).toFixed(1)} ms, ${(svg.length / 1024).toFixed(0)} KB`);
 t = performance.now();
-const pdf = fresh.pdf();
+const pdf = fresh.pdf(base.source);
 console.log(`PDF: ${(performance.now() - t).toFixed(0)} ms, ${(pdf.length / 1024 / 1024).toFixed(1)} MB`);
 const out = fileURLToPath(new URL("../bench-out", import.meta.url));
 mkdirSync(out, { recursive: true });

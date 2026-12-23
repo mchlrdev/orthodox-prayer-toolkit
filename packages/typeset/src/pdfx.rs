@@ -101,18 +101,43 @@ fn is_registered_condition(name: &str) -> bool {
         .any(|prefix| upper.starts_with(prefix))
 }
 
+/// A box `slug` pt inside `media` on every side (the media box unchanged when 0).
+fn inset_box(media: &Object, slug: f64) -> Result<Object, String> {
+    if slug <= 0.0 {
+        return Ok(media.clone());
+    }
+    let values = media
+        .as_array()
+        .map_err(|_| "A page has no valid MediaBox.".to_string())?
+        .iter()
+        .map(|v| v.as_float().map(|f| f as f64).or_else(|_| v.as_i64().map(|i| i as f64)))
+        .collect::<Result<Vec<f64>, _>>()
+        .map_err(|_| "A page has no valid MediaBox.".to_string())?;
+    let [x0, y0, x1, y1] = values[..] else {
+        return Err("A page has no valid MediaBox.".to_string());
+    };
+    if x1 - x0 <= 2.0 * slug || y1 - y0 <= 2.0 * slug {
+        return Err("The crop mark area is larger than the page.".to_string());
+    }
+    Ok(Object::Array(
+        [x0 + slug, y0 + slug, x1 - slug, y1 - slug].iter().map(|v| Object::Real(*v)).collect(),
+    ))
+}
+
 /// Adds BleedBox to every page and, with `intent`, makes the file PDF/X-4.
-pub fn finish(pdf: Vec<u8>, intent: Option<OutputIntent>) -> Result<Vec<u8>, String> {
+/// `slug` (pt): room for crop marks outside the bleed, left out of the BleedBox.
+pub fn finish(pdf: Vec<u8>, intent: Option<OutputIntent>, slug: f64) -> Result<Vec<u8>, String> {
     let mut doc = Document::load_mem(&pdf).map_err(|e| format!("PDF could not be read: {e}"))?;
 
-    // BleedBox = MediaBox: Typst's media box already is trim + bleed.
+    // BleedBox = MediaBox (less the slug): Typst's media box is trim + bleed.
     let pages: Vec<ObjectId> = doc.get_pages().values().copied().collect();
     for id in pages {
         let page = doc.get_dictionary_mut(id).map_err(|e| e.to_string())?;
         let media = page.get(b"MediaBox").cloned().map_err(|_| "A page has no MediaBox.".to_string())?;
-        page.set("BleedBox", media.clone());
+        let bleed = inset_box(&media, slug)?;
+        page.set("BleedBox", bleed.clone());
         if page.get(b"TrimBox").is_err() {
-            page.set("TrimBox", media);
+            page.set("TrimBox", bleed);
         }
     }
 

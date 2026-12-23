@@ -3,9 +3,15 @@
 //! One `TypesetEngine` keeps one Typst world alive, so a recompile after a
 //! small edit reuses Typst's memoized work (comemo). The app hands in the
 //! whole `.typ` source; Core builds that source from the book.
+//!
+//! The world holds one source per **slot**: `main` (the book) and `cover`
+//! (the separate cover sheet). Each slot keeps its own source and last
+//! document, so setting the cover neither replaces the book's pages nor
+//! throws away the book's memoized work.
 
 mod pdfx;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -23,10 +29,31 @@ use typst_kit::fonts::FontStore;
 use typst::layout::{Frame, FrameItem, Transform};
 use typst_layout::PagedDocument;
 
+/// The slots a source can be set in.
+const SLOTS: [&str; 2] = ["main", "cover"];
+
+fn slot_name(slot: Option<String>) -> Result<&'static str> {
+    match slot.as_deref() {
+        None | Some("main") => Ok("main"),
+        Some("cover") => Ok("cover"),
+        Some(other) => Err(Error::from_reason(format!("Unknown slot: {other}"))),
+    }
+}
+
+fn slot_file(slot: &str) -> FileId {
+    project_file(&format!("{slot}.typ")).expect("valid path")
+}
+
 struct BookWorld {
     library: LazyHash<Library>,
     fonts: FontStore,
-    main: Source,
+    /// One source per slot (`main.typ`, `cover.typ`).
+    sources: HashMap<FileId, Source>,
+    /// The slot being compiled: Typst's main file.
+    main: FileId,
+    /// Files the source may read (images), set by the app. Nothing else on
+    /// disk is reachable.
+    files: HashMap<FileId, Bytes>,
 }
 
 impl World for BookWorld {
@@ -37,20 +64,18 @@ impl World for BookWorld {
         self.fonts.book()
     }
     fn main(&self) -> FileId {
-        self.main.id()
+        self.main
     }
     fn source(&self, id: FileId) -> FileResult<Source> {
-        if id == self.main.id() {
-            Ok(self.main.clone())
-        } else {
-            Err(FileError::AccessDenied)
-        }
+        self.sources.get(&id).cloned().ok_or(FileError::AccessDenied)
     }
     fn file(&self, id: FileId) -> FileResult<Bytes> {
-        if id == self.main.id() {
-            Ok(Bytes::from_string(self.main.clone()))
+        if let Some(source) = self.sources.get(&id) {
+            Ok(Bytes::from_string(source.clone()))
+        } else if let Some(bytes) = self.files.get(&id) {
+            Ok(bytes.clone())
         } else {
-            Err(FileError::AccessDenied)
+            Err(FileError::NotFound(id.vpath().get_without_slash().into()))
         }
     }
     fn font(&self, index: usize) -> Option<Font> {
@@ -63,9 +88,14 @@ impl World for BookWorld {
 
 struct Inner {
     world: BookWorld,
-    document: Option<PagedDocument>,
+    /// The last good document of each slot.
+    documents: HashMap<&'static str, PagedDocument>,
     /// Memo entries unused for this many compiles are dropped.
     cache_age: usize,
+    /// Files or fonts changed since the last compile of `main`.
+    inputs_changed: bool,
+    /// Font folders added after start (`addFontDir`), so none is scanned twice.
+    font_dirs: std::collections::HashSet<std::path::PathBuf>,
 }
 
 #[napi(object)]
@@ -102,6 +132,8 @@ pub struct PdfOptions {
     /// Registered output condition, e.g. "FOGRA39". Without it the file names
     /// the profile itself ("Custom" + the profile's description).
     pub output_condition: Option<String>,
+    /// Room for crop marks outside the bleed, pt: the BleedBox leaves it out.
+    pub slug: Option<f64>,
 }
 
 /// What `inspectOutputProfile` found in an ICC file.
@@ -124,18 +156,21 @@ pub struct CompileResult {
     pub warnings: Vec<String>,
 }
 
-fn main_id() -> FileId {
-    FileId::new(RootedPath::new(
-        VirtualRoot::Project,
-        VirtualPath::new("main.typ").expect("valid path"),
-    ))
+fn project_file(path: &str) -> Option<FileId> {
+    Some(FileId::new(RootedPath::new(VirtualRoot::Project, VirtualPath::new(path).ok()?)))
+}
+
+fn empty_sources() -> HashMap<FileId, Source> {
+    SLOTS.iter().map(|slot| (slot_file(slot), Source::new(slot_file(slot), String::new()))).collect()
 }
 
 fn diag_text(world: &BookWorld, d: &typst::diag::SourceDiagnostic) -> String {
     use typst::WorldExt;
     let mut msg = d.message.to_string();
-    if let Some(range) = world.range(d.span) {
-        let text = world.main.text();
+    // The line in the source the diagnostic is in (the slot compiled).
+    let source = d.span.id().and_then(|id| world.sources.get(&id));
+    if let (Some(range), Some(source)) = (world.range(d.span), source) {
+        let text = source.text();
         let line = text[..range.start.min(text.len())].lines().count().max(1);
         msg = format!("line {line}: {msg}");
     }
@@ -178,11 +213,15 @@ fn now_utc() -> Option<Datetime> {
     )
 }
 
-fn run_compile(inner: &mut Inner, source: &str) -> CompileResult {
+fn run_compile(inner: &mut Inner, source: &str, slot: &'static str) -> CompileResult {
     let started = Instant::now();
-    if inner.world.main.text() != source {
+    let id = slot_file(slot);
+    inner.world.main = id;
+    let current = inner.world.sources.get_mut(&id).expect("every slot has a source");
+    let source_changed = current.text() != source;
+    if source_changed {
         // Incremental reparse: only the changed span of the syntax tree is new.
-        inner.world.main.replace(source);
+        current.replace(source);
     }
     let warned = typst::compile::<PagedDocument>(&inner.world);
     let compile_ms = started.elapsed().as_secs_f64() * 1000.0;
@@ -213,7 +252,7 @@ fn run_compile(inner: &mut Inner, source: &str) -> CompileResult {
                 })
                 .collect();
             let anchors = query_anchors(&document);
-            inner.document = Some(document);
+            inner.documents.insert(slot, document);
             let mut warnings = warnings;
             if !missing.is_empty() {
                 warnings.push(missing_glyphs_warning(&missing));
@@ -238,8 +277,16 @@ fn run_compile(inner: &mut Inner, source: &str) -> CompileResult {
             warnings,
         },
     };
-    // Keep the memo cache from growing without bound across many edits.
-    typst::comemo::evict(inner.cache_age);
+    // Keep the memo cache from growing without bound across many edits. Not
+    // after the cover (one page): that would count as a compile the book's
+    // entries went unused in, and the book's next compile would start cold.
+    // Nor after the same book again (a PDF of what is shown, the view opened
+    // again): Typst answers that from the top-level entry alone, the entries
+    // under it count as unused, and the next edit would start cold.
+    if slot == "main" && (source_changed || inner.inputs_changed) {
+        typst::comemo::evict(inner.cache_age);
+        inner.inputs_changed = false;
+    }
     CompileResult {
         total_ms: started.elapsed().as_secs_f64() * 1000.0,
         ..result
@@ -314,6 +361,7 @@ pub struct TypesetEngine {
 pub struct CompileTask {
     inner: Arc<Mutex<Inner>>,
     source: String,
+    slot: &'static str,
 }
 
 impl Task for CompileTask {
@@ -322,7 +370,7 @@ impl Task for CompileTask {
 
     fn compute(&mut self) -> Result<Self::Output> {
         let mut inner = lock(&self.inner);
-        Ok(run_compile(&mut inner, &self.source))
+        Ok(run_compile(&mut inner, &self.source, self.slot))
     }
 
     fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
@@ -347,9 +395,11 @@ impl TypesetEngine {
         let world = BookWorld {
             library: LazyHash::new(Library::default()),
             fonts,
-            main: Source::new(main_id(), String::new()),
+            sources: empty_sources(),
+            main: slot_file("main"),
+            files: HashMap::new(),
         };
-        Self { inner: Arc::new(Mutex::new(Inner { world, document: None, cache_age: 1 })) }
+        Self { inner: Arc::new(Mutex::new(Inner { world, documents: HashMap::new(), cache_age: 1, inputs_changed: false, font_dirs: Default::default() })) }
     }
 
     /// How many compiles an unused memo entry survives (default 1). Lower =
@@ -364,9 +414,47 @@ impl TypesetEngine {
     #[napi]
     pub fn release(&self) {
         let mut inner = lock(&self.inner);
-        inner.document = None;
-        inner.world.main = Source::new(main_id(), String::new());
+        inner.documents.clear();
+        inner.world.sources = empty_sources();
+        inner.world.files.clear();
         typst::comemo::evict(0);
+    }
+
+    /// Replaces the files the source may read, by path from the project root
+    /// (`img/x.png` is `image("/img/x.png")` in the source).
+    #[napi]
+    pub fn set_files(&self, files: HashMap<String, Buffer>) -> Result<()> {
+        let mut map = HashMap::new();
+        for (path, bytes) in files {
+            if path.split('/').any(|part| part.is_empty() || part == "." || part == "..")
+                || SLOTS.iter().any(|slot| path == format!("{slot}.typ"))
+            {
+                return Err(Error::from_reason(format!("Invalid file path: {path}")));
+            }
+            let id = project_file(&path).ok_or_else(|| Error::from_reason(format!("Invalid file path: {path}")))?;
+            map.insert(id, Bytes::new(bytes.to_vec()));
+        }
+        let mut inner = lock(&self.inner);
+        inner.world.files = map;
+        inner.inputs_changed = true;
+        Ok(())
+    }
+
+    /// Adds the fonts in `dir` (scanned recursively; a missing folder has
+    /// none) to those the engine knows. A folder already added is skipped.
+    /// Fonts stay until the engine ends. Returns how many fonts were added.
+    #[napi]
+    pub fn add_font_dir(&self, dir: String) -> u32 {
+        let path = std::path::PathBuf::from(&dir);
+        let mut inner = lock(&self.inner);
+        if !inner.font_dirs.insert(path.clone()) {
+            return 0;
+        }
+        let found: Vec<_> = typst_kit::fonts::scan(&path).collect();
+        let count = found.len() as u32;
+        inner.world.fonts.extend(found);
+        inner.inputs_changed = true;
+        count
     }
 
     /// Font families the engine knows (for checking a template's fonts).
@@ -376,25 +464,29 @@ impl TypesetEngine {
         inner.world.fonts.book().families().map(|(name, _)| name.to_string()).collect()
     }
 
+    /// Sets `source` in `slot` (`"main"`, the default, or `"cover"`).
     #[napi]
-    pub fn compile(&self, source: String) -> CompileResult {
+    pub fn compile(&self, source: String, slot: Option<String>) -> Result<CompileResult> {
+        let slot = slot_name(slot)?;
         let mut inner = lock(&self.inner);
-        run_compile(&mut inner, &source)
+        Ok(run_compile(&mut inner, &source, slot))
     }
 
     /// Same as `compile`, off the JS thread.
     #[napi(ts_return_type = "Promise<CompileResult>")]
-    pub fn compile_async(&self, source: String) -> AsyncTask<CompileTask> {
-        AsyncTask::new(CompileTask { inner: self.inner.clone(), source })
+    pub fn compile_async(&self, source: String, slot: Option<String>) -> Result<AsyncTask<CompileTask>> {
+        let slot = slot_name(slot)?;
+        Ok(AsyncTask::new(CompileTask { inner: self.inner.clone(), source, slot }))
     }
 
-    /// SVG of one page of the last successful compile, bleed included. With
-    /// `expectedHash`, fails with "stale page" when the page has changed since
-    /// (the caller asked about an older compile).
+    /// SVG of one page of the slot's last successful compile, bleed
+    /// included. With `expectedHash`, fails with "stale page" when the page
+    /// has changed since (the caller asked about an older compile).
     #[napi]
-    pub fn page_svg(&self, index: u32, expected_hash: Option<String>) -> Result<String> {
+    pub fn page_svg(&self, index: u32, expected_hash: Option<String>, slot: Option<String>) -> Result<String> {
+        let slot = slot_name(slot)?;
         let inner = lock(&self.inner);
-        let document = inner.document.as_ref().ok_or_else(|| Error::from_reason("nothing compiled"))?;
+        let document = inner.documents.get(slot).ok_or_else(|| Error::from_reason("nothing compiled"))?;
         let page = document
             .pages()
             .get(index as usize)
@@ -411,16 +503,17 @@ impl TypesetEngine {
     /// this source. Fails when the source has errors. TrimBox and BleedBox
     /// come from the page bleed; with an output profile the file is PDF/X-4.
     #[napi]
-    pub fn pdf(&self, source: String, options: Option<PdfOptions>) -> Result<Buffer> {
+    pub fn pdf(&self, source: String, options: Option<PdfOptions>, slot: Option<String>) -> Result<Buffer> {
+        let slot = slot_name(slot)?;
         let mut inner = lock(&self.inner);
-        let compiled = run_compile(&mut inner, &source);
+        let compiled = run_compile(&mut inner, &source, slot);
         if !compiled.ok {
             return Err(Error::from_reason(format!(
                 "The book has errors: {}",
                 compiled.errors.join("; ")
             )));
         }
-        let document = inner.document.as_ref().ok_or_else(|| Error::from_reason("nothing compiled"))?;
+        let document = inner.documents.get(slot).ok_or_else(|| Error::from_reason("nothing compiled"))?;
         let options = options.unwrap_or_default();
         let pdf_options = typst_pdf::PdfOptions {
             timestamp: now_utc().map(typst_pdf::Timestamp::new_utc),
@@ -439,7 +532,8 @@ impl TypesetEngine {
             icc: icc.as_ref(),
             condition: options.output_condition.as_deref(),
         });
-        let finished = pdfx::finish(bytes, intent).map_err(Error::from_reason)?;
+        let slug = options.slug.filter(|s| s.is_finite() && *s > 0.0).unwrap_or(0.0);
+        let finished = pdfx::finish(bytes, intent, slug).map_err(Error::from_reason)?;
         Ok(finished.into())
     }
 }

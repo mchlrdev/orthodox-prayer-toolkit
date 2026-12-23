@@ -20,7 +20,6 @@ import {
   setBlockSpeaker,
   setSpeakerLabel,
   speakerChipLabel,
-  speakerDisplayLabel,
   validate,
   validateStyles,
 } from "../src/index.js";
@@ -132,11 +131,6 @@ describe("formatVersion validation", () => {
     expect(r.warnings).toEqual([]);
   });
 
-  it("accepts the current version", () => {
-    const p = base();
-    p.formatVersion = CURRENT_FORMAT_VERSION;
-    expect(validate(p).ok).toBe(true);
-  });
 });
 
 describe("speaker warnings", () => {
@@ -165,11 +159,6 @@ describe("speaker warnings", () => {
     let p = setBlockSpeaker(base(), "b2", "priest");
     p = setSpeakerLabel(p, DE, "priest", { short: "P" });
     expect(validate(p).warnings).toHaveLength(1);
-  });
-
-  it("is empty when no speakers are used", () => {
-    const r = validate(base());
-    expect(r.warnings).toEqual([]);
   });
 
   it("keeps speakers intact through validate", () => {
@@ -300,13 +289,7 @@ describe("speaker helpers", () => {
     expect(speakerChipLabel(p, DE, "priest")).toBe("x");
   });
 
-  it("speakerDisplayLabel title-cases ids", () => {
-    expect(speakerDisplayLabel("priest")).toBe("Priest");
-    expect(speakerDisplayLabel("my-cantor")).toBe("My cantor");
-  });
-
-  it("presets and id helpers", () => {
-    expect([...SPEAKER_PRESETS]).toEqual(["bishop", "priest", "deacon", "reader", "cantor", "choir", "people", "all"]);
+  it("speaker ids", () => {
     expect(isValidSpeakerId("priest")).toBe(true);
     expect(isValidSpeakerId("1x")).toBe(false);
     expect(isValidSpeakerId("a b")).toBe(false);

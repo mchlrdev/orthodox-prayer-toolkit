@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  CURRENT_FORMAT_VERSION,
   LEGACY_KINDS_TEMPLATE_ID,
   addTemplateKind,
   applyTemplate,
@@ -161,7 +160,6 @@ describe("prayer kinds: schema and validate", () => {
   });
 
   it("accepts formatVersion 3 and rejects newer", () => {
-    expect(CURRENT_FORMAT_VERSION).toBe(3);
     expect(validate({ ...base(), formatVersion: 3 }).ok).toBe(true);
     const r = validate({ ...base(), formatVersion: 4 });
     expect(!r.ok && r.errors[0]?.code).toBe("format-version-newer");

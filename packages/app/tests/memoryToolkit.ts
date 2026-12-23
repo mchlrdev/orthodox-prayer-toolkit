@@ -43,7 +43,11 @@ export function memoryToolkit(initial: Record<string, string>) {
     deleteFile: async (_root, path) => {
       delete files[path];
     },
-    renameFile: async () => undefined,
+    renameFile: async (_root, from, to) => {
+      if (!(from in files)) return;
+      files[to] = files[from]!;
+      delete files[from];
+    },
     exists: async (_root, path) => path in files,
     readLibraryStyles: async () => files[STYLES_PATH] ?? null,
     writeLibraryStyles: async (_root, content) => write(STYLES_PATH, content),

@@ -47,6 +47,8 @@ async function buildRenderer() {
       build: {
         outDir: "dist",
         emptyOutDir: true,
+        // PERF_READABLE=1: unminified renderer, for CPU profiles with names (scripts/perf-print.mjs).
+        ...(process.env.PERF_READABLE ? { minify: false } : {}),
       },
     }),
   );

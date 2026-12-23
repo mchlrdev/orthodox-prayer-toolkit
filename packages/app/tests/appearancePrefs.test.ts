@@ -5,78 +5,24 @@ import {
   loadAppearancePrefs,
   saveAppearancePrefs,
 } from "../src/appearancePrefs";
+import { memoryLocalStorage } from "./memoryLocalStorage";
 
-function installMemoryLocalStorage() {
-  const map = new Map<string, string>();
-  const storage: Storage = {
-    get length() {
-      return map.size;
-    },
-    clear() {
-      map.clear();
-    },
-    getItem(key) {
-      return map.has(key) ? map.get(key)! : null;
-    },
-    key(index) {
-      return [...map.keys()][index] ?? null;
-    },
-    removeItem(key) {
-      map.delete(key);
-    },
-    setItem(key, value) {
-      map.set(key, String(value));
-    },
-  };
-  Object.defineProperty(globalThis, "localStorage", {
-    value: storage,
-    configurable: true,
-  });
-}
+const DEFAULTS = { colorScheme: "system", editorFontSize: 16, columnWidth: 44, variantFonts: {} };
 
 describe("appearancePrefs", () => {
   beforeEach(() => {
-    installMemoryLocalStorage();
+    memoryLocalStorage();
   });
 
-  const reading = { columnWidth: 44, variantFonts: {} };
+  it("round-trips and falls back to defaults for missing or corrupt data", () => {
+    expect(loadAppearancePrefs()).toEqual(DEFAULTS);
+    saveAppearancePrefs({ ...DEFAULTS, colorScheme: "dark", editorFontSize: 20 });
+    expect(loadAppearancePrefs()).toEqual({ ...DEFAULTS, colorScheme: "dark", editorFontSize: 20 });
 
-  it("defaults to system and 16px editor text", () => {
-    expect(loadAppearancePrefs()).toEqual({
-      colorScheme: "system",
-      editorFontSize: 16, ...reading
-    });
-  });
-
-  it("persists light/dark/system and editor font size", () => {
-    saveAppearancePrefs({ colorScheme: "dark", editorFontSize: 20, columnWidth: 44, variantFonts: {} });
-    expect(loadAppearancePrefs()).toEqual({
-      colorScheme: "dark",
-      editorFontSize: 20, ...reading
-    });
-    saveAppearancePrefs({ colorScheme: "light", editorFontSize: 16, columnWidth: 44, variantFonts: {} });
-    expect(loadAppearancePrefs().colorScheme).toBe("light");
-    saveAppearancePrefs({ colorScheme: "system", editorFontSize: 16, columnWidth: 44, variantFonts: {} });
-    expect(loadAppearancePrefs().colorScheme).toBe("system");
-  });
-
-  it("keeps editor font size at 16 when an older prefs blob omits it", () => {
-    localStorage.setItem(
-      APPEARANCE_STORAGE_KEY,
-      JSON.stringify({ colorScheme: "dark" }),
-    );
-    expect(loadAppearancePrefs()).toEqual({
-      colorScheme: "dark",
-      editorFontSize: 16, ...reading
-    });
-  });
-
-  it("falls back when storage is corrupt", () => {
+    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({ colorScheme: "light" }));
+    expect(loadAppearancePrefs()).toEqual({ ...DEFAULTS, colorScheme: "light" });
     localStorage.setItem(APPEARANCE_STORAGE_KEY, "{not-json");
-    expect(loadAppearancePrefs()).toEqual({
-      colorScheme: "system",
-      editorFontSize: 16, ...reading
-    });
+    expect(loadAppearancePrefs()).toEqual(DEFAULTS);
   });
 
   it("clamps editor font size to 12–28px", () => {

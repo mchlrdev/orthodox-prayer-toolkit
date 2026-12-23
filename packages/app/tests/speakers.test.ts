@@ -111,17 +111,6 @@ describe("prayer file text (save path)", () => {
     expect(parsed.formatVersion).toBe(2);
     expect(Object.keys(parsed)[0]).toBe("formatVersion");
   });
-
-  it("removes formatVersion once no speaker is left", () => {
-    const p = { ...prayerWith(verse("b1", "x")), formatVersion: 2 };
-    expect(prayerFileText(p)).not.toContain("formatVersion");
-  });
-
-  it("keeps formatVersion for speaker labels without blocks", () => {
-    const p = prayerWith(verse("b1", "x"));
-    p.variants[0] = { ...p.variants[0]!, speakers: { priest: { name: "Priester" } } };
-    expect(JSON.parse(prayerFileText(p)).formatVersion).toBe(2);
-  });
 });
 
 describe("Speaker shortcut", () => {

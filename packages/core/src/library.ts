@@ -15,6 +15,8 @@ export function isPrayerFilename(relativePath: string): boolean {
   const normalized = relativePath.replace(/\\/g, "/");
   const base = normalized.split("/").pop() ?? normalized;
   if (!base.endsWith(".json")) return false;
+  // `{id}.layout.json`: the Prayer's print layout (ids cannot hold a dot).
+  if (base.toLowerCase().endsWith(".layout.json")) return false;
   if (NON_PRAYER_BASENAMES.has(base)) return false;
   if (normalized.includes("/.orthodox-prayer-toolkit/")) return false;
   if (normalized.startsWith(".orthodox-prayer-toolkit/")) return false;

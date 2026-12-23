@@ -60,7 +60,6 @@ import {
   putPrayerFromText,
   redoDraft,
   requestKindRename,
-  requestLeave,
   resetForLibrary,
   saveAllDirty,
   saveLibraryManifest as saveLibraryManifestOp,
@@ -92,6 +91,7 @@ import {
   type RecentLibrary,
 } from "./recentLibraries";
 import { savePrayerView } from "./viewPrefs";
+import { discardLayouts, hasDirtyLayouts, saveAllLayouts, saveLayout } from "./layoutDrafts";
 import {
   flushPendingEdits,
   hasUncommittedEdits,
@@ -119,6 +119,13 @@ export function usePrayerSession(opts?: {
 
   const stateRef = useRef(state);
   stateRef.current = state;
+  /** Unsaved Prayers or print layouts. */
+  const anyUnsaved = () => hasUnsaved(stateRef.current) || hasDirtyLayouts();
+  /** Asks before leaving (unlike `requestLeave`, also for unsaved layouts). */
+  const askLeave = (action: LeaveAction) => ({
+    state: { ...stateRef.current, pendingLeave: action },
+    notices: [],
+  });
   const validateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scanGenRef = useRef(0);
 
@@ -189,6 +196,7 @@ export function usePrayerSession(opts?: {
         if (!draft) return;
         const { errors, warnings } = validationFor(draft.prayer);
         const next = setDraftErrors(stateRef.current, path, errors, warnings);
+        if (next === stateRef.current) return;
         stateRef.current = next;
         setState(next);
       }, DRAFT_VALIDATE_DEBOUNCE_MS);
@@ -337,8 +345,8 @@ export function usePrayerSession(opts?: {
   const activateLibraryRoot = useCallback(
     async (root: string): Promise<boolean> => {
       flushPendingEdits();
-      if (hasUnsaved(stateRef.current)) {
-        commit(requestLeave(stateRef.current, { type: "open-folder", root }));
+      if (anyUnsaved()) {
+        commit(askLeave({ type: "open-folder", root }));
         return false;
       }
       commit({ state: resetForLibrary(), notices: [] });
@@ -405,10 +413,8 @@ export function usePrayerSession(opts?: {
     const catalog = stateRef.current.catalog;
     if (!catalog) return;
     flushPendingEdits();
-    if (hasUnsaved(stateRef.current)) {
-      commit(
-        requestLeave(stateRef.current, { type: "reload-library" }),
-      );
+    if (anyUnsaved()) {
+      commit(askLeave({ type: "reload-library" }));
       return;
     }
     void startCatalogScan(catalog.root);
@@ -565,6 +571,17 @@ export function usePrayerSession(opts?: {
   };
 
   const saveDraft = async () => {
+    // The layout first: saving a renamed Prayer moves its layout file along.
+    const root = stateRef.current.catalog?.root;
+    const path = stateRef.current.selectedPath;
+    if (root && path) {
+      try {
+        await saveLayout(root, path);
+      } catch (err) {
+        onNotice?.({ color: "accent", title: "Not saved", message: `The print layout was not saved. ${err instanceof Error ? err.message : String(err)}` });
+        return;
+      }
+    }
     if (!selectedDraft(stateRef.current)?.dirty) return;
     cancelDraftValidation();
     setOpBusy(true);
@@ -580,6 +597,12 @@ export function usePrayerSession(opts?: {
     persistCurrentView();
     setOpBusy(true);
     try {
+      try {
+        await saveAllLayouts();
+      } catch (err) {
+        onNotice?.({ color: "accent", title: "Not saved", message: `A print layout was not saved. ${err instanceof Error ? err.message : String(err)}` });
+        return false;
+      }
       const result = await runOp((state) => saveAllDirty(state, api));
       return !result.notices.some((n) => n.color === "accent");
     } finally {
@@ -850,6 +873,7 @@ export function usePrayerSession(opts?: {
     if (!pending) return null;
     setLeaveBusy(true);
     try {
+      discardLayouts();
       if (
         pending.type === "close-window" ||
         pending.type === "open-folder" ||
@@ -876,7 +900,7 @@ export function usePrayerSession(opts?: {
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       flushPendingEdits();
-      if (!hasUnsaved(stateRef.current)) return;
+      if (!anyUnsaved()) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -887,7 +911,7 @@ export function usePrayerSession(opts?: {
   useEffect(() => {
     if (isBrowserDev()) return;
     const syncDirty = () => {
-      api.setDirty(hasUnsaved(stateRef.current) || hasUncommittedEdits());
+      api.setDirty(anyUnsaved() || hasUncommittedEdits());
     };
     syncDirty();
     window.addEventListener(UNCOMMITTED_CHANGE_EVENT, syncDirty);
@@ -899,13 +923,11 @@ export function usePrayerSession(opts?: {
     return api.onCloseRequested(() => {
       flushPendingEdits();
       persistCurrentView();
-      if (!hasUnsaved(stateRef.current)) {
+      if (!anyUnsaved()) {
         api.confirmClose();
         return;
       }
-      commit(
-        requestLeave(stateRef.current, { type: "close-window" }),
-      );
+      commit(askLeave({ type: "close-window" }));
     });
   }, [api, commit, persistCurrentView]);
 
@@ -914,11 +936,11 @@ export function usePrayerSession(opts?: {
     return api.onInstallRequested(() => {
       flushPendingEdits();
       persistCurrentView();
-      if (!hasUnsaved(stateRef.current)) {
+      if (!anyUnsaved()) {
         api.confirmInstall();
         return;
       }
-      commit(requestLeave(stateRef.current, { type: "install-update" }));
+      commit(askLeave({ type: "install-update" }));
     });
   }, [api, commit, persistCurrentView]);
 

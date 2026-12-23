@@ -37,6 +37,8 @@ export type PdfOptions = {
    * the profile itself as a custom condition.
    */
   outputCondition?: string;
+  /** Room for crop marks outside the bleed, pt: the BleedBox leaves it out. */
+  slug?: number;
 };
 
 export type OutputProfileInfo = {
@@ -49,25 +51,44 @@ export declare class TypesetEngine {
   constructor(fontDirs: string[], systemFonts: boolean);
   /** How many compiles an unused memo entry survives (default 1). */
   setCacheAge(age: number): void;
-  /** Drops the last document and the memo cache. */
+  /** Drops the last document, the files and the memo cache. */
   release(): void;
-  families(): string[];
-  compile(source: string): CompileResult;
-  compileAsync(source: string): Promise<CompileResult>;
   /**
-   * SVG of one page of the last good compile, bleed included. With
+   * Replaces the files the source may read (images), by path from the
+   * project root: `img/x.png` is `image("/img/x.png")`. Nothing else is read.
+   */
+  setFiles(files: Record<string, Uint8Array>): void;
+  /**
+   * Adds the fonts in `dir` (recursively; a missing folder has none). A
+   * folder already added is skipped; fonts stay until the engine ends.
+   * Returns how many fonts were added.
+   */
+  addFontDir(dir: string): number;
+  families(): string[];
+  /**
+   * Sets `source` in `slot`: `"main"` (the book, default) or `"cover"` (the
+   * separate cover sheet). Each slot keeps its own source and pages; setting
+   * the cover keeps the book's pages and memoized work.
+   */
+  compile(source: string, slot?: TypesetSlot | null): CompileResult;
+  compileAsync(source: string, slot?: TypesetSlot | null): Promise<CompileResult>;
+  /**
+   * SVG of one page of the slot's last good compile, bleed included. With
    * `expectedHash`, throws "stale page" when that page has changed since.
    */
-  pageSvg(index: number, expectedHash?: string | null): string;
+  pageSvg(index: number, expectedHash?: string | null, slot?: TypesetSlot | null): string;
   /**
-   * Sets `source` and returns its PDF; throws when the source has errors.
-   * TrimBox + BleedBox always; PDF/X-4 with an output profile.
+   * Sets `source` in `slot` and returns its PDF; throws when the source has
+   * errors. TrimBox + BleedBox always; PDF/X-4 with an output profile.
    */
-  pdf(source: string, options?: PdfOptions): Buffer;
+  pdf(source: string, options?: PdfOptions | null, slot?: TypesetSlot | null): Buffer;
 }
 
 /** Throws unless `bytes` is a CMYK printer ICC profile; returns its name. */
 export declare function inspectOutputProfile(bytes: Uint8Array): OutputProfileInfo;
+
+/** Where a source is set: the book, or the separate cover sheet. */
+export type TypesetSlot = "main" | "cover";
 
 export declare const bundledFontDir: string;
 /** `typeset.<platform>-<arch>.node` */

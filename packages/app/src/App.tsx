@@ -6,12 +6,13 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { ActionIcon, Button, useMantineColorScheme } from "@mantine/core";
+import { ActionIcon, Button, Popover, UnstyledButton, useMantineColorScheme } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useMediaQuery } from "@mantine/hooks";
 import {
   IconChevronLeft,
   IconChevronRight,
+  IconChevronDown,
 } from "@tabler/icons-react";
 import {
   addMemoryHint,
@@ -34,6 +35,10 @@ import { PrayerList, type SidebarMode } from "./components/PrayerList";
 import { ChatPane } from "./components/ChatPane";
 import { PrayerWorkspace } from "./components/PrayerWorkspace";
 import { ContentOutline } from "./components/ContentOutline";
+import { PrintPane } from "./components/PrintPane";
+import { usePrayerLayout } from "./usePrayerLayout";
+import { buildPrayerOutline, flattenOutlineEntries } from "./prayerEdit";
+import { dirtyLayoutPaths, useLayoutDrafts } from "./layoutDrafts";
 import {
   PrayerSettingsModal,
   type PrayerSettingsPane,
@@ -366,6 +371,31 @@ export function App() {
     leaveBusy,
   } = session;
 
+  /** Print view on (switched in the Prayer header); the sidebar then shows the print settings. */
+  const [printView, setPrintView] = useState(false);
+  const printActive =
+    printView && !importDraft.draft && Boolean(draft) && visibleVariants.length > 0;
+  // Print layouts are saved with their Prayer: they count as its changes.
+  useLayoutDrafts();
+  const layoutsUnsaved = dirtyLayoutPaths(library?.root ?? null);
+  const unsavedPaths = [...new Set([...Object.keys(unsaved), ...layoutsUnsaved])];
+  const selectedUnsaved = dirty || (selectedPath !== null && layoutsUnsaved.includes(selectedPath));
+  // Read with the Prayer (not when print opens), so the print view sets the
+  // pages once, with the layout, instead of first with the default.
+  const printLayout = usePrayerLayout(library?.root ?? null, selectedPath, printActive);
+
+  // The print view takes the room: the Library sidebar is folded while it is
+  // on (it can still be opened); the saved preference is left alone.
+  const [printLibraryOpen, setPrintLibraryOpen] = useState(false);
+  useEffect(() => {
+    if (printActive) setPrintLibraryOpen(false);
+  }, [printActive]);
+  const libraryFolded = printActive ? !printLibraryOpen : libraryCollapsed;
+  const outlineCount = useMemo(
+    () => (printActive && draft && visibleVariants[0] ? flattenOutlineEntries(buildPrayerOutline(draft, visibleVariants[0])).length : 0),
+    [printActive, draft, visibleVariants],
+  );
+
   const overlayLibraryPinned =
     overlayMode &&
     Boolean(library) &&
@@ -390,13 +420,17 @@ export function App() {
   }, [overlayMode, overlayLibraryPinned]);
 
   const toggleLibrary = useCallback(() => {
+    if (printActive) {
+      setPrintLibraryOpen((o) => !o);
+      return;
+    }
     setLibraryCollapsed((c) => {
       if (overlayLibraryPinned) return false;
       const next = !c;
       if (overlayMode && !next) setContentCollapsed(true);
       return next;
     });
-  }, [overlayMode, overlayLibraryPinned]);
+  }, [overlayMode, overlayLibraryPinned, printActive]);
 
   const toggleContent = useCallback(() => {
     setContentCollapsed((c) => {
@@ -453,7 +487,7 @@ export function App() {
   const showBackdrop =
     overlayMode &&
     !overlayLibraryPinned &&
-    (!libraryCollapsed || !contentCollapsed);
+    (!libraryFolded || !contentCollapsed);
 
   const workspaceView = useMemo(() => {
     if (importing) {
@@ -622,7 +656,12 @@ export function App() {
       if (depth === 0) setWindowDrag(false);
     };
     const onOver = (e: DragEvent) => {
-      if (hasFiles(e)) e.preventDefault();
+      if (!hasFiles(e)) return;
+      // A part of the app that takes this drop itself (an image on a print
+      // page) prevented the default first: no import offer there.
+      const claimed = e.defaultPrevented;
+      e.preventDefault();
+      if (dropRef.current.library && !dropRef.current.dialog) setWindowDrag(!claimed);
     };
     const onDrop = (e: DragEvent) => {
       depth = 0;
@@ -683,7 +722,7 @@ export function App() {
       <div
         className="app-shell"
         data-overlay={overlayMode ? "true" : undefined}
-        data-library-collapsed={libraryCollapsed ? "true" : undefined}
+        data-library-collapsed={libraryFolded ? "true" : undefined}
         data-content-collapsed={contentCollapsed ? "true" : undefined}
         style={
           {
@@ -698,18 +737,18 @@ export function App() {
           size="sm"
           radius="xl"
           aria-label={
-            libraryCollapsed
+            libraryFolded
               ? "Expand library sidebar"
               : "Collapse library sidebar"
           }
           title={
-            libraryCollapsed
+            libraryFolded
               ? "Expand library sidebar"
               : "Collapse library sidebar"
           }
           onClick={toggleLibrary}
         >
-          {libraryCollapsed ? (
+          {libraryFolded ? (
             <IconChevronRight size={14} stroke={2} />
           ) : (
             <IconChevronLeft size={14} stroke={2} />
@@ -718,9 +757,9 @@ export function App() {
 
         <aside
           className="sidebar sidebar-library"
-          data-collapsed={libraryCollapsed ? "true" : undefined}
+          data-collapsed={libraryFolded ? "true" : undefined}
         >
-          <div className="sidebar-inner" aria-hidden={libraryCollapsed}>
+          <div className="sidebar-inner" aria-hidden={libraryFolded}>
             <PrayerList
               folderLabel={folderLabel}
               libraryOpen={Boolean(library)}
@@ -728,7 +767,7 @@ export function App() {
               entries={sidebarEntries}
               collisions={library?.collisions ?? []}
               selectedPath={selectedPath}
-              unsavedPaths={Object.keys(unsaved)}
+              unsavedPaths={unsavedPaths}
               busy={busy}
               description={library?.manifest?.description}
               recent={recentLibraries}
@@ -837,7 +876,7 @@ export function App() {
                     void session.patchKindStyle(kind, partial),
                 }}
                 busy={busy}
-                dirty={dirty}
+                dirty={selectedUnsaved}
                 errors={draftErrors}
                 warnings={draftWarnings}
                 diskConflict={session.diskConflict}
@@ -868,6 +907,9 @@ export function App() {
                 }}
                 onDeleteKind={session.deleteKind}
                 onSetKindSpeaker={session.setKindSpeaker}
+                printView={printView}
+                onPrintViewChange={setPrintView}
+                printLayout={printLayout}
               />
             ) : library ? (
               <div className="workspace-empty">
@@ -900,19 +942,55 @@ export function App() {
           data-collapsed={contentCollapsed ? "true" : undefined}
         >
           <div className="sidebar-inner" aria-hidden={contentCollapsed}>
-            <ContentOutline
-              prayer={importDraft.prayer ?? draft}
-              primary={
-                importDraft.draft
-                  ? {
-                      lang: importDraft.draft.variants[0]!.lang,
-                      variant: importDraft.draft.variants[0]!.variant,
-                    }
-                  : (visibleVariants[0] ?? null)
-              }
-              scrollRootRef={scrollRootRef}
-              onJump={handleOutlineJump}
-            />
+            {printActive && draft ? (
+              <PrintPane
+                prayer={draft}
+                columns={visibleVariants.slice(0, 2)}
+                styles={resolvedStyles}
+                layoutState={printLayout}
+                libraryRoot={library?.root ?? null}
+                prayerPath={selectedPath}
+                head={
+                  <Popover position="left-start" withinPortal shadow="md" width={300}>
+                    <Popover.Target>
+                      <UnstyledButton className="print-content-button">
+                        <span>Content{outlineCount > 0 ? ` · ${outlineCount}` : ""}</span>
+                        <IconChevronDown size={12} />
+                      </UnstyledButton>
+                    </Popover.Target>
+                    <Popover.Dropdown p={0} className="print-content-popover">
+                      <ContentOutline
+                        prayer={importDraft.prayer ?? draft}
+                        primary={
+                          importDraft.draft
+                            ? {
+                                lang: importDraft.draft.variants[0]!.lang,
+                                variant: importDraft.draft.variants[0]!.variant,
+                              }
+                            : (visibleVariants[0] ?? null)
+                        }
+                        scrollRootRef={scrollRootRef}
+                        onJump={handleOutlineJump}
+                      />
+                    </Popover.Dropdown>
+                  </Popover>
+                }
+              />
+            ) : (
+              <ContentOutline
+                prayer={importDraft.prayer ?? draft}
+                primary={
+                  importDraft.draft
+                    ? {
+                        lang: importDraft.draft.variants[0]!.lang,
+                        variant: importDraft.draft.variants[0]!.variant,
+                      }
+                    : (visibleVariants[0] ?? null)
+                }
+                scrollRootRef={scrollRootRef}
+                onJump={handleOutlineJump}
+              />
+            )}
           </div>
         </aside>
 
@@ -1280,7 +1358,7 @@ export function App() {
 
       <UnsavedChangesDialog
         opened={pendingLeave !== null}
-        count={unsavedCount}
+        count={Math.max(unsavedCount, unsavedPaths.length)}
         reason={
           pendingLeave?.type === "install-update"
             ? "The update installs and restarts the app afterwards."

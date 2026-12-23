@@ -12,6 +12,8 @@ my-prayer-library/
     templates.json              # optional kind templates
     memory.json                 # optional Library memory (Built-in model)
   trisagion.json
+  trisagion.layout.json         # optional print layout of trisagion
+  fonts/                        # optional fonts for print (.ttf, .otf, .ttc)
   tropar-prokopios.json
   …
 ```
@@ -23,10 +25,12 @@ my-prayer-library/
 | `.orthodox-prayer-toolkit/styles.json` | no | Kind styles for this library |
 | `.orthodox-prayer-toolkit/templates.json` | no | Kind templates for new prayers |
 | `.orthodox-prayer-toolkit/memory.json` | no | Library memory: hints and learned corrections for imports |
+| `{id}.layout.json` | no | Print layout of the Prayer `{id}.json` next to it: its editions, with their images inside ([Print view](print-view.md#prayer-layout)); never read as a Prayer |
+| `fonts/` | no | Font files the print view can use besides the installed ones; they move with the Library, so its layouts print the same on another computer. Check each font's license before sharing a Library. |
 
 ## Indexing rules
 
-- Prayer files are discovered as `*.json` under the library (manifest and toolkit config excluded).
+- Prayer files are discovered as `*.json` under the library (manifest, toolkit config and `*.layout.json` excluded).
 - Identity is the prayer `id`; filename must be `{id}.json`.
 - Duplicate ids across the library are reported on open/refresh.
 - Taxonomy is **not** encoded in folder paths — use fields on each prayer.
@@ -162,9 +166,9 @@ Older files may use custom kinds without declaring them (kinds and the `speaker`
 ## Id / filename behaviour (editor)
 
 - On save, the file is written as `{id}.json`.
-- Renaming `id` renames the file in its folder (`sub/a.json` → `sub/b.json`); save is blocked when another prayer in the library already has that id or a file exists at the target. New files (create, import, rename) are created exclusively, so a file that appears meanwhile is never overwritten.
+- Renaming `id` renames the file in its folder (`sub/a.json` → `sub/b.json`), and its layout file with it (`sub/a.layout.json` → `sub/b.layout.json`, never over an existing one); save is blocked when another prayer in the library already has that id or a file exists at the target. New files (create, import, rename) are created exclusively, so a file that appears meanwhile is never overwritten.
 - Files are written atomically (temp file + rename), so a crash or a full disk never leaves a half-written prayer, `styles.json` or `templates.json`.
-- Deleting a prayer removes its file and patches the Library catalog (no full rescan).
+- Deleting a prayer removes its file (and its layout file) and patches the Library catalog (no full rescan).
 - **Export prayer JSON** (right-click a sidebar row) writes the complete `{id}.json` source file via a save dialog. Unsaved draft changes are included.
 - The editor **Export** dialog can write a two-column **Word table** (order of two variants; language gutter and, for Own column, speaker gutter are checked by default and can be turned off; Speakers default to Own column). That file is for Microsoft Word; Affinity Place cannot flow tables as story text. Export options are remembered per Prayer (local), including the last format.
 - **Add prayer file…** (library menu) copies a picked `.json` into the library root as `{id}.json`. The file is copied byte for byte and migrated in memory (undeclared kinds declared; the catalog flags it for the migration prompt); saving an edit writes the new format. Existing ids/filenames are not overwritten.

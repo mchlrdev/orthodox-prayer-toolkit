@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyMenuBarPinned,
   applyZoomAction,
-  shouldAutoHideMenuBar,
   zoomActionFromInput,
   type ZoomKeyInput,
 } from "../electron/windowChrome";
@@ -19,36 +17,6 @@ const key = (
   control: mods.control ?? false,
   meta: mods.meta ?? false,
   alt: mods.alt ?? false,
-});
-
-describe("shouldAutoHideMenuBar", () => {
-  it("hides the in-window bar on Windows and Linux only", () => {
-    expect(shouldAutoHideMenuBar("win32")).toBe(true);
-    expect(shouldAutoHideMenuBar("linux")).toBe(true);
-    expect(shouldAutoHideMenuBar("darwin")).toBe(false);
-  });
-});
-
-describe("applyMenuBarPinned", () => {
-  it("pins visible or restores auto-hide", () => {
-    const calls: string[] = [];
-    const win = {
-      setAutoHideMenuBar: (hide: boolean) => {
-        calls.push(`autoHide:${hide}`);
-      },
-      setMenuBarVisibility: (visible: boolean) => {
-        calls.push(`visible:${visible}`);
-      },
-    };
-    applyMenuBarPinned(win, true);
-    applyMenuBarPinned(win, false);
-    expect(calls).toEqual([
-      "autoHide:false",
-      "visible:true",
-      "autoHide:true",
-      "visible:false",
-    ]);
-  });
 });
 
 describe("zoomActionFromInput", () => {

@@ -37,7 +37,15 @@ import { otherGpus, type ModelDevice, type ModelDeviceInfo } from "./modelDevice
 import { systemGpus } from "./systemGpus";
 import { createOcrService, OcrCancelled } from "./ocrService";
 import { fetchSource } from "../sourceFetch";
-import { checkTypesetSource, MAX_OUTPUT_PROFILE } from "../typesetService";
+import {
+  checkTypesetFiles,
+  checkTypesetSlot,
+  checkTypesetSlug,
+  checkTypesetSource,
+  LIBRARY_FONT_DIR,
+  MAX_OUTPUT_PROFILE,
+  type TypesetPdfOptions,
+} from "../typesetService";
 import { createTypesetProcess } from "./typesetProcess";
 import { nativeEditContextMenu } from "./nativeContextMenu";
 import { createTrustedRoots, type TrustedRoots } from "./trustedRoots";
@@ -649,19 +657,24 @@ function registerIpc(): void {
     },
   );
 
-  ipcMain.handle("typeset:compile", (_evt, source: unknown) =>
-    typesetProcess.compile(checkTypesetSource(source)),
+  ipcMain.handle("typeset:compile", (_evt, source: unknown, slot: unknown) =>
+    typesetProcess.compile(checkTypesetSource(source), checkTypesetSlot(slot)),
   );
-  ipcMain.handle("typeset:pageSvg", (_evt, index: unknown, hash: unknown) => {
+  ipcMain.handle("typeset:pageSvg", (_evt, index: unknown, hash: unknown, slot: unknown) => {
     if (typeof index !== "number" || !Number.isInteger(index) || index < 0) {
       throw new Error("Invalid page index");
     }
     if (hash !== undefined && (typeof hash !== "string" || !/^[0-9a-f]{32}$/.test(hash))) {
       throw new Error("Invalid page hash");
     }
-    return typesetProcess.pageSvg(index, hash);
+    return typesetProcess.pageSvg(index, hash, checkTypesetSlot(slot));
   });
   // Print view closed: stop the engine so its memory is freed.
+  ipcMain.handle("typeset:families", () => typesetProcess.families());
+  ipcMain.handle("typeset:setFiles", (_evt, files: unknown) => typesetProcess.setFiles(checkTypesetFiles(files)));
+  ipcMain.handle("typeset:warm", () => {
+    typesetProcess.warm();
+  });
   ipcMain.handle("typeset:close", () => {
     typesetProcess.close();
   });
@@ -695,11 +708,17 @@ function registerIpc(): void {
     writeFileSync(outputProfileFile(), JSON.stringify(profile));
     return profile;
   });
-  ipcMain.handle("typeset:savePdf", async (event, source: unknown, suggestedName: unknown, pdfx: unknown) => {
+  // The fonts in a Library's `fonts/` folder print too (they move with it).
+  ipcMain.handle("typeset:libraryFonts", (_evt, libraryRoot: unknown) => {
+    if (typeof libraryRoot !== "string") throw new Error("Invalid library");
+    return typesetProcess.addFontDir(join(assertAllowedLibraryRoot(libraryRoot), LIBRARY_FONT_DIR));
+  });
+  ipcMain.handle("typeset:savePdf", async (event, source: unknown, suggestedName: unknown, pdfx: unknown, slug: unknown, slot: unknown) => {
     const text = checkTypesetSource(source);
+    const into = checkTypesetSlot(slot);
     const win = BrowserWindow.fromWebContents(event.sender);
     const name = typeof suggestedName === "string" && suggestedName ? suggestedName : "book";
-    let pdfOptions = {};
+    let pdfOptions: TypesetPdfOptions = {};
     if (pdfx === true) {
       requirePdfx();
       if (!readOutputProfile()) throw new Error("Choose the printer's output profile first.");
@@ -714,7 +733,7 @@ function registerIpc(): void {
     const picked = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options);
     if (picked.canceled || !picked.filePath) return null;
     // Exactly this source: the engine sets it and refuses when it has errors.
-    writeFileSync(picked.filePath, await typesetProcess.pdf(text, pdfOptions));
+    writeFileSync(picked.filePath, await typesetProcess.pdf(text, { ...pdfOptions, slug: checkTypesetSlug(slug) }, into));
     return picked.filePath;
   });
   ipcMain.handle("import:fetchSource", async (_evt, url: unknown) => {

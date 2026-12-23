@@ -109,15 +109,38 @@ const { source, geometry } = buildPrintBook({
   prayers: [prayer],
   columns: [{ lang: "de", variant: "standard" }, { lang: "cu", variant: "standard" }],
   styles,
-  spotColors: true, // false: rubric red as a CMYK mix
+  layout, // one edition of the Prayer layout ({id}.layout.json); omit for the defaults
 });
 ```
 
 Typst source for the print engine plus the page geometry (pt) the print view needs to map clicks to Block cells. Each cell is wrapped in markers read back with `parsePrintAnchorKey`. `hyphenateText(text, "cu")` adds soft hyphens for Church Slavonic; they go into the print source only. Details and limits: [print-view.md](print-view.md).
 
-Options beyond Prayers, columns and styles: `frontMatter` (title page + contents), `contentsTitle` (default `"Contents"`), `padPagesTo` (pad to a multiple of pages), `spotColors` (false: rubric red as a CMYK mix). `typstLangArgs(tag)` turns a BCP 47 tag into Typst's `lang` / `region`. `geometry.linePitch` is the line pitch in pt (`baseSize` × `PRINT_LINE_PITCH`, 1.17em) that the editor overlay uses; `PRINT_TOP_EDGE_EM` (0.67) is how far the first baseline of a cell lies below its top.
+How it looks comes from `layout` (a **Prayer layout**, below); unset values inherit from the Kind styles and the print defaults. The result also has `kinds` (text size and line pitch in pt per Kind, for the editor overlay), `print` (the resolved values), `files` (the images of the layout's inserts: engine path `img/<hash>.<ext>` → data URL; hand them to the engine's `setFiles` as bytes, `decodeDataUrl`) and `orphans` (inserts whose Block is gone, set at the end). Inserts follow the Blocks of the first Prayer. `printInsertBoxes(anchors, geometry)` finds them on the pages (markers `i|s|id`, `i|e|id`, `i|p|id`); `printBlockBefore(cells, prayerId, page, y)` is the Block a point on the pages follows (where a dropped image goes). `typstLangArgs(tag)` turns a BCP 47 tag into Typst's `lang` / `region`. `geometry.linePitch` is the body line pitch in pt; `PRINT_TOP_EDGE_EM` (0.67) is how far the first baseline of a cell lies below its top.
 
-Cell geometry for an editor overlay (`printLayout.ts`): `printCells(anchors, geometry, pages?)` pairs the start and end markers of each Block cell into page rectangles (one per page piece); with the engine's `pages` (their `lines`: text run starts), each piece of a cell over a page break also gets `lines`, the number of lines Typst set in it, which `printLinesBefore` uses; `printSpreads(pageCount)` groups page indices into spreads (first page alone on the right); `printTextLeft(geometry, page)` is the text column's left edge on a mirrored page; `printLinesBefore` / `printLineAt` count the body lines Typst set before a page piece or at a y position (pt).
+### Prayer layout
+
+```ts
+import { layoutEdition, layoutPathFor, putEdition, resolvePrint, sanitizeLayoutFile, setKindValue } from "@orthodox-prayer-toolkit/core";
+
+layoutPathFor("sub/trisagion.json"); // "sub/trisagion.layout.json"
+const { file, problems, newer } = sanitizeLayoutFile(JSON.parse(text));
+const edition = layoutEdition(file, "a6-pocket"); // that edition, else the first, else the empty "main"
+const next = setKindValue(edition, "heading", "size", 14); // undefined = inherit again
+const saved = putEdition(file, next); // write with layoutFileText(saved)
+const print = resolvePrint(next, styles); // print.page, print.text, print.kind("heading"), print.kindFont("heading", "de")
+```
+
+The print settings of one Prayer, kept in `{id}.layout.json` next to it (format in [print-view.md](print-view.md#prayer-layout)). Every property is described once in `printProps.ts` (`PAGE_PROPS`, `TEXT_PROPS`, `KIND_PROPS`: type, unit, range, choices, group and its inherited value); `sanitizeLayout`, `resolvePrint` and the app's settings pane all read those tables, so a new property is one entry there plus its use in `printBook.ts`. Edits: `setLayoutValue` (page / text), `setKindValue`, `setKindFont`, `resetKind`, `setLanguagePrint`, `setLayoutColor`, `setLayoutInserts`, `setCoverValue`, `copyLayoutStyle` (style without inserts or the cover's texts and images), `restyleLayout` (a copied or reset style with this Prayer's inserts and cover texts kept), `renameLayoutKind`; each prunes empty objects, so a layout reset to nothing is `isEmptyLayout`. `layoutFonts` lists the font families a layout names.
+
+Editions: `addEdition(file, name, from?)` (a copy of `from`, or empty; returns the new id), `renameEdition`, `removeEdition` (never the last), `renameLayoutFileKind` (Kind rename in every edition); `isEmptyLayoutFile` says when no file is needed.
+
+Inserts (`printInserts.ts`): page breaks, blank pages and images after a Block. `INSERT_PROPS` describes their settings like the other property tables (`insertPropsFor(type)`, `resolveInsert`). `addInsert`, `moveInsert` (one step past an insert or a Block), `removeInsert`, `updateInsert`, `setInsertValue`, `newInsertId`; `placeInserts` / `insertsInOrder` sort them by Block and find orphans. Images: `sniffImageMime` (by content), `imagePixelSize` / `dataUrlPixelSize`, `decodeDataUrl`, `insertImagePath`, `isPrintImageData`; `MAX_INSERT_IMAGE_BYTES` (25 MB), `MIN_PRINT_DPI` (300).
+
+Cover (`printCover.ts`): `COVER_PROPS` (same pattern as the other property tables), `resolveCover(cover, { title })`, `sanitizeCover`, `spineWidthMm(cover, pages)` / `bookLeaves`, `cropSlugMm(bleed)`. With `cover.mode: "pages"`, `buildPrintBook` sets the cover as the first and last page and pads to a multiple of 4 (markers `c|front`, `c|inside`, `c|back`); `book.cover` is the resolved cover. `buildPrintCover({ ...bookOptions, pages })` makes the cover sheet of its own (back · spine · front, marker `c|sheet`): `source`, `files`, `spine` (mm) and `slug` (pt of crop mark room outside the bleed; pass it to the engine's `pdf(source, { slug })` so the BleedBox leaves it out).
+
+Preflight (`printPreflight.ts`): `lowResolutionImages(layout, print, columns, title)` lists images under `MIN_PRINT_DPI` at their printed width (`imageDpi`, `insertImageWidthMm`, `coverImageWidthMm`); `coverTitleHidden(layout, title)` is true when the cover title's contrast with the background is under `MIN_TITLE_CONTRAST` (3:1). On a coloured background the default `titleColor` is `none` (paper, no ink).
+
+Cell geometry for an editor overlay (`printLayout.ts`): `printCells(anchors, geometry, pages?, metricsFor?)` pairs the start and end markers of each Block cell into page rectangles (one per page piece); with the engine's `pages` (their `lines`: text run starts), each piece of a cell over a page break also gets `lines`, the number of lines Typst set in it, which `printLinesBefore` uses; `printSpreads(pageCount)` groups page indices into spreads (first page alone on the right); `printTextLeft(geometry, page)` is the text column's left edge on a mirrored page; `printLinesBefore` / `printLineAt` count the lines Typst set before a page piece or at a y position (pt), with the size and line pitch of the cell's Kind (`PrintLineMetrics`; the geometry gives the body text's).
 
 ## Kinds
 

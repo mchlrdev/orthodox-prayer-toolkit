@@ -54,13 +54,15 @@ describe("buildPrintBook", () => {
       columns: [{ lang: "de", variant: "standard" }],
       styles: DEFAULT_KIND_STYLES,
     });
-    expect(source).toContain('#"Er sagt \\"Amen\\" \\\\ und"#linebreak()#opt-note("dreimal")');
+    // Verse inherits the Kind style's initial: the first letter in the accent.
+    expect(source).toContain('#opt-initial("E")#"r sagt \\"Amen\\" \\\\ und"#linebreak()#opt-note("dreimal")');
   });
 
   it("uses a spot colour unless asked for process CMYK", () => {
     const base = { prayers: [prayer], columns: [{ lang: "de", variant: "standard" }], styles: DEFAULT_KIND_STYLES };
     expect(buildPrintBook(base).source).toContain('color.spot("Rubric Red"');
-    expect(buildPrintBook({ ...base, spotColors: false }).source).not.toContain("color.spot");
+    const process = { colors: { accent: { name: "Rubric Red", cmyk: [0, 100, 100, 10] as [number, number, number, number], spot: false } } };
+    expect(buildPrintBook({ ...base, layout: process }).source).not.toContain("color.spot");
   });
 
   it("sets Church Slavonic in Ponomar with Core's soft hyphens", () => {
@@ -81,8 +83,8 @@ describe("buildPrintBook", () => {
       styles: DEFAULT_KIND_STYLES,
     });
     expect(geometry.columns[0]!.font).toBe("Ponomar");
-    expect(source).toContain('font: "Ponomar", hyphenate: false');
-    expect(source).toContain(`Хрї${SOFT_HYPHEN}сто́съ`);
+    expect(source).toContain('font: "Ponomar", scale: 1, hyphenate: false');
+    expect(source).toContain(`рї${SOFT_HYPHEN}сто́съ`);
   });
 
   it("keeps Typst's own hyphenation and the default font for other languages", () => {
@@ -117,16 +119,17 @@ describe("buildPrintBook front matter", () => {
     prayers: [prayer],
     columns: [{ lang: "de", variant: "standard" }],
     styles: DEFAULT_KIND_STYLES,
-    frontMatter: true,
+    layout: { page: { titlePage: true, contents: true } },
   };
 
   it("names the contents page in English unless told otherwise", () => {
     expect(buildPrintBook(base).source).toContain('#outline(title: [#"Contents"]');
-    expect(buildPrintBook({ ...base, contentsTitle: "Inhalt" }).source).toContain('#outline(title: [#"Inhalt"]');
+    const named = { page: { contents: true, contentsTitle: "Inhalt" } };
+    expect(buildPrintBook({ ...base, layout: named }).source).toContain('#outline(title: [#"Inhalt"]');
   });
 
   it("keeps padding pages free of running head and folio", () => {
-    const { source } = buildPrintBook({ ...base, padPagesTo: 8 });
+    const { source } = buildPrintBook({ ...base, layout: { page: { padTo: "8" } } });
     expect(source).toContain("<opt-content-end>");
     expect(source).toContain("not opt-padding(n)");
   });

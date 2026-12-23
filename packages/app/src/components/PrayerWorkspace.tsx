@@ -31,6 +31,7 @@ import {
   type ValidationError,
   type VariantMeta,
 } from "@orthodox-prayer-toolkit/core";
+import type { PrayerLayoutState } from "../usePrayerLayout";
 import {
   InlineEditor,
   type BlockIssues,
@@ -45,6 +46,14 @@ import {
 import type { DiskConflict } from "../session";
 import { FindReplacePanel } from "./FindReplacePanel";
 import { PrintView } from "./PrintView";
+import { getToolkitApi } from "../api";
+
+/** Starts the print engine ahead of the print view (it skips a running one). */
+function warmPrintEngine(): void {
+  void getToolkitApi()
+    .typesetWarm()
+    .catch(() => undefined);
+}
 import { ConfirmDialog } from "./ConfirmDialog";
 import { usePrayerScroll } from "../prayerScroll";
 import { useFindReplace } from "../findReplace/useFindReplace";
@@ -92,6 +101,11 @@ type Props = {
   onRenameKind: (from: string, to: string) => void;
   onDeleteKind: (kind: string) => void;
   onSetKindSpeaker: (kind: string, allowed: boolean) => void;
+  /** The same Prayer as Typst sets it for print, still editable. */
+  printView: boolean;
+  onPrintViewChange: (on: boolean) => void;
+  /** The Prayer's print layout (used while `printView` is on). */
+  printLayout: PrayerLayoutState;
 };
 
 function assignRef<T>(ref: Ref<T> | undefined, value: T): void {
@@ -195,6 +209,9 @@ export function PrayerWorkspace({
   onRenameKind,
   onDeleteKind,
   onSetKindSpeaker,
+  printView,
+  onPrintViewChange,
+  printLayout,
 }: Props) {
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const localEditorRef = useRef<InlineEditorHandle | null>(null);
@@ -214,8 +231,6 @@ export function PrayerWorkspace({
     return () => window.removeEventListener(UNCOMMITTED_CHANGE_EVENT, sync);
   }, [prayerPath]);
   const split = visibleVariants.length > 1;
-  /** The same Prayer as Typst sets it for print, still editable. */
-  const [printView, setPrintView] = useState(false);
 
   const availableToAdd = useMemo(() => {
     return prayer.variants.filter(
@@ -302,7 +317,9 @@ export function PrayerWorkspace({
   });
 
   return (
-    <div className="workspace">
+    // data-find-open on the workspace too: the print view's rules read it
+    // there (a :has() rule would restyle every row on each change).
+    <div className="workspace" data-find-open={findReplace.state.open ? "true" : undefined}>
       <div
         className="workspace-header"
         data-find-open={findReplace.state.open ? "true" : undefined}
@@ -425,9 +442,12 @@ export function PrayerWorkspace({
                 color={printView ? "accent" : "gray"}
                 aria-label="Print view"
                 aria-pressed={printView}
+                // Pointing at Print starts the engine, so the pages come sooner.
+                onMouseEnter={printView ? undefined : warmPrintEngine}
+                onFocus={printView ? undefined : warmPrintEngine}
                 onClick={() => {
                   flushPendingEdits();
-                  setPrintView((on) => !on);
+                  onPrintViewChange(!printView);
                 }}
               >
                 <IconBook size={16} />
@@ -633,6 +653,8 @@ export function PrayerWorkspace({
             onDeleteKind={onDeleteKind}
             onSetKindSpeaker={onSetKindSpeaker}
             onOpenSettings={onSettings}
+            layoutState={printLayout}
+            libraryRoot={libraryRoot}
           />
         ) : (
         <div className="workspace-body-inner" data-split={split ? "true" : undefined}>

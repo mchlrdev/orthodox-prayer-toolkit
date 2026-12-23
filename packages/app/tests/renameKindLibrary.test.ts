@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Prayer } from "@orthodox-prayer-toolkit/core";
-import type { PrayerToolkitApi } from "../electron/preload";
-import {
-  patchCatalogPrayer,
-  type LibraryCatalog,
-} from "../src/catalog";
+import { catalogOf, stubApi } from "./helpers";
 import {
   planKindRename,
   prayerHasKind,
@@ -36,100 +32,16 @@ function prayer(id: string, kinds: string[]): Prayer {
   };
 }
 
-function catalogOf(
-  files: Record<string, Prayer>,
-  options?: { stubs?: Record<string, Prayer> },
-): LibraryCatalog {
-  let catalog: LibraryCatalog = {
-    root: "/lib",
-    entries: [],
-    collisions: [],
-    variants: [],
-    manifest: null,
-    libraryStyles: {},
-    styleErrors: [],
-    libraryStylesRaw: undefined,
-    templates: [],
-    templateErrors: [],
-    templatesRaw: undefined,
-    scanComplete: true,
-  };
-  for (const [path, p] of Object.entries(files)) {
-    catalog = patchCatalogPrayer(catalog, path, p);
-  }
-  for (const path of Object.keys(options?.stubs ?? {})) {
-    catalog = {
-      ...catalog,
-      scanComplete: false,
-      entries: [
-        ...catalog.entries,
-        {
-          path,
-          id: path.replace(/\.json$/, ""),
-          title: null,
-          description: null,
-          valid: true,
-          errors: [],
-          filenameMismatch: false,
-          kinds: [],
-          readable: true,
-          needsMigration: false,
-          variants: [],
-          scanned: false,
-        },
-      ],
-    };
-  }
-  return catalog;
-}
-
-function fakeApi(files: Record<string, Prayer>): PrayerToolkitApi {
+function fakeApi(files: Record<string, Prayer>) {
   const store = { ...files };
-  const api: PrayerToolkitApi = {
-    getStartupLibrary: async () => null,
-    openLibraryFolder: async () => null,
-    createLibraryFolder: async () => null,
-    openLibraryPath: async (root) => root,
+  return stubApi({
     listJsonFiles: async () => Object.keys(store),
     readText: async (_root, path) => JSON.stringify(store[path]),
-    readTexts: async (root, paths) =>
-      Promise.all(
-        paths.map(async (path) => ({
-          path,
-          text: await api.readText(root, path),
-        })),
-      ),
     writeText: async (_root, path, content) => {
       store[path] = JSON.parse(content) as Prayer;
     },
-    deleteFile: async () => undefined,
-    renameFile: async () => undefined,
     exists: async (_root, path) => path in store,
-    readLibraryStyles: async () => null,
-    writeLibraryStyles: async () => undefined,
-    readLibraryTemplates: async () => null,
-    writeLibraryTemplates: async () => undefined,
-    readLibraryMemory: async () => null,
-    writeLibraryMemory: async () => undefined,
-    saveExport: async () => null,
-    pickPrayerJson: async () => null,
-    showItem: async () => undefined,
-    basename: async (p) => p.split("/").pop() ?? p,
-    onCloseRequested: () => () => undefined,
-    confirmClose: () => undefined,
-    setDirty: () => undefined,
-    getAppInfo: async () => ({ version: "0.0.0-test", packaged: false }),
-    checkForUpdates: async () => ({ status: "dev", version: "0.0.0-test" }),
-    installUpdate: async () => ({ ok: false }),
-    onUpdateStatus: () => () => undefined,
-    watchLibrary: async () => undefined,
-    onLibraryChanged: () => () => undefined,
-    onCommand: () => () => undefined,
-    runEdit: async () => undefined,
-    onInstallRequested: () => () => undefined,
-    confirmInstall: () => undefined,
-  };
-  return api;
+  });
 }
 
 describe("prayerHasKind", () => {
@@ -189,7 +101,7 @@ describe("planKindRename", () => {
     const readSpy = vi.spyOn(api, "readText");
     const plan = await planKindRename(
       api,
-      catalogOf(scanned, { stubs }),
+      catalogOf(scanned, Object.keys(stubs)),
       "rubric",
       "instruction",
       { drafts: {} },

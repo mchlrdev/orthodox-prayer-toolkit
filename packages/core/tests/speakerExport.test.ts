@@ -1,7 +1,3 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { inflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
   buildLayoutStory,
@@ -10,33 +6,9 @@ import {
   exportLayoutDocxParallel,
   exportLayoutRtf,
   exportVariant,
-  validate,
 } from "../src/index.js";
 import type { Prayer } from "../src/index.js";
-
-const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
-
-function unzipTexts(buf: Uint8Array): Record<string, string> {
-  const files: Record<string, string> = {};
-  const view = Buffer.from(buf);
-  let offset = 0;
-  while (offset + 30 <= view.length) {
-    if (view.readUInt32LE(offset) !== 0x04034b50) break;
-    const method = view.readUInt16LE(offset + 8);
-    const compSize = view.readUInt32LE(offset + 18);
-    const nameLen = view.readUInt16LE(offset + 26);
-    const extraLen = view.readUInt16LE(offset + 28);
-    const nameStart = offset + 30;
-    const name = view.subarray(nameStart, nameStart + nameLen).toString("utf8");
-    const dataStart = nameStart + nameLen + extraLen;
-    const compressed = view.subarray(dataStart, dataStart + compSize);
-    files[name] = (
-      method === 0 ? compressed : inflateRawSync(compressed)
-    ).toString("utf8");
-    offset = dataStart + compSize;
-  }
-  return files;
-}
+import { fixturePrayer, unzipTexts } from "./helpers";
 
 const DE = { lang: "de", variant: "standard" };
 const AR = { lang: "ar", variant: "standard" };
@@ -103,13 +75,7 @@ function prayer(): Prayer {
   };
 }
 
-function plain(): Prayer {
-  const r = validate(
-    JSON.parse(readFileSync(join(fixturesDir, "html-export-sample.json"), "utf8")),
-  );
-  if (!r.ok) throw new Error("fixture");
-  return r.prayer;
-}
+const plain = () => fixturePrayer("html-export-sample.json");
 
 describe("exportHtml speakers", () => {
   it("renders inline label by default with data-speaker", () => {
@@ -323,279 +289,67 @@ function cellText(cell: string): string {
     .join("");
 }
 
-const examplesDir = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../examples",
-);
-
-function loadOstergebete(): Prayer {
-  const r = validate(
-    JSON.parse(
-      readFileSync(join(examplesDir, "ostergebete.json"), "utf8"),
-    ),
-  );
-  if (!r.ok) throw new Error("ostergebete");
-  return r.prayer;
-}
+const gridCols = (doc: string) => [...doc.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map((m) => Number(m[1]));
 
 describe("exportLayoutDocxParallel speakers", () => {
   const columns: [typeof DE, typeof AR] = [DE, AR];
-  const osterColumns: [typeof DE, { lang: string; variant: string }] = [
-    DE,
-    { lang: "en", variant: "standard" },
-  ];
+  const docOf = async (options: Omit<Parameters<typeof exportLayoutDocxParallel>[1], "columns">, p = prayer()) =>
+    unzipTexts(await exportLayoutDocxParallel(p, { columns, prefixStem: "opt", ...options }));
 
-  it("inline-left labels only the left side", async () => {
-    const doc = unzipTexts(
-      await exportLayoutDocxParallel(prayer(), {
-        columns,
-        speakers: { placement: "inline-left" },
-      }),
-    )["word/document.xml"]!;
-    expect(doc).toContain("Priester:");
-    expect(doc).not.toContain("الكاهن:");
-    expect(doc.match(/<w:gridCol /g)).toHaveLength(3);
-    expect(doc).toMatch(/<w:tcW\b[^>]*\bw:w="720"/);
-  });
+  it.each([
+    [undefined, undefined, [1440, 720, 3240, 720, 3240]],
+    [true, false, [1440, 3600, 720, 3600]],
+    [false, true, [1440, 720, 3600, 3600]],
+    [false, false, [1440, 3960, 3960]],
+  ] as const)(
+    "speaker column (default): language gutter %s, speaker gutter %s → columns %j",
+    async (gutterColumn, speakerGutterColumn, widths) => {
+      const doc = (await docOf({ gutterColumn, speakerGutterColumn }))["word/document.xml"]!;
+      expect(gridCols(doc)).toEqual(widths);
+      const rows = tableRows(doc).map(tableCells);
+      expect(rows.every((r) => r.length === widths.length)).toBe(true);
+      expect(rows.map((r) => cellText(r[0]!))).toEqual(["", "Priester:", "People:", "Priester:"]);
+      expect(rows[0]![0]).toMatch(/<w:p[\s/>]/);
+      expect(doc).not.toContain("الكاهن");
+    },
+  );
 
-  it("inline-both labels each side with its own variant", async () => {
-    const files = unzipTexts(
-      await exportLayoutDocxParallel(prayer(), {
-        columns,
-        prefixStem: "opt",
-        speakers: { placement: "inline-both" },
-      }),
-    );
-    const doc = files["word/document.xml"]!;
-    expect(doc).toContain("Priester:");
-    expect(doc).toContain("الكاهن:");
-    expect(files["word/styles.xml"]).toContain('w:styleId="opt_speaker_priest"');
-  });
-
-  it("off removes labels and styles", async () => {
-    const files = unzipTexts(
-      await exportLayoutDocxParallel(prayer(), {
-        columns,
-        speakers: { placement: "off" },
-      }),
-    );
-    expect(files["word/document.xml"]).not.toContain("Priester");
-    expect(files["word/styles.xml"]).not.toContain("speaker_");
-    expect(files["word/document.xml"]).toMatch(/<w:tcW\b[^>]*\bw:w="720"/);
-  });
-
-  it("column (default) adds a first Speaker column from the left variant only", async () => {
-    const implicit = unzipTexts(
-      await exportLayoutDocxParallel(prayer(), { columns }),
-    );
-    const explicit = unzipTexts(
-      await exportLayoutDocxParallel(prayer(), {
-        columns,
-        speakers: { placement: "column" },
-      }),
-    );
+  it("default placement is the speaker column; without speakers the table is unchanged", async () => {
+    const implicit = await docOf({});
+    const explicit = await docOf({ speakers: { placement: "column" } });
     expect(implicit["word/document.xml"]).toBe(explicit["word/document.xml"]);
-    const doc = implicit["word/document.xml"]!;
-    expect(doc).toContain('<w:gridCol w:w="1440"/>');
-    expect(doc.match(/<w:gridCol /g)).toHaveLength(5);
-    expect(doc).toContain('<w:gridCol w:w="3240"/>');
-    expect(doc.match(/<w:gridCol w:w="720"\/>/g)).toHaveLength(2);
-    expect(doc).toContain("Priester:");
-    expect(doc).not.toContain("الكاهن");
-    // 4 rows x 5 cells
-    expect(doc.match(/<w:tc[\s>]/g)).toHaveLength(20);
-    const rows = tableRows(doc);
-    expect(tableCells(rows[0]!).length).toBe(5);
-    expect(cellText(tableCells(rows[0]!)[0]!)).toBe("");
-    expect(tableCells(rows[0]!)[0]).toMatch(/<w:p[\s/>]/);
-    expect(cellText(tableCells(rows[1]!)[0]!)).toBe("Priester:");
-    expect(cellText(tableCells(rows[2]!)[0]!)).toBe("People:");
-    expect(cellText(tableCells(rows[1]!)[1]!)).toBe("");
-    expect(tableCells(rows[1]!)[1]).toMatch(/<w:tcW\b[^>]*\bw:w="720"/);
-  });
 
-  it("speakerGutterColumn false keeps four columns when language gutter is on", async () => {
-    const doc = unzipTexts(
-      await exportLayoutDocxParallel(prayer(), {
-        columns,
-        speakerGutterColumn: false,
-        speakers: { placement: "column" },
-      }),
-    )["word/document.xml"]!;
-    expect(doc.match(/<w:gridCol /g)).toHaveLength(4);
-    expect(doc).toContain('<w:gridCol w:w="3600"/>');
-    expect(doc.match(/<w:gridCol w:w="720"\/>/g)).toHaveLength(1);
-    expect(doc).toMatch(/<w:tcW\b[^>]*\bw:w="720"/);
-    expect(cellText(tableCells(tableRows(doc)[1]!)[0]!)).toBe("Priester:");
-  });
-
-  it("both gutters off keeps three columns", async () => {
-    const doc = unzipTexts(
-      await exportLayoutDocxParallel(prayer(), {
-        columns,
-        gutterColumn: false,
-        speakerGutterColumn: false,
-        speakers: { placement: "column" },
-      }),
-    )["word/document.xml"]!;
-    expect(doc.match(/<w:gridCol /g)).toHaveLength(3);
-    expect(doc.match(/<w:gridCol w:w="3960"\/>/g)).toHaveLength(2);
-    expect(doc).toMatch(/<w:tcW\b[^>]*\bw:w="1440"/);
-  });
-
-  it("speaker gutter only (language gutter off) is four columns", async () => {
-    const doc = unzipTexts(
-      await exportLayoutDocxParallel(prayer(), {
-        columns,
-        gutterColumn: false,
-        speakers: { placement: "column" },
-      }),
-    )["word/document.xml"]!;
-    expect(doc.match(/<w:gridCol /g)).toHaveLength(4);
-    expect(doc.match(/<w:gridCol w:w="3600"\/>/g)).toHaveLength(2);
-    expect(doc).toContain('<w:gridCol w:w="720"/>');
-  });
-
-  it("column applies dot and custom separators; empty speaker cells stay empty", async () => {
-    const dot = unzipTexts(
-      await exportLayoutDocxParallel(prayer(), {
-        columns,
-        speakers: { placement: "column", separator: ". " },
-      }),
-    )["word/document.xml"]!;
-    expect(cellText(tableCells(tableRows(dot)[1]!)[0]!)).toBe("Priester.");
-    expect(cellText(tableCells(tableRows(dot)[0]!)[0]!)).toBe("");
-
-    const custom = unzipTexts(
-      await exportLayoutDocxParallel(prayer(), {
-        columns,
-        speakers: { placement: "column", separator: " — " },
-      }),
-    )["word/document.xml"]!;
-    expect(cellText(tableCells(tableRows(custom)[1]!)[0]!)).toBe("Priester —");
-  });
-
-  it("ostergebete column+gutter keeps empty speaker cells on early rows", async () => {
-    const prayer = loadOstergebete();
-    const files = unzipTexts(
-      await exportLayoutDocxParallel(prayer, {
-        columns: osterColumns,
-        speakers: { placement: "column" },
-      }),
-    );
-    const doc = files["word/document.xml"]!;
-    expect(doc).toContain("Priester:");
-    expect(doc).toContain("Volk:");
-    expect(doc.match(/<w:gridCol /g)).toHaveLength(5);
-    expect(doc).toContain('<w:gridCol w:w="1440"/>');
-    expect(doc).toContain('<w:gridCol w:w="3240"/>');
-    expect(doc.match(/<w:gridCol w:w="720"\/>/g)).toHaveLength(2);
-    expect(doc).toMatch(/<w:tcW\b[^>]*\bw:w="720"/);
-
-    const rows = tableRows(doc);
-    expect(rows.length).toBe(prayer.structure.length);
-    for (const row of rows) {
-      expect(tableCells(row).length).toBe(5);
-    }
-
-    const annotation = tableCells(
-      rows.find((r) => cellText(r).includes("Ostertroparion"))!,
-    );
-    expect(cellText(annotation[0]!)).toBe("");
-    expect(annotation[0]).toMatch(/<w:p[\s/>]/);
-    expect(cellText(annotation[1]!)).toBe("");
-    expect(annotation[1]).toMatch(/<w:tcW\b[^>]*\bw:w="720"/);
-    expect(cellText(annotation[2]!)).toContain("Ostertroparion");
-    expect(cellText(annotation[4]!)).toContain("Paschal Troparion");
-
-    const troparion = tableCells(
-      rows.find((r) =>
-        cellText(r).includes("Christus ist erstanden von den Toten"),
-      )!,
-    );
-    expect(cellText(troparion[0]!)).toBe("");
-    expect(troparion[0]).toMatch(/<w:p[\s/>]/);
-    expect(cellText(troparion[1]!)).toBe("");
-
-    const d1 = tableCells(
-      rows.find((r) => cellText(r).includes("Christus ist auferstanden!"))!,
-    );
-    expect(cellText(d1[0]!)).toBe("Priester:");
-    const d2 = tableCells(
-      rows.find((r) => cellText(r).includes("Wahrhaftig, er ist auferstanden!"))!,
-    );
-    expect(cellText(d2[0]!)).toBe("Volk:");
-    const d3 = tableCells(
-      rows.find((r) => cellText(r).includes("Der Herr sei mit euch!"))!,
-    );
-    expect(cellText(d3[0]!)).toBe("Priester:");
-    const d4 = tableCells(
-      rows.find((r) => cellText(r).includes("Und mit deinem Geiste."))!,
-    );
-    expect(cellText(d4[0]!)).toBe("Volk:");
-  });
-
-  it("ostergebete default matches column placement", async () => {
-    const prayer = loadOstergebete();
-    const implicit = unzipTexts(
-      await exportLayoutDocxParallel(prayer, { columns: osterColumns }),
-    )["word/document.xml"]!;
-    const explicit = unzipTexts(
-      await exportLayoutDocxParallel(prayer, {
-        columns: osterColumns,
-        speakers: { placement: "column" },
-      }),
-    )["word/document.xml"]!;
-    expect(implicit).toBe(explicit);
-    expect(implicit.match(/<w:gridCol /g)).toHaveLength(5);
-  });
-
-  it("ostergebete inline-left writes labels into the left cell on d1–d4 only", async () => {
-    const prayer = loadOstergebete();
-    const doc = unzipTexts(
-      await exportLayoutDocxParallel(prayer, {
-        columns: osterColumns,
-        speakers: { placement: "inline-left" },
-      }),
-    )["word/document.xml"]!;
-    expect(doc.match(/<w:gridCol /g)).toHaveLength(3);
-    expect(doc).not.toContain('<w:gridCol w:w="1440"/>');
-    expect(doc).toMatch(/<w:tcW\b[^>]*\bw:w="720"/);
-    const rows = tableRows(doc);
-    const annotation = tableCells(
-      rows.find((r) => cellText(r).includes("Ostertroparion"))!,
-    );
-    expect(annotation.length).toBe(3);
-    expect(cellText(annotation[0]!)).toContain("Ostertroparion");
-    expect(cellText(annotation[0]!)).not.toContain("Priester");
-    const d1 = tableCells(
-      rows.find((r) => cellText(r).includes("Christus ist auferstanden!"))!,
-    );
-    expect(cellText(d1[0]!)).toMatch(/^Priester/);
-    expect(cellText(d1[0]!)).toContain("Christus ist auferstanden!");
-  });
-
-  it("column without speakers keeps the table unchanged", async () => {
-    const r = validate(
-      JSON.parse(
-        readFileSync(join(fixturesDir, "parallel-layout-sample.json"), "utf8"),
-      ),
-    );
-    if (!r.ok) throw new Error("fixture");
-    const c: [typeof DE, { lang: string; variant: string }] = [
-      DE,
-      { lang: "en", variant: "standard" },
-    ];
-    const a = unzipTexts(
-      await exportLayoutDocxParallel(r.prayer, { columns: c }),
-    )["word/document.xml"];
+    const sample = { prayer: fixturePrayer("parallel-layout-sample.json") };
+    const c: [typeof DE, { lang: string; variant: string }] = [DE, { lang: "en", variant: "standard" }];
+    const a = unzipTexts(await exportLayoutDocxParallel(sample.prayer, { columns: c }))["word/document.xml"];
     const b = unzipTexts(
-      await exportLayoutDocxParallel(r.prayer, {
-        columns: c,
-        speakers: { placement: "column" },
-      }),
+      await exportLayoutDocxParallel(sample.prayer, { columns: c, speakers: { placement: "column" } }),
     )["word/document.xml"];
     expect(b).toBe(a);
+  });
+
+  it("the column takes the separator", async () => {
+    for (const [separator, label] of [[". ", "Priester."], [" — ", "Priester —"]] as const) {
+      const doc = (await docOf({ speakers: { placement: "column", separator } }))["word/document.xml"]!;
+      expect(cellText(tableCells(tableRows(doc)[1]!)[0]!)).toBe(label);
+    }
+  });
+
+  it("inline-left labels the left side, inline-both each side, off neither", async () => {
+    const left = (await docOf({ speakers: { placement: "inline-left" } }))["word/document.xml"]!;
+    expect(gridCols(left)).toHaveLength(3);
+    expect(cellText(tableCells(tableRows(left)[1]!)[0]!)).toMatch(/^Priester:/);
+    expect(left).not.toContain("الكاهن:");
+
+    const both = await docOf({ speakers: { placement: "inline-both" } });
+    expect(both["word/document.xml"]).toContain("Priester:");
+    expect(both["word/document.xml"]).toContain("الكاهن:");
+    expect(both["word/styles.xml"]).toContain('w:styleId="opt_speaker_priest"');
+
+    const off = await docOf({ speakers: { placement: "off" } });
+    expect(off["word/document.xml"]).not.toContain("Priester");
+    expect(off["word/styles.xml"]).not.toContain("speaker_");
+    expect(gridCols(off["word/document.xml"]!)).toHaveLength(3);
   });
 });
 

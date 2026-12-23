@@ -16,6 +16,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { ActionIcon, Group, Menu, Stack, Tooltip } from "@mantine/core";
 import {
   IconAlertTriangle,
@@ -1032,7 +1033,9 @@ const EditableBlock = memo(function EditableBlock({
         data-placeholder={placeholder}
       />
 
-      {toolbar ? (
+      {/* In a portal: placed in viewport coordinates, and the print view's
+          rows contain their layout and paint (content-visibility). */}
+      {toolbar ? createPortal(
         <div
           className="inline-note-toolbar"
           data-source={toolbar.source}
@@ -1075,7 +1078,8 @@ const EditableBlock = memo(function EditableBlock({
           >
             <IconNote size={14} stroke={1.75} />
           </ActionIcon>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   );
@@ -1284,6 +1288,7 @@ const BlockRow = memo(function BlockRow({
       <div
         className="inline-block"
         data-block-id={block.id}
+        data-kind={block.kind}
         data-lead={hasLead ? "true" : undefined}
         data-marked={marked ? "true" : undefined}
         data-invalid={blockIssues ? "true" : undefined}

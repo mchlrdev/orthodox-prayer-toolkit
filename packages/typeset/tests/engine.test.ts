@@ -3,9 +3,13 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   buildPrintBook,
+  buildPrintCover,
+  cropSlugMm,
+  decodeDataUrl,
   DEFAULT_KIND_STYLES,
   parsePrintAnchorKey,
   printCells,
+  printInsertBoxes,
   type Prayer,
 } from "@orthodox-prayer-toolkit/core";
 
@@ -66,6 +70,16 @@ const book = buildPrintBook({
 describe.skipIf(!built)("print engine", () => {
   it("ships its print fonts", () => {
     expect(engine!.families()).toEqual(expect.arrayContaining(["Source Serif 4", "Ponomar"]));
+  });
+
+  it("adds the fonts of a folder once (a Library's fonts folder)", () => {
+    const bare = new addon!.TypesetEngine([], false);
+    expect(bare.families()).not.toContain("Ponomar");
+    expect(bare.addFontDir(addon!.bundledFontDir)).toBeGreaterThan(0);
+    expect(bare.families()).toEqual(expect.arrayContaining(["Source Serif 4", "Ponomar"]));
+    expect(bare.addFontDir(addon!.bundledFontDir)).toBe(0);
+    expect(bare.addFontDir("/no/such/folder")).toBe(0);
+    expect(bare.compile('#set text(font: "Ponomar")\nАминь').warnings).toEqual([]);
   });
 
   it("sets a book and finds both cell markers of each Block", () => {
@@ -133,13 +147,48 @@ describe.skipIf(!built)("print engine", () => {
     expect(() => engine!.pdf(book.source, { outputProfile: iccProfile("RGB ", "mntr") })).toThrow(/CMYK/);
   });
 
+  it("sets every Kind print option without errors", () => {
+    const all = {
+      size: 13, weight: "700", italic: true, color: "gold", tracking: 0.05, leading: 1.4,
+      align: "end", hyphenate: false, firstIndent: 1, indent: 5, spaceBefore: 12, spaceAfter: 3,
+      caps: "small", initial: true, keepWithNext: true, keepTogether: true, breakBefore: "right",
+    } as const;
+    const layout = {
+      formatVersion: 1,
+      page: { format: "custom" as const, width: 120, height: 180, columnSplit: 40, runningHead: false, folio: "center" as const },
+      text: { size: 9, leading: 1.3, spacing: 4, hyphenate: false },
+      languages: { cu: { scale: 1.2 }, de: { font: "Not An Installed Font" } },
+      colors: { gold: { name: "Gold", cmyk: [0, 20, 80, 10] as [number, number, number, number], spot: true } },
+      kinds: {
+        verse: { ...all, fonts: { de: "Ponomar" } },
+        "@title": { caps: "upper" as const, align: "start" as const },
+        "@speaker": { caps: "upper" as const, italic: true, color: "base" },
+        "@note": { weight: "300", tracking: 0.1 },
+      },
+    };
+    const styled = buildPrintBook({
+      prayers: [{ ...prayer, structure: [...prayer.structure, { ...prayer.structure[0]!, id: "b2", speaker: "priest" }] }],
+      columns: [
+        { lang: "de", variant: "standard" },
+        { lang: "cu", variant: "standard" },
+      ],
+      styles: DEFAULT_KIND_STYLES,
+      layout,
+    });
+    const result = engine!.compile(styled.source);
+    expect(result.errors).toEqual([]);
+    expect(result.anchors.length).toBe(8);
+    // Start on a right page: the verse Block moves to page 3.
+    expect(result.anchors.find((a) => a.value.startsWith("s|p1|b1"))!.page).toBe(2);
+    expect(result.warnings.join(" ")).toMatch(/unknown font family: not an installed font/i);
+  });
+
   it("sets front matter and pads to a multiple of pages", () => {
     const padded = buildPrintBook({
       prayers: [prayer],
       columns: [{ lang: "de", variant: "standard" }],
       styles: DEFAULT_KIND_STYLES,
-      frontMatter: true,
-      padPagesTo: 8,
+      layout: { page: { titlePage: true, contents: true, padTo: "8" } },
     });
     const result = engine!.compile(padded.source);
     expect(result.errors).toEqual([]);
@@ -314,10 +363,236 @@ describe.skipIf(!built)("print engine", () => {
     expect(engine!.compile(book.source).warnings.join("\n")).not.toMatch(/No print font/);
   });
 
+  it("sets inserts: images from the files it is given, page breaks and blank pages", () => {
+    const svg = (fill: string) =>
+      `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="100" height="50" fill="${fill}"/></svg>`).toString("base64")}`;
+    const blocks = ["b0", "b1", "b2", "b3"].map((id) => ({
+      ...prayer.structure[0]!,
+      id,
+    }));
+    const withInserts = buildPrintBook({
+      prayers: [{ ...prayer, structure: blocks }],
+      columns: [
+        { lang: "de", variant: "standard" },
+        { lang: "cu", variant: "standard" },
+      ],
+      styles: DEFAULT_KIND_STYLES,
+      layout: {
+        inserts: [
+          { id: "i1", type: "image", after: "b0", data: svg("red"), width: 50, align: "end" },
+          { id: "i2", type: "pageBreak", after: "b1" },
+          { id: "i3", type: "blankPage", after: "b2" },
+          { id: "i4", type: "image", after: "b2", data: svg("blue"), placement: "bleed" },
+          { id: "i5", type: "image", after: "b3", data: svg("red"), column: "second" },
+        ],
+      },
+    });
+    // Without its files the image cannot be read.
+    engine!.setFiles({});
+    expect(engine!.compile(withInserts.source).ok).toBe(false);
+    engine!.setFiles(Object.fromEntries(Object.entries(withInserts.files).map(([p, d]) => [p, decodeDataUrl(d)])));
+    const result = engine!.compile(withInserts.source);
+    expect(result.errors).toEqual([]);
+    const boxes = printInsertBoxes(result.anchors, withInserts.geometry);
+    const byId = Object.fromEntries(boxes.map((b) => [b.id, b]));
+    expect(byId.i1).toMatchObject({ shape: "block", page: 0 });
+    // Half the text width, 2:1.
+    const textWidth = withInserts.geometry.columns[1]!.offset + withInserts.geometry.columns[1]!.width;
+    expect(byId.i1!.h).toBeCloseTo(textWidth / 4, 0);
+    expect(byId.i2).toMatchObject({ shape: "break", page: 0 });
+    expect(byId.i3).toMatchObject({ shape: "page", page: 2 });
+    expect(byId.i4).toMatchObject({ shape: "page", page: 3 });
+    expect(byId.i5).toMatchObject({ shape: "block", page: 4 });
+    expect(result.pages).toHaveLength(5);
+    // Other paths stay out of reach.
+    expect(() => engine!.setFiles({ "../x.png": new Uint8Array() })).toThrow(/Invalid file path/);
+    expect(engine!.compile('#image("/etc/hosts")').ok).toBe(false);
+    engine!.setFiles({});
+  });
+
+  it("leaves the empty page before a right page without running head and folio", () => {
+    const blocks = ["b0", "b1", "b2"].map((id) => ({ ...prayer.structure[0]!, id }));
+    const broken = buildPrintBook({
+      prayers: [{ ...prayer, structure: blocks }],
+      columns: [{ lang: "de", variant: "standard" }],
+      styles: DEFAULT_KIND_STYLES,
+      layout: {
+        page: { folio: "outside", runningHead: true },
+        inserts: [
+          { id: "i1", type: "pageBreak", after: "b0", to: "right" },
+          { id: "i2", type: "pageBreak", after: "b1", to: "right" },
+        ],
+      },
+    });
+    const result = engine!.compile(broken.source);
+    expect(result.errors).toEqual([]);
+    // b0 on 1, vakat 2, b1 on 3, vakat 4, b2 on 5.
+    expect(result.pages).toHaveLength(5);
+    const pageOf = (id: string) => result.anchors.find((a) => a.value.startsWith(`s|p1|${id}|`))!.page;
+    expect([pageOf("b0"), pageOf("b1"), pageOf("b2")]).toEqual([0, 2, 4]);
+    expect(result.pages[1]!.lines).toEqual([]);
+    expect(result.pages[3]!.lines).toEqual([]);
+    // Text pages keep their folio: b1's page has more runs than its one Block line.
+    expect(result.pages[2]!.lines.length).toBeGreaterThan(2);
+  });
+
+  it("sets the cover as the first and last page of a booklet", () => {
+    const svg = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect width="100" height="150" fill="gold"/></svg>').toString("base64")}`;
+    for (const [insideCover, frontImagePlacement] of [["blank", "framed"], ["content", "bleed"]] as const) {
+      const booklet = buildPrintBook({
+        prayers: [prayer],
+        columns: [{ lang: "de", variant: "standard" }],
+        styles: DEFAULT_KIND_STYLES,
+        layout: {
+          page: { titlePage: true },
+          cover: {
+            mode: "pages",
+            insideCover,
+            frontImagePlacement,
+            background: "accent",
+            subtitle: "Ostern",
+            backText: "Erste Zeile\nZweite Zeile",
+            frontImage: { data: svg },
+            backImage: { data: svg },
+          },
+        },
+      });
+      engine!.setFiles(Object.fromEntries(Object.entries(booklet.files).map(([p, d]) => [p, decodeDataUrl(d)])));
+      const result = engine!.compile(booklet.source);
+      expect(result.errors).toEqual([]);
+      // A multiple of 4, front cover first, back cover last.
+      expect(result.pages.length % 4).toBe(0);
+      const at = (v: string) => result.anchors.find((a) => a.value === v)?.page;
+      expect(at("c|front")).toBe(0);
+      expect(at("c|back")).toBe(result.pages.length - 1);
+      expect(result.anchors.filter((a) => a.value === "c|inside")).toHaveLength(insideCover === "blank" ? 2 : 0);
+      // The title page follows the cover (and the blank inside cover).
+      expect(result.anchors.find((a) => a.value.startsWith("s|p1|b1"))!.page).toBe(insideCover === "blank" ? 3 : 2);
+    }
+    engine!.setFiles({});
+  });
+
+  it("sets a cover sheet with spine and crop marks", () => {
+    const options = {
+      prayers: [prayer],
+      columns: [{ lang: "de", variant: "standard" }],
+      styles: DEFAULT_KIND_STYLES,
+      layout: { cover: { mode: "separate" as const, paperThickness: 0.1, titlePosition: "center" as const } },
+    };
+    const sheet = buildPrintCover({ ...options, pages: 120 });
+    expect(sheet.spine).toBe(6);
+    const result = engine!.compile(sheet.source);
+    expect(result.errors).toEqual([]);
+    expect(result.pages).toHaveLength(1);
+    const MM = 72 / 25.4;
+    expect(result.pages[0]!.width).toBeCloseTo((2 * 148 + 6) * MM, 1);
+    // Bleed + room for the marks.
+    expect(result.pages[0]!.bleed).toBeCloseTo((3 + cropSlugMm(3)) * MM, 1);
+    expect(sheet.slug).toBeCloseTo(cropSlugMm(3) * MM, 3);
+    // The PDF's BleedBox leaves the marks out.
+    const pdf = engine!.pdf(sheet.source, { slug: sheet.slug }).toString("latin1");
+    const box = (name: string) => /\[([^\]]+)\]/.exec(pdf.slice(pdf.indexOf(`/${name}`)))![1]!.trim().split(/\s+/).map(Number);
+    const media = box("MediaBox");
+    const bleed = box("BleedBox");
+    expect(bleed[0]! - media[0]!).toBeCloseTo(sheet.slug, 1);
+    expect(media[2]! - bleed[2]!).toBeCloseTo(sheet.slug, 1);
+    // Without marks: no slug.
+    const plain = buildPrintCover({ ...options, layout: { cover: { ...options.layout.cover, cropMarks: false } }, pages: 2 });
+    expect(plain.slug).toBe(0);
+    expect(engine!.compile(plain.source).errors).toEqual([]);
+  });
+
+  it("puts crop marks around book pages only when asked, outside the bleed", () => {
+    const options = { prayers: [prayer], columns: [{ lang: "de", variant: "standard" }], styles: DEFAULT_KIND_STYLES };
+    const plain = buildPrintBook(options);
+    const marked = buildPrintBook({ ...options, layout: { page: { cropMarks: true } } });
+    expect(plain.slug).toBe(0);
+    const a = engine!.compile(plain.source);
+    const b = engine!.compile(marked.source);
+    expect(b.errors).toEqual([]);
+    expect(b.pages[0]!.bleed).toBeCloseTo(marked.geometry.bleed, 2);
+    expect(b.pages[0]!.bleed - a.pages[0]!.bleed).toBeCloseTo(marked.slug, 2);
+    // The text stands where it stood.
+    expect(b.anchors.map((x) => [x.value, x.x, x.y])).toEqual(a.anchors.map((x) => [x.value, x.x, x.y]));
+    const pdf = engine!.pdf(marked.source, { slug: marked.slug }).toString("latin1");
+    const box = (name: string) => /\[([^\]]+)\]/.exec(pdf.slice(pdf.indexOf(`/${name}`)))![1]!.trim().split(/\s+/).map(Number);
+    expect(box("BleedBox")[0]! - box("MediaBox")[0]!).toBeCloseTo(marked.slug, 1);
+  });
+
   it("reports Typst errors without dropping the engine", () => {
     const bad = engine!.compile("#let x = ");
     expect(bad.ok).toBe(false);
     expect(bad.errors.length).toBeGreaterThan(0);
     expect(engine!.compile(book.source).ok).toBe(true);
+  });
+
+  it("keeps the book's pages and memoized work while the cover is set in its own slot", () => {
+    const slots = new addon!.TypesetEngine([addon!.bundledFontDir], false);
+    const long: Prayer = {
+      ...prayer,
+      structure: Array.from({ length: 120 }, (_, i) => ({
+        ...prayer.structure[0]!,
+        id: `b${i}`,
+        translations: prayer.structure[0]!.translations.map((t) => ({ ...t, lines: [`${i} ${t.lines![0]} ${"und weiter ".repeat(i % 7)}`] })),
+      })),
+    };
+    const options = {
+      prayers: [long],
+      columns: [{ lang: "de", variant: "standard" }, { lang: "cu", variant: "standard" }],
+      styles: DEFAULT_KIND_STYLES,
+      layout: { cover: { mode: "separate" as const } },
+    };
+    const edited = (n: number) => {
+      const p = structuredClone(long);
+      p.structure[1]!.translations[0]!.lines![0] = "x".repeat(n) + p.structure[1]!.translations[0]!.lines![0];
+      return buildPrintBook({ ...options, prayers: [p] }).source;
+    };
+    const first = slots.compile(edited(0));
+    expect(first.ok).toBe(true);
+    const plain = [1, 2, 3].map((n) => slots.compile(edited(n)).compileMs);
+    const cover = buildPrintCover({ ...options, pages: first.pages.length });
+    const sheet = slots.compile(cover.source, "cover");
+    expect(sheet.ok).toBe(true);
+    expect(sheet.pages).toHaveLength(1);
+    // The book's pages are still there, by the hash of the book's compile.
+    const last = slots.compile(edited(3));
+    expect(slots.pageSvg(0, last.pages[0]!.hash, "main")).toContain("<svg");
+    expect(slots.pageSvg(0, sheet.pages[0]!.hash, "cover")).toContain("<svg");
+    expect(() => slots.pageSvg(0, sheet.pages[0]!.hash, "main")).toThrow(/stale page/);
+    // An edit right after the cover is as quick as one without it (not cold).
+    slots.compile(cover.source, "cover");
+    const after = slots.compile(edited(4)).compileMs;
+    expect(after).toBeLessThan(Math.max(...plain) * 3 + 20);
+    expect(after).toBeLessThan(first.compileMs / 2);
+  });
+
+  it("stays warm after setting the same book again (PDF of what is shown, view opened again)", () => {
+    const warm = new addon!.TypesetEngine([addon!.bundledFontDir], false);
+    const many: Prayer = {
+      ...prayer,
+      structure: Array.from({ length: 120 }, (_, i) => ({
+        ...prayer.structure[0]!,
+        id: `w${i}`,
+        translations: prayer.structure[0]!.translations.map((t) => ({ ...t, lines: [`${i} ${t.lines![0]} ${"wieder ".repeat(i % 5)}`] })),
+      })),
+    };
+    const options = { prayers: [many], columns: [{ lang: "de", variant: "standard" }], styles: DEFAULT_KIND_STYLES };
+    const edited = (n: number) => {
+      const p = structuredClone(many);
+      p.structure[1]!.translations[0]!.lines![0] = "y".repeat(n) + p.structure[1]!.translations[0]!.lines![0];
+      return buildPrintBook({ ...options, prayers: [p] }).source;
+    };
+    const cold = warm.compile(edited(0)).compileMs;
+    const plain = warm.compile(edited(1)).compileMs;
+    warm.compile(edited(1));
+    const after = warm.compile(edited(2)).compileMs;
+    expect(after).toBeLessThan(Math.max(plain * 3 + 20, 1));
+    expect(after).toBeLessThan(cold / 2);
+  });
+
+  it("refuses unknown slots and files named like a slot", () => {
+    expect(() => engine!.compile(book.source, "back" as never)).toThrow(/Unknown slot/);
+    expect(() => engine!.setFiles({ "cover.typ": new Uint8Array() })).toThrow(/Invalid file path/);
+    expect(() => engine!.setFiles({ "main.typ": new Uint8Array() })).toThrow(/Invalid file path/);
   });
 });

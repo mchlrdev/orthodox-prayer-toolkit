@@ -174,13 +174,24 @@ export function createBrowserToolkitApi(): PrayerToolkitApi {
       });
     },
 
-    typesetCompile: (source) =>
-      getJson(`${PREFIX}/typeset/compile`, { method: "POST", body: source }),
-    typesetPageSvg: async (index, hash) => {
-      const params = new URLSearchParams({ page: String(index), ...(hash ? { hash } : {}) });
+    typesetCompile: (source, slot) =>
+      getJson(`${PREFIX}/typeset/compile${slot ? `?slot=${slot}` : ""}`, { method: "POST", body: source }),
+    typesetPageSvg: async (index, hash, slot) => {
+      const params = new URLSearchParams({ page: String(index), ...(hash ? { hash } : {}), ...(slot ? { slot } : {}) });
       const res = await fetch(`${PREFIX}/typeset/svg?${params}`);
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `Page ${index + 1} could not be drawn`);
       return res.text();
+    },
+    typesetFamilies: () => getJson(`${PREFIX}/typeset/families`),
+    typesetLibraryFonts: (libraryRoot) =>
+      getJson(`${PREFIX}/typeset/fonts?${new URLSearchParams({ root: libraryRoot })}`, { method: "POST" }),
+    typesetSetFiles: async (files) => {
+      const form = new FormData();
+      for (const [path, bytes] of Object.entries(files)) form.append(path, new Blob([bytes as BlobPart]));
+      await getJson(`${PREFIX}/typeset/files`, { method: "POST", body: form });
+    },
+    typesetWarm: async () => {
+      await fetch(`${PREFIX}/typeset/warm`, { method: "POST" });
     },
     typesetClose: async () => {
       await fetch(`${PREFIX}/typeset/close`, { method: "POST" });
@@ -199,11 +210,13 @@ export function createBrowserToolkitApi(): PrayerToolkitApi {
       }
       return browserOutputProfile ? { name: browserOutputProfile.name } : null;
     },
-    typesetSavePdf: async (source, suggestedName, pdfx) => {
+    typesetSavePdf: async (source, suggestedName, pdfx, slug, slot) => {
       // Browser dev: download instead of a save dialog.
       if (pdfx && !browserOutputProfile) throw new Error("Choose the printer's output profile first.");
       const form = new FormData();
       form.set("source", source);
+      if (slug) form.set("slug", String(slug));
+      if (slot) form.set("slot", slot);
       if (pdfx) form.set("profile", new Blob([browserOutputProfile!.bytes as BlobPart]));
       const res = await fetch(`${PREFIX}/typeset/pdf`, { method: "POST", body: form });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "PDF could not be made");

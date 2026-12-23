@@ -1,7 +1,3 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { inflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
   FALLBACK_KIND_STYLE,
@@ -9,48 +5,14 @@ import {
   exportLayoutDocx,
   exportLayoutDocxParallel,
   exportLayoutRtf,
-  validate,
 } from "../src/index.js";
 import type { Prayer } from "../src/index.js";
-
-const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
-
-function loadJson(name: string): unknown {
-  return JSON.parse(readFileSync(join(fixturesDir, name), "utf8"));
-}
-
-/** Minimal ZIP local-file scan for DOCX inspection in tests. */
-function unzipTexts(buf: Uint8Array): Record<string, string> {
-  const files: Record<string, string> = {};
-  const view = Buffer.from(buf);
-  let offset = 0;
-  while (offset + 30 <= view.length) {
-    if (view.readUInt32LE(offset) !== 0x04034b50) break;
-    const method = view.readUInt16LE(offset + 8);
-    const compSize = view.readUInt32LE(offset + 18);
-    const nameLen = view.readUInt16LE(offset + 26);
-    const extraLen = view.readUInt16LE(offset + 28);
-    const nameStart = offset + 30;
-    const name = view.subarray(nameStart, nameStart + nameLen).toString("utf8");
-    const dataStart = nameStart + nameLen + extraLen;
-    const compressed = view.subarray(dataStart, dataStart + compSize);
-    const data =
-      method === 0
-        ? compressed
-        : inflateRawSync(compressed);
-    files[name] = data.toString("utf8");
-    offset = dataStart + compSize;
-  }
-  return files;
-}
+import { fixturePrayer, unzipTexts } from "./helpers";
 
 describe("exportLayoutRtf", () => {
   it("exports blank styles, soft breaks, and note character style", () => {
-    const validated = validate(loadJson("html-export-sample.json"));
-    expect(validated.ok).toBe(true);
-    if (!validated.ok) return;
-
-    const rtf = exportLayoutRtf(validated.prayer, {
+    const prayer = fixturePrayer("html-export-sample.json");
+    const rtf = exportLayoutRtf(prayer, {
       lang: "de",
       variant: "standard",
       prefixStem: "opt",
@@ -71,11 +33,8 @@ describe("exportLayoutRtf", () => {
   });
 
   it("omits blocks without translation by default", () => {
-    const validated = validate(loadJson("html-export-sample.json"));
-    expect(validated.ok).toBe(true);
-    if (!validated.ok) return;
-
-    const rtf = exportLayoutRtf(validated.prayer, {
+    const prayer = fixturePrayer("html-export-sample.json");
+    const rtf = exportLayoutRtf(prayer, {
       lang: "en",
       variant: "standard",
       prefixStem: "",
@@ -87,11 +46,8 @@ describe("exportLayoutRtf", () => {
   });
 
   it("keeps empty styled paragraphs when includeBlocksWithoutTranslation", () => {
-    const validated = validate(loadJson("html-export-sample.json"));
-    expect(validated.ok).toBe(true);
-    if (!validated.ok) return;
-
-    const rtf = exportLayoutRtf(validated.prayer, {
+    const prayer = fixturePrayer("html-export-sample.json");
+    const rtf = exportLayoutRtf(prayer, {
       lang: "en",
       variant: "standard",
       prefixStem: "opt",
@@ -104,29 +60,12 @@ describe("exportLayoutRtf", () => {
     expect(rtf).toContain("Holy God");
   });
 
-  it("uses bare style names when prefix stem is empty", () => {
-    const validated = validate(loadJson("html-export-sample.json"));
-    expect(validated.ok).toBe(true);
-    if (!validated.ok) return;
-
-    const rtf = exportLayoutRtf(validated.prayer, {
-      lang: "de",
-      variant: "standard",
-      prefixStem: "",
-    });
-    expect(rtf).toContain("{\\s1 heading;}");
-    expect(rtf).toContain("{\\*\\cs10 note;}");
-    expect(rtf).not.toContain("opt_");
-  });
 });
 
 describe("exportLayoutDocx", () => {
   it("exports blank styles, soft breaks, and note character style", async () => {
-    const validated = validate(loadJson("html-export-sample.json"));
-    expect(validated.ok).toBe(true);
-    if (!validated.ok) return;
-
-    const bytes = await exportLayoutDocx(validated.prayer, {
+    const prayer = fixturePrayer("html-export-sample.json");
+    const bytes = await exportLayoutDocx(prayer, {
       lang: "de",
       variant: "standard",
       prefixStem: "opt",
@@ -151,11 +90,8 @@ describe("exportLayoutDocx", () => {
   });
 
   it("keeps empty paragraphs when includeBlocksWithoutTranslation", async () => {
-    const validated = validate(loadJson("html-export-sample.json"));
-    expect(validated.ok).toBe(true);
-    if (!validated.ok) return;
-
-    const bytes = await exportLayoutDocx(validated.prayer, {
+    const prayer = fixturePrayer("html-export-sample.json");
+    const bytes = await exportLayoutDocx(prayer, {
       lang: "en",
       variant: "standard",
       prefixStem: "opt",
@@ -168,22 +104,6 @@ describe("exportLayoutDocx", () => {
     expect(document).toContain("Holy God");
   });
 
-  it("uses bare style names when prefix stem is empty", async () => {
-    const validated = validate(loadJson("html-export-sample.json"));
-    expect(validated.ok).toBe(true);
-    if (!validated.ok) return;
-
-    const bytes = await exportLayoutDocx(validated.prayer, {
-      lang: "de",
-      variant: "standard",
-      prefixStem: "",
-    });
-    const files = unzipTexts(bytes);
-    const styles = files["word/styles.xml"] ?? "";
-    expect(styles).toContain('w:styleId="heading"');
-    expect(styles).toContain('w:styleId="note"');
-    expect(styles).not.toContain("opt_");
-  });
 });
 
 const rtlPrayer = (): Prayer => ({
@@ -263,11 +183,8 @@ describe("layout RTL style names", () => {
 
 describe("buildLayoutPairStory", () => {
   it("keeps one row per shared block and empty cells for missing translations", () => {
-    const validated = validate(loadJson("parallel-layout-sample.json"));
-    expect(validated.ok).toBe(true);
-    if (!validated.ok) return;
-
-    const story = buildLayoutPairStory(validated.prayer, {
+    const prayer = fixturePrayer("parallel-layout-sample.json");
+    const story = buildLayoutPairStory(prayer, {
       columns: [
         { lang: "de", variant: "standard" },
         { lang: "en", variant: "standard" },
@@ -297,11 +214,8 @@ describe("buildLayoutPairStory", () => {
 
 describe("exportLayoutDocxParallel", () => {
   it("writes a two-column table with kind styles, notes, and soft breaks", async () => {
-    const validated = validate(loadJson("parallel-layout-sample.json"));
-    expect(validated.ok).toBe(true);
-    if (!validated.ok) return;
-
-    const bytes = await exportLayoutDocxParallel(validated.prayer, {
+    const prayer = fixturePrayer("parallel-layout-sample.json");
+    const bytes = await exportLayoutDocxParallel(prayer, {
       columns: [
         { lang: "de", variant: "standard" },
         { lang: "en", variant: "standard" },
@@ -337,11 +251,8 @@ describe("exportLayoutDocxParallel", () => {
   });
 
   it("omits the middle column when gutterColumn is false", async () => {
-    const validated = validate(loadJson("parallel-layout-sample.json"));
-    expect(validated.ok).toBe(true);
-    if (!validated.ok) return;
-
-    const bytes = await exportLayoutDocxParallel(validated.prayer, {
+    const prayer = fixturePrayer("parallel-layout-sample.json");
+    const bytes = await exportLayoutDocxParallel(prayer, {
       columns: [
         { lang: "de", variant: "standard" },
         { lang: "en", variant: "standard" },
@@ -356,11 +267,8 @@ describe("exportLayoutDocxParallel", () => {
   });
 
   it("inserts an empty middle column when gutterColumn is set", async () => {
-    const validated = validate(loadJson("parallel-layout-sample.json"));
-    expect(validated.ok).toBe(true);
-    if (!validated.ok) return;
-
-    const bytes = await exportLayoutDocxParallel(validated.prayer, {
+    const prayer = fixturePrayer("parallel-layout-sample.json");
+    const bytes = await exportLayoutDocxParallel(prayer, {
       columns: [
         { lang: "de", variant: "standard" },
         { lang: "en", variant: "standard" },

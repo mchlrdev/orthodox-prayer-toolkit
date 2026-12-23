@@ -12,14 +12,23 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { createFileExclusive, resolveUnderRoot, walkJsonFiles } from "./nodeFs";
 import { fetchSource } from "./sourceFetch";
 import {
+  checkTypesetSlug,
+  LIBRARY_FONT_DIR,
+  typesetAddFontDir,
   checkTypesetSource,
   MAX_OUTPUT_PROFILE,
   MAX_TYPESET_SOURCE,
   typesetCompile,
+  typesetFamilies,
   typesetInspectProfile,
   typesetPageSvg,
   typesetPdf,
   typesetRelease,
+  typesetSetFiles,
+  typesetWarm,
+  checkTypesetSlot,
+  checkTypesetFiles,
+  MAX_TYPESET_FILES,
 } from "./typesetService";
 
 const PREFIX = "/__ptk";
@@ -80,7 +89,7 @@ export function prayerToolkitBrowserFs(toolkitRoot: string): Plugin {
 
           if (route === "/typeset/compile" && req.method === "POST") {
             const body = await readBytes(req, MAX_TYPESET_SOURCE * 4);
-            sendJson(res, 200, await typesetCompile(checkTypesetSource(Buffer.from(body).toString("utf8"))));
+            sendJson(res, 200, await typesetCompile(checkTypesetSource(Buffer.from(body).toString("utf8")), checkTypesetSlot(url.searchParams.get("slot"))));
             return;
           }
           if (route === "/typeset/svg" && req.method === "GET") {
@@ -91,7 +100,7 @@ export function prayerToolkitBrowserFs(toolkitRoot: string): Plugin {
               return;
             }
             try {
-              const svg = await typesetPageSvg(page, hash);
+              const svg = await typesetPageSvg(page, hash, checkTypesetSlot(url.searchParams.get("slot")));
               res.statusCode = 200;
               res.setHeader("Content-Type", "image/svg+xml");
               res.end(svg);
@@ -116,9 +125,14 @@ export function prayerToolkitBrowserFs(toolkitRoot: string): Plugin {
               }).formData();
               const source = checkTypesetSource(form.get("source"));
               const profile = form.get("profile");
+              const slug = checkTypesetSlug(Number(form.get("slug")));
               const pdf = await typesetPdf(
                 source,
-                profile instanceof Blob ? { outputProfile: new Uint8Array(await profile.arrayBuffer()) } : {},
+                {
+                  ...(profile instanceof Blob ? { outputProfile: new Uint8Array(await profile.arrayBuffer()) } : {}),
+                  slug,
+                },
+                checkTypesetSlot(form.get("slot")),
               );
               res.statusCode = 200;
               res.setHeader("Content-Type", "application/pdf");
@@ -126,6 +140,33 @@ export function prayerToolkitBrowserFs(toolkitRoot: string): Plugin {
             } catch (err) {
               sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
             }
+            return;
+          }
+          if (route === "/typeset/files" && req.method === "POST") {
+            const raw = await readBytes(req, MAX_TYPESET_FILES + 1024 * 1024);
+            const form = await new Response(raw as BodyInit, {
+              headers: { "Content-Type": String(req.headers["content-type"] ?? "") },
+            }).formData();
+            const files: Record<string, Uint8Array> = {};
+            for (const [path, value] of form) {
+              if (value instanceof Blob) files[path] = new Uint8Array(await value.arrayBuffer());
+            }
+            await typesetSetFiles(checkTypesetFiles(files));
+            sendJson(res, 200, { ok: true });
+            return;
+          }
+          if (route === "/typeset/fonts" && req.method === "POST") {
+            const root = url.searchParams.get("root") || examplesRoot;
+            sendJson(res, 200, await typesetAddFontDir(resolveUnderRoot(root, LIBRARY_FONT_DIR)));
+            return;
+          }
+          if (route === "/typeset/families" && req.method === "GET") {
+            sendJson(res, 200, await typesetFamilies());
+            return;
+          }
+          if (route === "/typeset/warm" && req.method === "POST") {
+            await typesetWarm();
+            sendJson(res, 200, { ok: true });
             return;
           }
           if (route === "/typeset/close" && req.method === "POST") {

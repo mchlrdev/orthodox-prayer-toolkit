@@ -6,51 +6,32 @@
  * Block cell is wrapped in two `metadata` markers so the app can find where
  * Typst set it (page + position) and lay the editor over it.
  *
- * Layout data (trim, margins, colours) lives in the options, never in the
- * Prayer JSON (content ≠ design).
+ * How it looks comes from the Prayer layout (`prayerLayout.ts`), whose unset
+ * values inherit from the Kind styles. Nothing of it is in the Prayer JSON
+ * (content ≠ design).
  */
 import { hasHyphenationPatterns, hyphenateText } from "./hyphenate.js";
 import { resolveSpeakerLabel } from "./speakers.js";
 import { resolveBlockDir } from "./resolveDir.js";
-import { FALLBACK_KIND_STYLE } from "./resolveStyles.js";
 import { toRuns, type InlineContent } from "./textRuns.js";
-import type { Block, KindStyle, Prayer, StyleMap, VariantMeta } from "./types.js";
+import {
+  PRINT_PSEUDO_KINDS,
+  type KindPrintSettings,
+} from "./printProps.js";
+import { resolvePrint, type PrayerLayout, type PrintColor, type ResolvedPrint } from "./prayerLayout.js";
+import { insertImagePath, placeInserts, resolveInsert, type PlacedInserts, type PrintInsert } from "./printInserts.js";
+import {
+  coverDefs,
+  cropMarksCode,
+  cropSlugMm,
+  resolveCover,
+  spineWidthMm,
+  type CoverMarkupOptions,
+  type CoverSettings,
+} from "./printCover.js";
+import type { Block, Prayer, StyleMap, VariantMeta } from "./types.js";
 
 export type PrintColumn = { lang: string; variant: string };
-
-/** Page geometry in millimetres. */
-export type PrintGeometry = {
-  trimWidth: number;
-  trimHeight: number;
-  bleed: number;
-  marginInside: number;
-  marginOutside: number;
-  marginTop: number;
-  marginBottom: number;
-  columnGap: number;
-};
-
-/** A4/A5-style defaults: A5 trim, 3 mm bleed, mirrored margins. */
-export const DEFAULT_PRINT_GEOMETRY: PrintGeometry = {
-  trimWidth: 148,
-  trimHeight: 210,
-  bleed: 3,
-  marginInside: 18,
-  marginOutside: 14,
-  marginTop: 16,
-  marginBottom: 20,
-  columnGap: 6,
-};
-
-/** Accent (rubric) colour: a named spot colour with its CMYK fallback. */
-export type PrintSwatch = {
-  name: string;
-  /** C, M, Y, K in percent. */
-  cmyk: [number, number, number, number];
-};
-
-/** Print fonts shipped with the engine, by language. */
-export const DEFAULT_PRINT_FONTS: Record<string, string> = { cu: "Ponomar" };
 
 /**
  * Typst `text` arguments for a BCP 47 tag. Typst takes only a 2–3 letter
@@ -76,43 +57,22 @@ function langMarkup(tag: string): string {
   return [lang && `lang: ${str(lang)}`, region && `region: ${str(region)}`].filter(Boolean).join(", ");
 }
 
-/** Print font for a language: exact tag first, then its primary language. */
-function printFontFor(tag: string, fonts: Record<string, string> | undefined, fallback: string): string {
-  const base = tag.toLowerCase().split(/[-_]/)[0] ?? "";
-  return fonts?.[tag] ?? fonts?.[base] ?? DEFAULT_PRINT_FONTS[tag] ?? DEFAULT_PRINT_FONTS[base] ?? fallback;
-}
-
-export const DEFAULT_PRINT_FONT = "Source Serif 4";
-
-export const DEFAULT_RUBRIC: PrintSwatch = { name: "Rubric Red", cmyk: [0, 100, 100, 10] };
-
 export type PrintBookOptions = {
   prayers: Prayer[];
   /** One column per Variant, left to right (1 or 2). */
   columns: PrintColumn[];
   styles: StyleMap;
-  geometry?: Partial<PrintGeometry>;
-  /** Body font family Typst must know (bundled or installed). */
-  font?: string;
   /**
-   * Font per language (`lang` of the Variant), e.g. `{ cu: "Ponomar" }`.
-   * Missing languages use {@link DEFAULT_PRINT_FONTS}, then `font`.
+   * How it is set; unset values inherit from `styles` and the print defaults.
+   * Its inserts follow the Blocks of the first Prayer (the layout's own).
    */
-  fonts?: Record<string, string>;
-  /** Body size in pt; Kind sizes (rem) scale from it. */
-  baseSize?: number;
-  rubric?: PrintSwatch;
-  /** false = rubric printed as process CMYK instead of a spot colour. */
-  spotColors?: boolean;
+  layout?: PrayerLayout;
   title?: string;
   subtitle?: string;
-  /** Title page + contents before the first Prayer. */
-  frontMatter?: boolean;
-  /** Heading of the contents page (default "Contents"). */
-  contentsTitle?: string;
-  /** Blank pages at the end so the count is a multiple of this (signatures). */
-  padPagesTo?: 4 | 8 | 16 | 32 | null;
 };
+
+/** Size and line pitch (pt) of a Kind's text, as the editor must match it. */
+export type PrintKindMetrics = { size: number; linePitch: number };
 
 /** What the app needs to map Typst's pages back to Blocks (all in pt). */
 export type PrintLayoutGeometry = {
@@ -123,10 +83,10 @@ export type PrintLayoutGeometry = {
   marginOutside: number;
   marginTop: number;
   marginBottom: number;
-  /** Column left offset from the text area's left edge, width, and font. */
-  columns: { offset: number; width: number; font: string; lang: string }[];
+  /** Column left offset from the text area's left edge, width, font and size factor. */
+  columns: { offset: number; width: number; font: string; lang: string; scale: number }[];
   baseSize: number;
-  /** Distance between baselines of body text in pt (see {@link PRINT_LINE_PITCH}). */
+  /** Distance between baselines of body text in pt. */
   linePitch: number;
   font: string;
 };
@@ -138,17 +98,24 @@ export type PrintLayoutGeometry = {
  * print font the same line pitch.
  */
 export const PRINT_TOP_EDGE_EM = 0.67;
-/** Typst `leading`: from a line's baseline to the next line's top edge. */
-const PRINT_LEADING_EM = 0.5;
-/**
- * Body line pitch in em (top edge + leading), for every print font. The print
- * view's editor uses the same value as its CSS line height.
- */
-export const PRINT_LINE_PITCH = PRINT_TOP_EDGE_EM + PRINT_LEADING_EM;
+/** Default body line pitch in em (see the text setting "Line height"). */
+export const PRINT_LINE_PITCH = 1.17;
 
 export type PrintBook = {
   source: string;
   geometry: PrintLayoutGeometry;
+  /** Text size and line pitch per Kind of the Prayers (also the pseudo Kinds). */
+  kinds: Record<string, PrintKindMetrics>;
+  /** The values the book was set with. */
+  print: ResolvedPrint;
+  /** Files the source reads (images of inserts): engine path → data URL. */
+  files: Record<string, string>;
+  /** Inserts whose Block is gone; they are set at the end of the Prayer. */
+  orphans: string[];
+  /** The edition's cover (its `mode` says whether and how it prints). */
+  cover: CoverSettings;
+  /** Room for crop marks outside the bleed, pt (0 without marks): the PDF's BleedBox leaves it out. */
+  slug: number;
 };
 
 /** A parsed Block cell marker (see {@link printAnchorKey}). */
@@ -192,40 +159,40 @@ function num(value: number): string {
   return String(Math.round(value * 1000) / 1000);
 }
 
-function remToEm(size: string): number {
-  const m = /^([\d.]+)\s*(rem|em)$/i.exec(size.trim());
-  const n = m?.[1] ? Number(m[1]) : NaN;
-  return Number.isFinite(n) && n > 0 ? n : 1;
-}
+/** Typst identifier suffix for a Kind (ids may hold characters Typst does not allow). */
+type KindNames = Map<string, string>;
 
 function typstWeight(weight: string): string {
   const n = Number(weight);
-  if (Number.isFinite(n) && n >= 100 && n <= 900) return String(n);
-  return weight === "bold" ? '"bold"' : '"regular"';
+  return Number.isFinite(n) && n >= 100 && n <= 900 ? String(n) : "400";
 }
 
-function typstAlign(style: KindStyle, dir: "ltr" | "rtl"): string {
-  if (style.textAlign === "center") return "center";
-  if (style.textAlign === "justify") return "start";
-  return dir === "rtl" ? "right" : "left";
+function colorName(id: string): string {
+  return `opt-color-${id}`;
 }
 
-/** Typst text arguments of a Kind style (size is relative to the body size). */
-function kindTextArgs(style: KindStyle): string {
-  const args = [
-    `size: ${num(remToEm(style.fontSize))}em`,
-    `weight: ${typstWeight(style.fontWeight)}`,
-    `style: ${style.fontStyle === "italic" ? '"italic"' : '"normal"'}`,
-  ];
-  if (style.color === "accent") args.push("fill: opt-rubric");
-  return args.join(", ");
+/** Typst dictionary of one Kind's print style (see `opt-cell` / `opt-row`). */
+function kindDict(k: KindPrintSettings, colors: Record<string, PrintColor>): string {
+  const fill = colorName(k.color in colors ? k.color : "base");
+  return `(size: ${num(k.size)}pt, weight: ${typstWeight(k.weight)}, style: ${k.italic ? '"italic"' : '"normal"'}, fill: ${fill}, tracking: ${num(k.tracking)}em, leading: ${num(Math.max(0, k.leading - PRINT_TOP_EDGE_EM))}em, align: ${k.align === "justify" ? "start" : k.align}, justify: ${k.align === "justify"}, first: ${num(k.firstIndent)}em, indent: ${num(k.indent)}mm, caps: ${str(k.caps)}, above: ${num(k.spaceBefore)}pt, below: ${num(k.spaceAfter)}pt, sticky: ${k.keepWithNext}, breakable: ${!k.keepTogether}, brk: ${str(k.breakBefore)})`;
 }
 
-function inlineMarkup(content: InlineContent, lang = ""): string {
+/** Inline content as Typst markup; `initial` colours the first letter in the accent. */
+function inlineMarkup(content: InlineContent, lang = "", initial = false): string {
+  let first = initial;
   return toRuns(content)
     .map((run) => {
       const text = lang ? hyphenateText(run.v, lang) : run.v;
-      return run.t === "note" ? `#opt-note(${str(text)})` : `#${str(text)}`;
+      if (run.t === "note") return `#opt-note(${str(text)})`;
+      if (first) {
+        first = false;
+        // A letter with its combining marks (titlo, accents).
+        const m = /^\P{M}\p{M}*/u.exec(text);
+        if (m && /\p{L}/u.test(m[0])) {
+          return `#opt-initial(${str(m[0])})#${str(text.slice(m[0].length))}`;
+        }
+      }
+      return `#${str(text)}`;
     })
     .join("");
 }
@@ -236,33 +203,37 @@ function cellMarkup(
   column: number,
   meta: VariantMeta,
   styles: StyleMap,
-  font: string,
+  print: ResolvedPrint,
+  names: KindNames,
 ): string {
-  const style = styles[block.kind] ?? FALLBACK_KIND_STYLE;
+  const k = print.kind(block.kind);
   const dir = resolveBlockDir(meta, block.kind, styles);
   const translation = block.translations.find(
     (t) => t.lang === meta.lang && t.variant === meta.variant,
   );
+  // Our own patterns put soft hyphens in; Typst has none for these languages.
+  const ownPatterns = hasHyphenationPatterns(meta.lang);
+  const hyphLang = k.hyphenate ? meta.lang : "";
   let body = "";
   if (translation?.lines && translation.lines.length > 0) {
-    body = translation.lines.map((line) => inlineMarkup(line, meta.lang)).join("#linebreak()");
+    body = translation.lines
+      .map((line, i) => inlineMarkup(line, hyphLang, k.initial && i === 0))
+      .join("#linebreak()");
   } else if (translation?.text !== undefined) {
-    body = inlineMarkup(translation.text, meta.lang);
-  } else if (translation?.lines) {
-    body = "";
+    body = inlineMarkup(translation.text, hyphLang, k.initial);
   }
   const speaker =
     block.speaker !== undefined
       ? `#opt-speaker(${str(resolveSpeakerLabel(prayer, meta, block.speaker, "short"))})`
       : "";
-  const justify = style.textAlign === "justify" ? "true" : "false";
-  // Our own patterns put soft hyphens in; Typst has none for these languages.
-  const hyphenate = hasHyphenationPatterns(meta.lang) ? "false" : "true";
+  const hyphenate = k.hyphenate && !ownPatterns ? "true" : "false";
+  const { scale } = print.language(meta.lang);
+  const font = print.kindFont(block.kind, meta.lang);
   const start = printAnchorKey({ edge: "s", prayerId: prayer.id, blockId: block.id, column });
   const end = printAnchorKey({ edge: "e", prayerId: prayer.id, blockId: block.id, column });
   return (
     `[#metadata(${str(start)})` +
-    `#opt-cell(${withComma(langMarkup(meta.lang))}font: ${str(font)}, hyphenate: ${hyphenate}, dir: ${dir}, align: ${typstAlign(style, dir)}, justify: ${justify}, ${kindTextArgs(style)})[${speaker}${body}]` +
+    `#opt-cell(${names.get(block.kind)}, ${withComma(langMarkup(meta.lang))}font: ${str(font)}, scale: ${num(scale)}, hyphenate: ${hyphenate}, dir: ${dir})[${speaker}${body}]` +
     `#metadata(${str(end)})]`
   );
 }
@@ -273,147 +244,345 @@ function variantFor(prayer: Prayer, column: PrintColumn): VariantMeta | null {
   );
 }
 
+/** Typst for one insert (markers: see `printInsertBoxes`); "" when it cannot be set. */
+function insertMarkup(insert: PrintInsert, files: Record<string, string>, columnCount: number): string {
+  const id = str(insert.id);
+  const v = resolveInsert(insert);
+  switch (insert.type) {
+    case "pageBreak":
+      return `#metadata("i|s|" + ${id})${v.to === "right" ? "#opt-break-right()" : "#pagebreak(weak: true)"}`;
+    case "blankPage":
+      return `#opt-blank-page(${id})`;
+    case "image": {
+      const path = insert.data ? insertImagePath(insert.data) : null;
+      if (!path || !insert.data) return "";
+      files[path] = insert.data;
+      const file = str(`/${path}`);
+      if (v.placement === "bleed") return `#opt-image-bleed(${id}, ${file})`;
+      if (v.placement === "page") return `#opt-image-page(${id}, ${file}, width: ${num(v.width)}%)`;
+      const col = columnCount === 2 && v.column !== "all" ? (v.column === "first" ? 0 : 1) : "none";
+      return `#opt-image(${id}, ${file}, width: ${num(v.width)}%, col: ${col}, align: ${v.align}, above: ${num(v.spaceBefore)}pt, below: ${num(v.spaceAfter)}pt, sticky: ${v.keepWithNext})`;
+    }
+  }
+}
+
 function prayerMarkup(
   prayer: Prayer,
   columns: PrintColumn[],
   styles: StyleMap,
-  fonts: string[],
+  print: ResolvedPrint,
+  names: KindNames,
+  inserts: PlacedInserts | null,
+  files: Record<string, string>,
 ): string {
   const metas = columns.map((c) => variantFor(prayer, c));
   const present = metas.filter((m): m is VariantMeta => m !== null);
   if (present.length === 0) return "";
-  const titles = metas.map((m, i) =>
-    m ? `[#text(${withComma(langMarkup(m.lang))}font: ${str(fonts[i]!)})[${inlineMarkup(m.title)}]]` : "[]",
+  const titles = metas.map((m) =>
+    m
+      ? `[#text(${withComma(langMarkup(m.lang))}font: (${str(print.kindFont("@title", m.lang))}, opt-font), size: opt-k-title.size * ${num(print.language(m.lang).scale)})[${inlineMarkup(m.title)}]]`
+      : "[]",
   );
-  const lines = [
-    `#opt-prayer-title(${str(present[0]!.title)}, ${titles.join(", ")})`,
-  ];
+  const lines = [`#opt-prayer-title(${str(present[0]!.title)}, ${titles.join(", ")})`];
+  const addInserts = (list: PrintInsert[] | undefined) => {
+    for (const insert of list ?? []) {
+      const markup = insertMarkup(insert, files, columns.length);
+      if (markup) lines.push(markup);
+    }
+  };
+  addInserts(inserts?.after.get(null));
   for (const block of prayer.structure) {
     const cells = metas.map((meta, column) =>
-      meta ? cellMarkup(prayer, block, column, meta, styles, fonts[column]!) : "[]",
+      meta ? cellMarkup(prayer, block, column, meta, styles, print, names) : "[]",
     );
-    const heading = block.kind === "heading" || block.kind === "subheading";
-    lines.push(`#opt-row(heading: ${heading ? "true" : "false"}, ${cells.join(", ")})`);
+    lines.push(`#opt-row(${names.get(block.kind)}, ${cells.join(", ")})`);
+    addInserts(inserts?.after.get(block.id));
   }
+  addInserts(inserts?.orphans);
   return lines.join("\n");
 }
 
-function swatchMarkup(swatch: PrintSwatch, spot: boolean): string {
-  const cmyk = `cmyk(${swatch.cmyk.map((v) => `${num(v)}%`).join(", ")})`;
-  return spot ? `color.spot(${str(swatch.name)}, ${cmyk}).tint(100%)` : cmyk;
+function colorMarkup(color: PrintColor): string {
+  const cmyk = `cmyk(${color.cmyk.map((v) => `${num(v)}%`).join(", ")})`;
+  return color.spot ? `color.spot(${str(color.name)}, ${cmyk}).tint(100%)` : cmyk;
+}
+
+/** The cover's Typst options for a book set with `print`. */
+function coverOptions(
+  print: ResolvedPrint,
+  lang: string,
+  files: Record<string, string>,
+): CoverMarkupOptions {
+  return {
+    width: print.page.width,
+    height: print.page.height,
+    bleed: print.page.bleed,
+    titleFont: print.kindFont("@title", lang),
+    textFont: print.language(lang).font,
+    textSize: print.text.size * print.language(lang).scale,
+    langArgs: langMarkup(lang),
+    colorName,
+    colorIds: Object.keys(print.colors),
+    files,
+  };
 }
 
 export function buildPrintBook(options: PrintBookOptions): PrintBook {
-  const g = { ...DEFAULT_PRINT_GEOMETRY, ...options.geometry };
-  const font = options.font ?? DEFAULT_PRINT_FONT;
-  const columnFonts = options.columns.map(
-    (c) => printFontFor(c.lang, options.fonts, font),
-  );
-  const baseSize = options.baseSize ?? 10.5;
-  const columnCount = Math.max(1, options.columns.length);
-  const textWidth = (g.trimWidth - g.marginInside - g.marginOutside) * MM;
-  const gap = g.columnGap * MM;
-  const colWidth = (textWidth - gap * (columnCount - 1)) / columnCount;
+  const print = resolvePrint(options.layout, options.styles);
+  const { page: p, text } = print;
+  const columnCount = Math.max(1, Math.min(2, options.columns.length));
+  const columns = options.columns.slice(0, columnCount);
+  const columnFonts = columns.map((c) => print.language(c.lang).font);
+  const bodyFont = columnFonts[0] ?? print.language("").font;
+  const textWidth = (p.width - p.marginInside - p.marginOutside) * MM;
+  const gap = p.columnGap * MM;
+  const split = columnCount === 2 ? p.columnSplit / 100 : 1;
+  const widths = columnCount === 2 ? [(textWidth - gap) * split, (textWidth - gap) * (1 - split)] : [textWidth];
   const title = options.title ?? options.prayers[0]?.variants[0]?.title ?? "";
+  const cover = resolveCover(options.layout?.cover, { title });
+  const coverPages = cover.mode === "pages";
+  const insideBlank = coverPages && cover.insideCover === "blank";
+  const frontPages = (coverPages ? (insideBlank ? 2 : 1) : 0) + (p.titlePage ? 1 : 0) + (p.contents ? 1 : 0);
+  // A booklet's leaves are folded sheets: 4 pages each.
+  const padTo = p.padTo === "none" ? (coverPages ? 4 : null) : Number(p.padTo);
+  const backPages = coverPages ? (insideBlank ? 2 : 1) : 0;
+  const files: Record<string, string> = {};
+  // Crop marks sit in extra room around the bleed (the page's "bleed" in Typst).
+  const slug = p.cropMarks ? cropSlugMm(p.bleed) : 0;
+
+  // One Typst style per Kind used, plus the pseudo Kinds.
+  const names: KindNames = new Map();
+  const kindIds = new Set<string>(Object.keys(PRINT_PSEUDO_KINDS));
+  for (const prayer of options.prayers) for (const block of prayer.structure) kindIds.add(block.kind);
+  let n = 0;
+  for (const id of kindIds) names.set(id, id === "@title" ? "opt-k-title" : id === "@speaker" ? "opt-k-speaker" : id === "@note" ? "opt-k-note" : `opt-k${n++}`);
+  const kindLets = [...names].map(([id, name]) => `#let ${name} = ${kindDict(print.kind(id), print.colors)} // ${id.replace(/[\r\n]/g, " ")}`);
+  const colorLets = Object.entries(print.colors).map(([id, c]) => `#let ${colorName(id)} = ${colorMarkup(c)}`);
+  const kinds: Record<string, PrintKindMetrics> = {};
+  for (const id of kindIds) {
+    const k = print.kind(id);
+    kinds[id] = { size: k.size, linePitch: k.size * k.leading };
+  }
+
+  const gridColumns = columnCount === 2 ? `(${num(split * 100)}fr, ${num((1 - split) * 100)}fr)` : "(1fr,)";
+  const folioAlign =
+    p.folio === "center" ? "center" : "if calc.odd(n) { right } else { left }";
 
   const preamble = `// Generated by @orthodox-prayer-toolkit/core buildPrintBook.
-#let opt-rubric = ${swatchMarkup(options.rubric ?? DEFAULT_RUBRIC, options.spotColors !== false)}
-#let opt-note(s) = text(fill: opt-rubric, s)
-#let opt-speaker(s) = text(fill: opt-rubric, weight: "semibold", s + " ")
-#let opt-cell(font: none, hyphenate: true, dir: ltr, align: left, justify: true, ..args, body) = {
-  set text(font: (font, ${str(font)}), hyphenate: hyphenate, dir: dir, ..args)
-  set par(justify: justify)
-  set std.align(align)
-  body
+${colorLets.join("\n")}
+#let opt-font = ${str(bodyFont)}
+${kindLets.join("\n")}
+${coverPages ? coverDefs(cover, options.layout?.cover, coverOptions(print, columns[0]?.lang ?? "", files)) : ""}
+#let opt-styled(k, s) = {
+  let t = text(fill: k.fill, weight: k.weight, style: k.style, tracking: k.tracking, s)
+  if k.caps == "upper" { upper(t) } else if k.caps == "small" { smallcaps(t) } else { t }
 }
-#let opt-row(heading: false, ..cells) = block(
-  above: if heading { 1.1em } else { 0.55em },
-  below: if heading { 0.6em } else { 0.55em },
-  grid(columns: (1fr,) * ${columnCount}, column-gutter: ${num(g.columnGap)}mm, ..cells),
-)
+#let opt-note(s) = opt-styled(opt-k-note, s)
+#let opt-speaker(s) = opt-styled(opt-k-speaker, s + " ")
+#let opt-initial(s) = text(fill: opt-color-accent, s)
+#let opt-cell(k, font: none, scale: 1, hyphenate: true, dir: ltr, ..args, body) = {
+  set text(font: (font, opt-font), size: k.size * scale, weight: k.weight, style: k.style, fill: k.fill, tracking: k.tracking, hyphenate: hyphenate, dir: dir, ..args)
+  set par(justify: k.justify, leading: k.leading, first-line-indent: (amount: k.first, all: true))
+  set std.align(k.align)
+  let b = if k.caps == "upper" { upper(body) } else if k.caps == "small" { smallcaps(body) } else { body }
+  if k.indent == 0mm { b } else if dir == rtl { pad(right: k.indent, b) } else { pad(left: k.indent, b) }
+}
+// A break to a right page; the empty left page it may leave (vakat) gets
+// no running head and no folio. The markers around it find that page.
+#let opt-break-right() = [#metadata(none) <opt-vakat-before>#pagebreak(weak: true, to: "odd")#metadata(none) <opt-vakat-after>]
+#let opt-row(k, ..cells) = {
+  if k.brk == "page" { pagebreak(weak: true) } else if k.brk == "right" { opt-break-right() }
+  block(above: k.above, below: k.below, sticky: k.sticky, breakable: k.breakable,
+    grid(columns: ${gridColumns}, column-gutter: ${num(p.columnGap)}mm, ..cells))
+}
 #let opt-prayer-title(plain, ..titles) = {
+  let k = opt-k-title
   pagebreak(weak: true)
   heading(level: 1, outlined: true, bookmarked: true, plain)
-  block(below: 1.2em, grid(columns: (1fr,) * ${columnCount}, column-gutter: ${num(g.columnGap)}mm,
-    ..titles.pos().map(t => align(center, text(size: 1.45em, fill: opt-rubric, t)))))
+  block(above: k.above, below: k.below, sticky: k.sticky, grid(columns: ${gridColumns}, column-gutter: ${num(p.columnGap)}mm,
+    ..titles.pos().map(t => {
+      set par(justify: k.justify, leading: k.leading)
+      align(k.align, opt-styled(k, t))
+    })))
 }
-// Padding pages (see padPagesTo) stay blank: no running head, no folio.
+// Inserts (see insertMarkup). Images never grow taller than the text area.
+#let opt-fit(path, width) = layout(size => {
+  let img = image(path, width: width)
+  if measure(img, width: size.width).height > size.height { image(path, height: size.height) } else { img }
+})
+#let opt-image(id, path, width: 100%, col: none, align: center, above: 0pt, below: 0pt, sticky: false) = block(
+  width: 100%, above: above, below: below, sticky: sticky, breakable: false, {
+    metadata("i|s|" + id)
+    let img = std.align(align, opt-fit(path, width))
+    if col == none { img } else {
+      grid(columns: ${gridColumns}, column-gutter: ${num(p.columnGap)}mm, ..range(2).map(i => if i == col { img } else { [] }))
+    }
+    place(bottom + left, metadata("i|e|" + id))
+  })
+#let opt-blank-page(id) = page(header: none, footer: none, metadata("i|p|" + id))
+#let opt-image-page(id, path, width: 100%) = page(header: none, footer: none, {
+  metadata("i|p|" + id)
+  std.align(center + horizon, opt-fit(path, width))
+})
+#let opt-image-bleed(id, path) = page(margin: 0pt, header: none, footer: none, {
+  metadata("i|p|" + id)
+  place(top + left, dx: -${num(p.bleed)}mm, dy: -${num(p.bleed)}mm,
+    image(path, width: ${num(p.width + 2 * p.bleed)}mm, height: ${num(p.height + 2 * p.bleed)}mm, fit: "cover"))
+})
+// Padding pages (see padTo) and vakat pages stay blank: no running head, no folio.
 #let opt-padding(n) = {
   let end = query(<opt-content-end>)
-  end.len() > 0 and n > end.first().location().page()
+  if end.len() > 0 and n > end.first().location().page() { return true }
+  let before = query(<opt-vakat-before>)
+  let after = query(<opt-vakat-after>)
+  range(calc.min(before.len(), after.len())).any(i => {
+    let a = after.at(i).location().page()
+    a - before.at(i).location().page() == 2 and a - 1 == n
+  })
 }
 #show heading.where(level: 1): none
 #set document(title: ${str(title)})
-// Black text as pure K for print.
-#set text(font: ${str(font)}, size: ${num(baseSize)}pt, hyphenate: true, fill: cmyk(0%, 0%, 0%, 100%), top-edge: ${PRINT_TOP_EDGE_EM}em, bottom-edge: "baseline")
-#set par(justify: true, leading: ${PRINT_LEADING_EM}em, spacing: 0.55em)
+// Black text as pure K for print (the base colour).
+#set text(font: opt-font, size: ${num(text.size)}pt, hyphenate: true, fill: opt-color-base, top-edge: ${PRINT_TOP_EDGE_EM}em, bottom-edge: "baseline")
+#set par(justify: true, leading: ${num(Math.max(0, text.leading - PRINT_TOP_EDGE_EM))}em, spacing: ${num(text.spacing)}pt)
 #set page(
-  width: ${num(g.trimWidth)}mm, height: ${num(g.trimHeight)}mm, bleed: ${num(g.bleed)}mm,
-  margin: (inside: ${num(g.marginInside)}mm, outside: ${num(g.marginOutside)}mm, top: ${num(g.marginTop)}mm, bottom: ${num(g.marginBottom)}mm),
+  width: ${num(p.width)}mm, height: ${num(p.height)}mm, bleed: ${num(p.bleed + slug)}mm,${slug ? `
+  foreground: ${cropMarksCode(p.width, p.height, p.bleed, [], p.bleed + slug)},` : ""}
+  margin: (inside: ${num(p.marginInside)}mm, outside: ${num(p.marginOutside)}mm, top: ${num(p.marginTop)}mm, bottom: ${num(p.marginBottom)}mm),
   header: context {
     let n = here().page()
     let before = query(heading.where(level: 1).before(here()))
-    if not opt-padding(n) and before.len() > 0 and query(heading.where(level: 1)).filter(h => h.location().page() == n).len() == 0 {
-      set text(size: 0.8em, fill: opt-rubric)
+    if ${p.runningHead} and not opt-padding(n) and before.len() > 0 and query(heading.where(level: 1)).filter(h => h.location().page() == n).len() == 0 {
+      set text(size: 0.8em, fill: opt-color-accent)
       align(if calc.odd(n) { right } else { left }, before.last().body)
     }
   },
   footer: context {
     let n = here().page()
-    if not opt-padding(n) and n > ${options.frontMatter ? 2 : 0} {
+    if ${p.folio !== "none"} and not opt-padding(n) and n > ${frontPages} {
       set text(size: 0.85em)
-      align(if calc.odd(n) { right } else { left }, counter(page).display())
+      align(${folioAlign}, counter(page).display())
     }
   },
 )
 `;
 
-  const front = options.frontMatter
-    ? `#align(center + horizon)[
-  #text(size: 2.2em, fill: opt-rubric, ${str(title)})
+  const b = num(p.bleed);
+  const coverPage = (side: "front" | "back") =>
+    `#page(margin: 0pt, header: none, footer: none)[#metadata("c|${side}")#opt-cover-fill(-${b}, ${num(p.width + 2 * p.bleed)})#opt-cover-${side}(${b}, ${b})]`;
+  const insidePage = `#page(header: none, footer: none)[#metadata("c|inside")]`;
+  const front = [
+    coverPages ? coverPage("front") : "",
+    insideBlank ? insidePage : "",
+    p.titlePage
+      ? `#align(center + horizon)[
+  #text(size: 2.2em, fill: opt-color-accent, ${str(title)})
   ${options.subtitle ? `#v(1em) #text(size: 1.1em, ${str(options.subtitle)})` : ""}
 ]
-#pagebreak()
-#outline(title: [#${str(options.contentsTitle ?? "Contents")}], depth: 1)
-`
-    : "";
+#pagebreak()`
+      : "",
+    p.contents ? `#outline(title: [#${str(p.contentsTitle)}], depth: 1)` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 
-  const pad = options.padPagesTo
+  // The back cover pages count, so they end the last sheet.
+  const pad = padTo
     ? `
 #metadata("opt-content-end") <opt-content-end>
 #context {
   // Measured before the padding, so the padding cannot move it.
   let n = locate(<opt-content-end>).page()
-  let target = calc.ceil(n / ${options.padPagesTo}) * ${options.padPagesTo}
-  for _ in range(target - n) { pagebreak(); hide[.] }
+  let target = calc.ceil((n + ${backPages}) / ${padTo}) * ${padTo}
+  for _ in range(target - n - ${backPages}) { pagebreak(); hide[.] }
 }
+${insideBlank ? insidePage : ""}
+${coverPages ? coverPage("back") : ""}
 `
     : "";
 
+  const first = options.prayers[0];
+  const placed = first ? placeInserts(options.layout?.inserts, first.structure.map((b) => b.id)) : null;
   const body = options.prayers
-    .map((prayer) => prayerMarkup(prayer, options.columns, options.styles, columnFonts))
+    .map((prayer, i) => prayerMarkup(prayer, columns, options.styles, print, names, i === 0 ? placed : null, files))
     .filter(Boolean)
     .join("\n");
 
+  let offset = 0;
   return {
-    source: `${preamble}${front}${body}\n${pad}`,
+    source: `${preamble}${front ? `${front}\n` : ""}${body}\n${pad}`,
     geometry: {
-      pageWidth: g.trimWidth * MM,
-      pageHeight: g.trimHeight * MM,
-      bleed: g.bleed * MM,
-      marginInside: g.marginInside * MM,
-      marginOutside: g.marginOutside * MM,
-      marginTop: g.marginTop * MM,
-      marginBottom: g.marginBottom * MM,
-      columns: Array.from({ length: columnCount }, (_, i) => ({
-        offset: i * (colWidth + gap),
-        width: colWidth,
-        font: columnFonts[i] ?? font,
-        lang: options.columns[i]?.lang ?? "",
-      })),
-      baseSize,
-      linePitch: baseSize * PRINT_LINE_PITCH,
-      font,
+      pageWidth: p.width * MM,
+      pageHeight: p.height * MM,
+      // What the pages show around the trim: the bleed and any crop mark room.
+      bleed: (p.bleed + slug) * MM,
+      marginInside: p.marginInside * MM,
+      marginOutside: p.marginOutside * MM,
+      marginTop: p.marginTop * MM,
+      marginBottom: p.marginBottom * MM,
+      columns: widths.map((width, i) => {
+        const col = {
+          offset,
+          width,
+          font: columnFonts[i] ?? bodyFont,
+          lang: columns[i]?.lang ?? "",
+          scale: columns[i] ? print.language(columns[i].lang).scale : 1,
+        };
+        offset += width + gap;
+        return col;
+      }),
+      baseSize: text.size,
+      linePitch: text.size * text.leading,
+      font: bodyFont,
     },
+    kinds,
+    print,
+    files,
+    orphans: placed?.orphans.map((i) => i.id) ?? [],
+    cover,
+    slug: slug * MM,
   };
+}
+
+export type PrintCoverSheet = {
+  source: string;
+  /** Files the source reads (cover images): engine path → data URL. */
+  files: Record<string, string>;
+  /** Spine width in mm (0 for a booklet). */
+  spine: number;
+  /** Room for crop marks outside the bleed, pt (0 without marks): the PDF's BleedBox leaves it out. */
+  slug: number;
+  cover: CoverSettings;
+};
+
+/**
+ * The cover as a sheet of its own: back · spine · front, with bleed and,
+ * if chosen, crop marks. `pages`: the book's page count (spine width).
+ */
+export function buildPrintCover(options: PrintBookOptions & { pages: number }): PrintCoverSheet {
+  const print = resolvePrint(options.layout, options.styles);
+  const { page: p } = print;
+  const title = options.title ?? options.prayers[0]?.variants[0]?.title ?? "";
+  const cover = resolveCover(options.layout?.cover, { title });
+  const lang = options.columns[0]?.lang ?? "";
+  const files: Record<string, string> = {};
+  const spine = spineWidthMm(cover, options.pages);
+  const width = 2 * p.width + spine;
+  const slug = cover.cropMarks ? cropSlugMm(p.bleed) : 0;
+  const colorLets = Object.entries(print.colors).map(([id, c]) => `#let ${colorName(id)} = ${colorMarkup(c)}`);
+  const source = `// Generated by @orthodox-prayer-toolkit/core buildPrintCover.
+${colorLets.join("\n")}
+#let opt-font = ${str(print.language(lang).font)}
+${coverDefs(cover, options.layout?.cover, coverOptions(print, lang, files))}
+#set document(title: ${str(cover.title)})
+#set text(font: opt-font, fill: opt-color-base)
+#set page(width: ${num(width)}mm, height: ${num(p.height)}mm, bleed: ${num(p.bleed + slug)}mm, margin: 0pt)
+#metadata("c|sheet")
+#opt-cover-fill(-${num(p.bleed)}, ${num(width + 2 * p.bleed)})
+#place(top + left, opt-cover-back(${num(p.bleed)}, 0))
+#place(top + left, dx: ${num(p.width)}mm, opt-cover-spine(${num(spine)}))
+#place(top + left, dx: ${num(p.width + spine)}mm, opt-cover-front(0, ${num(p.bleed)}))
+${cover.cropMarks ? `#${cropMarksCode(width, p.height, p.bleed, spine > 0 ? [p.width, p.width + spine] : [p.width])}` : ""}
+`;
+  return { source, files, spine, slug: slug * MM, cover };
 }

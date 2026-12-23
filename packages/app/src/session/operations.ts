@@ -33,7 +33,7 @@ import {
   type ExportFormat,
   type ExportOptions,
 } from "./exportPrayerVariant";
-import { persistPrayer, prayerFileText } from "./persistPrayer";
+import { deleteLayoutFile, persistPrayer, prayerFileText } from "./persistPrayer";
 import { recordEdit, stepBack, stepForward } from "./history";
 import {
   kindExistsInLibrary,
@@ -328,6 +328,19 @@ export function setActiveVariant(
   return setDraftVisibleVariants(state, [variant, ...without]);
 }
 
+/** Equal validation lists (same entries, same order): a re-run that changes nothing keeps the state. */
+export function sameValidation(
+  a: readonly ValidationError[] | undefined,
+  b: readonly ValidationError[] | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((e, i) => {
+    const o = b[i];
+    return o !== undefined && e.path === o.path && e.message === o.message && e.code === o.code;
+  });
+}
+
 export function setDraftErrors(
   state: PrayerSessionState,
   path: string,
@@ -336,6 +349,12 @@ export function setDraftErrors(
 ): PrayerSessionState {
   const current = state.drafts[path];
   if (!current) return state;
+  if (
+    sameValidation(current.errors, errors) &&
+    (!warnings || sameValidation(current.warnings, warnings))
+  ) {
+    return state;
+  }
   return {
     ...state,
     drafts: {
@@ -830,6 +849,7 @@ export async function deletePrayer(
   if (!state.catalog) return { state, notices: [] };
   try {
     await api.deleteFile(state.catalog.root, entry.path);
+    await deleteLayoutFile(api, state.catalog.root, entry.path);
     removePrayerView(state.catalog.root, entry.path);
     const drafts = { ...state.drafts };
     delete drafts[entry.path];

@@ -2,7 +2,11 @@ import {
   discoverKinds,
   isKindPreset,
   kindDisplayLabel,
+  layoutFileText,
+  layoutPathFor,
   rawPrayerKinds,
+  renameLayoutFileKind,
+  sanitizeLayoutFile,
   renameKind,
   renameTemplateKind,
   type Prayer,
@@ -28,6 +32,28 @@ export function prayerHasKind(prayer: Prayer, kind: string): boolean {
 }
 
 type Drafts = Record<string, SessionDraft>;
+
+/**
+ * The Kind's print overrides in the Prayer's layout file follow the rename.
+ * A layout the app cannot read whole (not JSON, newer app) is left alone.
+ */
+async function renameKindInLayout(
+  api: PrayerToolkitApi,
+  root: string,
+  prayerPath: string,
+  from: string,
+  to: string,
+): Promise<void> {
+  const path = layoutPathFor(prayerPath);
+  try {
+    if (!(await api.exists(root, path))) return;
+    const { file, newer, problems } = sanitizeLayoutFile(JSON.parse(await api.readText(root, path)));
+    if (newer || problems.length > 0 || !file.editions.some((e) => e.kinds?.[from])) return;
+    await api.writeText(root, path, layoutFileText(renameLayoutFileKind(file, from, to)));
+  } catch (err) {
+    console.error("Cannot rename the Kind in the print layout", err);
+  }
+}
 
 /** Unscanned library files as text (unreadable ones are left out). */
 async function unscannedTexts(
@@ -238,6 +264,7 @@ export async function renameKindAcrossLibrary(
           await api.writeText(catalog.root, path, text);
           written.push({ path, prayer: next, text });
           savedNext = { prayer: next, text };
+          await renameKindInLayout(api, catalog.root, path, from, to);
         } catch (err) {
           skipped.push({
             path,

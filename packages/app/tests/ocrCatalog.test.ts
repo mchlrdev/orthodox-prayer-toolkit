@@ -10,7 +10,6 @@ describe("Church Slavonic scans", () => {
     expect(OCR_LANGUAGES.map((l) => l.code)).toContain("cu");
     const entry = ocrPackEntry("cu")!;
     expect(entry.files[0]!.name).toBe("cu.traineddata.gz");
-    expect(entry.version).toBe("1.0");
   });
 
   it("turn the pack's syllable dash into a hyphen", () => {

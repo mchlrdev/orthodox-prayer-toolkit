@@ -1,4 +1,5 @@
 import {
+  layoutPathFor,
   normalizeFormatVersion,
   normalizePrayerVariants,
   prayerFilename,
@@ -19,6 +20,47 @@ export function prayerFileText(prayer: Prayer): string {
   const { formatVersion, ...rest } = normalized;
   const ordered = formatVersion === undefined ? rest : { formatVersion, ...rest };
   return `${JSON.stringify(ordered, null, 2)}\n`;
+}
+
+/**
+ * Move a Prayer's layout file (`{id}.layout.json`) along with the Prayer.
+ * Never overwrites a layout already at the target; a failure only logs (the
+ * Prayer itself is saved by then).
+ */
+export async function moveLayoutFile(
+  api: PrayerToolkitApi,
+  libraryRoot: string,
+  fromPrayer: string,
+  toPrayer: string,
+): Promise<void> {
+  const from = layoutPathFor(fromPrayer);
+  const to = layoutPathFor(toPrayer);
+  if (from === to) return;
+  try {
+    if (!(await api.exists(libraryRoot, from))) return;
+    if (from.toLowerCase() === to.toLowerCase()) {
+      // Case only: through a free name, as for the Prayer.
+      const slash = from.lastIndexOf("/");
+      const temp = `${from.slice(0, slash + 1)}.${Date.now()}-${from.slice(slash + 1)}`;
+      await api.renameFile(libraryRoot, from, temp);
+      await api.renameFile(libraryRoot, temp, to);
+      return;
+    }
+    if (await api.exists(libraryRoot, to)) return;
+    await api.renameFile(libraryRoot, from, to);
+  } catch (err) {
+    console.error("Cannot move the print layout", err);
+  }
+}
+
+/** Delete a Prayer's layout file, if it has one. */
+export async function deleteLayoutFile(api: PrayerToolkitApi, libraryRoot: string, prayerPath: string): Promise<void> {
+  const path = layoutPathFor(prayerPath);
+  try {
+    if (await api.exists(libraryRoot, path)) await api.deleteFile(libraryRoot, path);
+  } catch (err) {
+    console.error("Cannot delete the print layout", err);
+  }
 }
 
 /**
@@ -68,6 +110,7 @@ export async function persistPrayer(
       await api.renameFile(libraryRoot, path, temp);
       await api.renameFile(libraryRoot, temp, targetPath);
       await api.writeText(libraryRoot, targetPath, content);
+      await moveLayoutFile(api, libraryRoot, path, targetPath);
       return { ok: true, path: targetPath };
     }
     if (!(await api.createText(libraryRoot, targetPath, content))) {
@@ -77,6 +120,7 @@ export async function persistPrayer(
       };
     }
     await api.deleteFile(libraryRoot, path);
+    await moveLayoutFile(api, libraryRoot, path, targetPath);
     return { ok: true, path: targetPath };
   } catch (err) {
     return {
