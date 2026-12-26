@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  keepNotes,
   markRangeAsNote,
   normalizeRuns,
   packInline,
@@ -302,5 +303,39 @@ describe("zero-width characters", () => {
     ];
     expect(unmarkRange(content, 0, 2)).toBe("xy z");
     expect(replaceRangeInInline("​ab cd", 3, 5, "XY")).toBe("ab XY");
+  });
+});
+
+describe("keepNotes", () => {
+  const note = (v: string) => ({ t: "note" as const, v });
+  const text = (v: string) => ({ t: "text" as const, v });
+  const current = [note("(Stehend)"), text(" Herr, erbarme dich "), note("(dreimal)"), text(" und rette uns.")];
+
+  it("keeps the notes before, between and after the changed words", () => {
+    expect(keepNotes(current, "(Stehend) Gott, erbarme dich (dreimal) und segne uns.")).toEqual([
+      note("(Stehend)"),
+      text(" Gott, erbarme dich "),
+      note("(dreimal)"),
+      text(" und segne uns."),
+    ]);
+  });
+
+  it("keeps a note a note when the change is inside it", () => {
+    expect(keepNotes(current, "(Stehend) Herr, erbarme dich (zwölfmal) und rette uns.")).toEqual([
+      note("(Stehend)"),
+      text(" Herr, erbarme dich "),
+      note("(zwölfmal)"),
+      text(" und rette uns."),
+    ]);
+  });
+
+  it("keeps the notes of verse lines", () => {
+    expect(
+      keepNotes([[text("Amen "), note("(3x)")], "Herr, sei uns gnädig.", [note("Kniend")]], ["Amen (3x)", "Gott, sei uns gnädig.", "Kniend"]),
+    ).toEqual([[text("Amen "), note("(3x)")], "Gott, sei uns gnädig.", [note("Kniend")]]);
+  });
+
+  it("takes marks that are given", () => {
+    expect(keepNotes(current, [text("Herr.")])).toEqual([text("Herr.")]);
   });
 });

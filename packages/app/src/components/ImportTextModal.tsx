@@ -11,16 +11,17 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { IconFileText, IconLink, IconX } from "@tabler/icons-react";
-import type { AddColumnInput, StartImportInput } from "../importDraft/useImportDraft";
+import type { AddColumnInput, StartImportInput } from "@orthodox-prayer-toolkit/import/importDraft/useImportDraft";
 import type { Source } from "@orthodox-prayer-toolkit/core";
-import { getToolkitApi, isBrowserDev } from "../api";
-import { PdfWithoutTextError } from "../importDraft/pdfLayout";
-import { ocrPackFor, useOcrLanguages } from "../importDraft/useOcrLanguages";
+import { isBrowserDev } from "@orthodox-prayer-toolkit/editor/host";
+import { getToolkitApi } from "../api";
+import { PdfWithoutTextError } from "@orthodox-prayer-toolkit/import/importDraft/pdfLayout";
+import { ocrPackFor, useOcrLanguages } from "@orthodox-prayer-toolkit/import/importDraft/useOcrLanguages";
 import { ScanImportPanel, type ScanStep } from "./ScanImportPanel";
 import { inputUrl, readImportInput } from "../importDraft/readInput";
 import { readHtmlDocument, sanitizeHtml } from "../importDraft/readHtml";
-import { parseVariantKey, variantKey, type ActiveVariant } from "../variant";
-import { languageName, variantName } from "../languageName";
+import { parseVariantKey, variantKey, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
+import { languageName, variantName } from "@orthodox-prayer-toolkit/editor/languageName";
 
 /** A column of a Source in the draft that can become the second language. */
 export type DraftColumn = {
@@ -413,8 +414,6 @@ export function ImportTextModal({
       ? `${keptRead.source.segments.length} ${keptRead.source.segments.length === 1 ? "paragraph" : "paragraphs"}`
       : null;
   const firstName = addTo ? languageName(addTo.firstLang) : "";
-  const cuNote =
-    scan && chosen?.lang === "cu" ? "Church Slavonic is read with the Russian pack for now." : undefined;
 
   return (
     <Modal
@@ -498,7 +497,6 @@ export function ImportTextModal({
               picked={scanLangs}
               busy={busy}
               step={scanStep}
-              note={cuNote}
               onRemove={busy ? undefined : clearFile}
               onToggle={(code) =>
                 setPicks(scanLangs.includes(code) ? scanLangs.filter((c) => c !== code) : [...scanLangs, code])

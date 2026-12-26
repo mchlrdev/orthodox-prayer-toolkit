@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Styles</title>
+<style>
+  :root { --ink: #121212; --base: 1.25rem; }
+  body { color: #333; }
+  .rubric { color: #c00 !important; font-style: italic }
+  p.rubric { color: green; }
+  #lead p { font-weight: 700 }
+  .big { font-size: 150% }
+  .calc { font-size: calc(1.275rem + 0.3vw) }
+  .clamp { font-size: clamp(1rem, 2.5vw, 2rem) }
+  .var { font-size: var(--base); color: light-dark(var(--ink), #eee) }
+  .fallback { font-size: var(--missing, 12pt) }
+  .short { font: italic bold 14px/1.4 serif }
+  .hide { display: none }
+  .ghost { visibility: hidden }
+  .flex { display: flex }
+  .inline { display: inline }
+  .float { float: left }
+  .keep { white-space: pre-wrap }
+  @media print { p { color: red !important } }
+  @media (min-width: 576px) { .wide { font-weight: bold } }
+  @media (max-width: 500px) { .wide { font-style: italic } }
+  h2 > span { text-align: right }
+  ul li:first-child { color: rgb(0 0 255 / 50%) }
+  a:hover { color: red }
+</style></head>
+<body>
+<div id="lead"><p>Lead paragraph</p></div>
+<p class="rubric">Rubric</p>
+<p style="color: blue" class="rubric">Important beats inline</p>
+<p class="big">Big <span class="big">bigger</span> <small>small</small> <big>big</big></p>
+<p class="calc">calc</p><p class="clamp">clamp</p>
+<p class="var">var</p><p class="fallback">fallback</p>
+<p class="short">shorthand</p>
+<p class="hide">gone</p><p class="ghost">ghost</p>
+<div class="flex"><span>one</span><span>two</span></div>
+<div class="inline">inline div</div><span class="float">floated</span>
+<pre>pre <b>bold</b> <code>code</code></pre>
+<p class="keep">keep</p><p class="wide">wide</p>
+<h1>h1</h1><h2>h2 <span>span</span></h2><h3>h3</h3><h4>h4</h4><h5>h5</h5><h6>h6</h6>
+<ul><li>first</li><li>second</li></ul>
+<table align="center"><tr><th>th</th><td align="right">td</td></tr></table>
+<p align="center">p center <i>italic</i> <em>em</em> <strong>strong</strong> <cite>cite</cite></p>
+<h2 align="right">h2 right</h2>
+<div align="center"><p>inside</p></div>
+<center><p>centered</p><h3>heading</h3></center>
+<font color="#800000" size="5">font <font size="-1">smaller</font></font>
+<p><ruby>天<rp>(</rp><rt>てん</rt><rp>)</rp></ruby> <sup>1</sup> <button>press</button></p>
+<p hidden>hidden attribute</p>
+<p style="font-weight: lighter"><b>bolder in lighter</b></p>
+<p style="text-align: justify; font-size: large">justify <span style="font-size: 0.55em">half</span></p>
+<details><summary>summary</summary><p>detail</p></details>
+<dialog>closed</dialog>
+<a href="#x">a link keeps no href</a>
+</body></html>

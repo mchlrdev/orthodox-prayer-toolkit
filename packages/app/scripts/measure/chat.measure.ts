@@ -12,15 +12,16 @@
  * reports/chat-<name>-<time>.md: each message, the answer, what changed,
  * and the draft after it.
  */
+import { chatHostOf } from "../../src/agentTools/chatHost";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { it } from "vitest";
 import { applyImportOps, groupSkips, readText, suggestTitle, type ChatTurn } from "@orthodox-prayer-toolkit/core";
 import { callTool } from "../../src/agentTools/toolDirectory";
-import { changeLines } from "../../src/builtInModel/changeLines";
-import { chatTuning, runInstruction } from "../../src/builtInModel/chatInstruction";
-import { runFirstDraft } from "../../src/builtInModel/firstDraft";
-import { segmentIndex } from "../../src/importDraft/sourceView";
+import { changeLines } from "@orthodox-prayer-toolkit/import/builtInModel/changeLines";
+import { chatTuning, runInstruction } from "@orthodox-prayer-toolkit/import/builtInModel/chatInstruction";
+import { runFirstDraft } from "@orthodox-prayer-toolkit/import/builtInModel/firstDraft";
+import { segmentIndex } from "@orthodox-prayer-toolkit/import/importDraft/sourceView";
 import { memoryHost } from "../../tests/fixtures/memoryToolHost";
 import { dumpDraft, readSourceFile, stamp, TESTSET, withModel, writeReport } from "./shared";
 
@@ -54,7 +55,7 @@ it("chat scenarios", async () => {
           draft: mem.draft()!,
           runtime,
           current: () => mem.draft(),
-          apply: (step) => mem.host.applyImportOps(step.ops, step.origin),
+          amend: mem.amend,
           signal: new AbortController().signal,
         });
         out.push(`First draft (${((Date.now() - t) / 1000).toFixed(0)}s):\n\n\`\`\`\n${dumpDraft(mem.draft()!)}\n\`\`\`\n`);
@@ -77,7 +78,7 @@ it("chat scenarios", async () => {
             instruction: message.text,
             context: { view: "import", blocks: chips },
             runtime,
-            host: { ...mem.host, applyImportOps: (ops) => mem.host.applyImportOps(ops, { by: "model" }) },
+            host: chatHostOf({ ...mem.host, applyImportOps: (ops) => mem.host.applyImportOps(ops, { by: "model" }) }),
             signal: new AbortController().signal,
             history,
             undoLast: () => {

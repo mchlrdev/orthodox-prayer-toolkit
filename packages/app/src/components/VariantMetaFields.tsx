@@ -1,5 +1,6 @@
 import { Checkbox, Group, Stack, TextInput } from "@mantine/core";
 import type { VariantMeta } from "@orthodox-prayer-toolkit/core";
+import { shownMeta, storedMeta } from "@orthodox-prayer-toolkit/editor/prayerEdit/variants";
 import { useSettingsDraft } from "./useSettingsDraft";
 
 type Props = {
@@ -21,11 +22,11 @@ export function VariantMetaFields({ value, onChange }: Props) {
   const title = useSettingsDraft(value.title, (next) =>
     onChange({ title: next }),
   );
-  const license = useSettingsDraft(value.license, (next) =>
-    onChange({ license: next }),
+  const license = useSettingsDraft(shownMeta("license", value.license), (next) =>
+    onChange({ license: storedMeta("license", next) }),
   );
-  const source = useSettingsDraft(value.source, (next) =>
-    onChange({ source: next }),
+  const source = useSettingsDraft(shownMeta("source", value.source), (next) =>
+    onChange({ source: storedMeta("source", next) }),
   );
 
   return (

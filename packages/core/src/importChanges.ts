@@ -2,7 +2,14 @@
  * What changed between two states of an Import draft, per block: for the
  * Chat pane's change card and the highlighted rows of one answer.
  */
-import { draftBlockContent, draftBlockPlainText, draftBlockVisible, type DraftBlock, type ImportDraft } from "./importDraft.js";
+import {
+  draftBlockContent,
+  draftBlockPlainText,
+  draftBlockSegments,
+  draftBlockVisible,
+  type DraftBlock,
+  type ImportDraft,
+} from "./importDraft.js";
 
 export type DraftChange =
   | { block: string; what: "kind"; from: string; to: string }
@@ -15,8 +22,20 @@ export type DraftChange =
 export function draftChanges(before: ImportDraft, after: ImportDraft): DraftChange[] {
   const old = new Map(before.blocks.map((b) => [b.id, b]));
   const out: DraftChange[] = [];
+  // Ops replace what they change, so a Block that is the same object and whose
+  // text was neither left out nor restored is unchanged: no need to read it.
+  const flipped = new Set([...before.excluded, ...after.excluded]);
+  if (before.excluded !== after.excluded) {
+    const was = new Set(before.excluded);
+    const is = new Set(after.excluded);
+    for (const id of flipped) if (was.has(id) === is.has(id)) flipped.delete(id);
+  } else flipped.clear();
+  const sameSources = before.sources === after.sources;
   for (const block of after.blocks) {
     const prev = old.get(block.id);
+    if (prev === block && sameSources && !(flipped.size > 0 && draftBlockSegments(block).some((id) => flipped.has(id)))) {
+      continue;
+    }
     const visible = draftBlockVisible(after, block);
     if (!prev) {
       if (visible) out.push({ block: block.id, what: "added" });

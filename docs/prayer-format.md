@@ -55,7 +55,7 @@ There is **no** top-level canonical `title`. Human-facing titles come from the a
 |-------|--------|
 | `lang` | BCP-47 where possible (`de`, `en`, `el`, `cu`, …) |
 | `variant` | Edition/script within the language (e.g. `standard`, `synodal-cyrl`, `synodal-latn`) |
-| `title` | Display title for this language/edition |
+| `title` | Display title for this language/edition; not blank when written (a file that has a blank one still opens, with a warning) |
 | `license` / `source` | Rights & provenance; unclear → `unknown` / `draft` |
 | `rtl` | Optional. `true` when this **whole edition** is right-to-left. Omit for LTR (do not write `false`). |
 | `speakers` | Optional. Printed labels per Speaker id for this edition. See [Speakers](#speakers). |
@@ -201,7 +201,7 @@ A **Speaker** marks who says a block (liturgical dialogue). The id is on the blo
 | Presets | `bishop`, `priest`, `deacon`, `reader`, `cantor`, `choir`, `people`, `all` (`SPEAKER_PRESETS`), offered in the editor. Import writes a missing `name` from Core’s default names per language (`presetSpeakerName`); export does not use them as a fallback |
 | Printed name fallback | `name` missing → the English variant’s `name` if present, else the id, title-cased (`priest` → `Priest`, `my-cantor` → `My cantor`) |
 | Printed short fallback | `short` missing → first letter of this variant’s `name`; else English `short` / first letter of English `name`; else first letter of the resolved name (`Priester` → `P`) |
-| Missing name | Validation warns (`speaker-name-missing`) when a used Speaker has no `name` in a Variant that has a translation for that block. The file stays valid |
+| Missing name | Validation warns (`speaker-name-missing`) when a used Speaker has no `name` in a Variant that has a translation for that block, unless it is a preset and the language has a built-in name for it. The file stays valid |
 
 ### Format version
 

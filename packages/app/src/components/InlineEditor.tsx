@@ -60,7 +60,7 @@ import {
   kindContextItems,
   type KindGroupScope,
 } from "./KindSelect";
-import { kindFontSizeToEditor } from "../kindFontSize";
+import { kindFontSizeToEditor } from "@orthodox-prayer-toolkit/editor/kindFontSize";
 import { useContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { getToolkitApi } from "../api";
 import {
@@ -69,7 +69,7 @@ import {
   notifyUncommittedChange,
   SPEAKER_SHORTCUT,
   shortcutLabel,
-} from "../appCommands";
+} from "@orthodox-prayer-toolkit/editor/appCommands";
 import {
   rememberCtxPrayer,
   snapshotAfterFlush,
@@ -84,7 +84,7 @@ import {
   nativeEventIsComposing,
   type IdleCommitTimer,
   type IdleCommitTrigger,
-} from "../idleCommit";
+} from "@orthodox-prayer-toolkit/editor/idleCommit";
 import {
   SpeakerChip,
   SpeakerMenu,
@@ -92,7 +92,7 @@ import {
   speakerContextItems,
   speakerOptions,
 } from "./SpeakerMenu";
-import { sameVariant, variantKey, type ActiveVariant } from "../variant";
+import { sameVariant, variantKey, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
 import { runEditorClipboardAction } from "../editorClipboard";
 import {
   createRangeFromOffsets,
@@ -103,7 +103,7 @@ import {
   restoreSelectionOffsets,
   selectionOverlapsNote,
   serializeEditable,
-} from "../inlineDom";
+} from "@orthodox-prayer-toolkit/editor/inlineDom";
 import {
   addBlock as addBlockToPrayer,
   applyCommittedContent,
@@ -122,8 +122,14 @@ import {
   splitEditorContent,
   translationEditorContent,
   usesLines,
-} from "../prayerEdit";
+} from "@orthodox-prayer-toolkit/editor/prayerEdit";
 import { groupLineBoxes } from "../lineBoxes";
+import type {
+  EditorEdits,
+  JoinDirection,
+  JoinOutcome,
+  SplitPoint,
+} from "@orthodox-prayer-toolkit/editor/prayerEdit/editorEdits";
 
 type StyleEditing = {
   resolved: StyleMap;
@@ -157,7 +163,9 @@ type Props = {
   /** Allow / disallow speakers for a custom kind of this prayer (undoable). */
   onSetKindSpeaker: (kind: string, allowed: boolean) => void;
   /** "More speakers…" / "More kinds…": open Prayer settings on that pane. */
-  onOpenSettings?: (pane: "speakers" | "kinds") => void;
+  onOpenSettings?: (pane: "speakers" | "kinds", blockId: string) => void;
+  /** Custom Kinds "Edit kind" may rename; without it, all of them. */
+  canRenameKind?: (kind: string) => boolean;
   /** Replace the editor's own Prayer edits (see {@link EditorEdits}). */
   edits?: EditorEdits;
   /** Extra first cell of each block row (Import draft: its Source segments). */
@@ -188,49 +196,6 @@ export type BlockRevealOptions = {
   flash: boolean;
   /** Caret placement when focusing. Default: end. */
   caret?: BlockRevealCaret;
-};
-
-/** What the parent did on Backspace at a cell's start / Delete at its end. */
-export type JoinOutcome =
-  | { kind: "removed" }
-  | { kind: "merged"; content: InlineContent | InlineContent[]; caret: number }
-  | null;
-
-export type JoinDirection = "backward" | "forward";
-
-/** Cell content at Enter, with the plain-text selection (may be Infinity = end). */
-export type SplitPoint = {
-  content: InlineContent | InlineContent[] | null;
-  start: number;
-  end: number;
-};
-
-/**
- * Edits the editor would otherwise make on the Prayer itself. Given, they
- * replace those edits (the Import draft turns them into Import operations);
- * adding blocks is then not offered.
- */
-export type EditorEdits = {
-  /** Typing in one cell (coalesced into one undo step by the owner). */
-  commit: (
-    blockId: string,
-    col: ActiveVariant,
-    content: InlineContent | InlineContent[] | null,
-  ) => void;
-  /** Enter: id of the new lower block, or null when refused. */
-  split: (blockId: string, col: ActiveVariant, at: SplitPoint) => string | null;
-  join: (
-    blockId: string,
-    col: ActiveVariant,
-    direction: JoinDirection,
-    current: InlineContent | InlineContent[] | null,
-  ) => JoinOutcome;
-  setKind: (blockId: string, kind: string) => void;
-  setSpeaker: (blockId: string, speaker: string | null) => void;
-  remove: (blockId: string) => void;
-  move: (blockId: string, dir: -1 | 1) => void;
-  /** The block's style group for the Kind picker's "whole group" side. */
-  kindGroup?: (blockId: string) => KindGroupScope | null;
 };
 
 export type InlineEditorHandle = {
@@ -1096,12 +1061,13 @@ type BlockRowActions = {
   toggleSpeakerUi: (blockId: string, anchor: SpeakerUi["anchor"]) => void;
   closeSpeakerUi: () => void;
   selectSpeaker: (blockId: string, id: string | null) => void;
-  openMoreSpeakers: () => void;
-  openMoreKinds?: () => void;
+  openMoreSpeakers: (blockId: string) => void;
+  openMoreKinds?: (blockId: string) => void;
   openKindUi: (blockId: string) => void;
   handleKindIdle: () => void;
   changeKind: (index: number, kind: string) => void;
   groupScopeFor: (blockId: string) => KindGroupScope | null;
+  canRenameKind: (kind: string) => boolean;
   onRenameKind: (from: string, to: string) => void;
   onDeleteKind: (kind: string) => void;
   onSetKindSpeaker: (kind: string, allowed: boolean) => void;
@@ -1341,7 +1307,7 @@ const BlockRow = memo(function BlockRow({
                   value={block.speaker}
                   options={speakerOpts}
                   onSelect={(id) => a.selectSpeaker(block.id, id)}
-                  onMore={a.openMoreSpeakers}
+                  onMore={() => a.openMoreSpeakers(block.id)}
                 >
                   <SpeakerTrigger
                     name={chipName}
@@ -1366,7 +1332,8 @@ const BlockRow = memo(function BlockRow({
                 onIdle={a.handleKindIdle}
                 onChange={(kind) => a.changeKind(a.indexOf(block), kind)}
                 groupScope={a.groupScopeFor(block.id)}
-                onMoreKinds={a.openMoreKinds}
+                onMoreKinds={a.openMoreKinds && (() => a.openMoreKinds!(block.id))}
+                canRename={a.canRenameKind}
                 onRename={(from, to) => {
                   a.onRenameKind(from, to);
                 }}
@@ -1392,7 +1359,7 @@ const BlockRow = memo(function BlockRow({
                 <span
                   className="inline-block-issue"
                   role="img"
-                  aria-label={`${blockIssues.messages.length} validation problem${blockIssues.messages.length === 1 ? "" : "s"}`}
+                  aria-label={`${blockIssues.messages.length} issue${blockIssues.messages.length === 1 ? "" : "s"}`}
                 >
                   <IconAlertTriangle size={14} stroke={2} />
                 </span>
@@ -1484,7 +1451,7 @@ const BlockRow = memo(function BlockRow({
                     value={block.speaker}
                     options={speakerOpts}
                     onSelect={(id) => a.selectSpeaker(block.id, id)}
-                    onMore={a.openMoreSpeakers}
+                    onMore={() => a.openMoreSpeakers(block.id)}
                   >
                     {chip}
                   </SpeakerMenu>
@@ -1534,6 +1501,7 @@ export const InlineEditor = forwardRef<InlineEditorHandle, Props>(
       onDeleteKind,
       onSetKindSpeaker,
       onOpenSettings,
+      canRenameKind,
       edits,
       leadCell,
       rowsAfter,
@@ -1768,13 +1736,13 @@ export const InlineEditor = forwardRef<InlineEditorHandle, Props>(
     change(setBlockSpeaker(p, blockId, id));
   };
 
-  const openMoreSpeakers = () => {
+  const openMoreSpeakers = (blockId: string) => {
     caretRestoreRef.current = null;
-    onOpenSettings?.("speakers");
+    onOpenSettings?.("speakers", blockId);
   };
 
   const openMoreKinds = onOpenSettings
-    ? () => onOpenSettings("kinds")
+    ? (blockId: string) => onOpenSettings("kinds", blockId)
     : undefined;
 
   const openSpeakerMenu = useCallback((): boolean => {
@@ -2147,7 +2115,7 @@ export const InlineEditor = forwardRef<InlineEditorHandle, Props>(
         value: kind,
         options: kinds,
         onSelect: (next) => changeKind(index, next),
-        onMore: openMoreKinds,
+        onMore: openMoreKinds && (() => openMoreKinds(blockId)),
       }),
     });
     if (speaker !== undefined || kindAllowsSpeaker(kind, prayer)) {
@@ -2159,7 +2127,7 @@ export const InlineEditor = forwardRef<InlineEditorHandle, Props>(
           value: speaker,
           options: speakerOpts,
           onSelect: (id) => selectSpeaker(blockId, id),
-          onMore: openMoreSpeakers,
+          onMore: () => openMoreSpeakers(blockId),
         }),
       });
     }
@@ -2219,6 +2187,7 @@ export const InlineEditor = forwardRef<InlineEditorHandle, Props>(
     changeKind,
     groupScopeFor,
     onRenameKind,
+    canRenameKind: (kind) => canRenameKind?.(kind) ?? true,
     onDeleteKind,
     onSetKindSpeaker,
     handleFocusChange,

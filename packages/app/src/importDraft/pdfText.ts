@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
-import type { PdfPageText, PdfTextItem } from "./pdfLayout";
+import type { PdfPageText, PdfTextItem } from "@orthodox-prayer-toolkit/import/importDraft/pdfLayout";
 
 /**
  * pdf.js text items of every page, in points from the top-left corner,

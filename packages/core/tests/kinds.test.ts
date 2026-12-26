@@ -494,7 +494,7 @@ describe("planLibraryMigration", () => {
     expect(plan.templates).toEqual([
       {
         id: LEGACY_KINDS_TEMPLATE_ID,
-        label: "Bisherige Kinds",
+        label: "Earlier kinds",
         kinds: [
           { id: "litany", speaker: true },
           { id: "refrain" },

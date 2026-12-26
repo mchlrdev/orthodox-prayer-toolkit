@@ -72,6 +72,7 @@ const any = has(["separate", "pages"]);
 const separate = has(["separate"]);
 
 export const SPINE_TEXT_MIN_MM = 5;
+const PAPER_FILL = "cmyk(0%, 0%, 0%, 0%)";
 
 export const COVER_PROPS: readonly PrintPropDef<CoverSettings, CoverContext>[] = [
   {
@@ -84,7 +85,6 @@ export const COVER_PROPS: readonly PrintPropDef<CoverSettings, CoverContext>[] =
       { value: "separate", label: "Separate sheet" },
       { value: "pages", label: "First & last page" },
     ],
-    hint: "A cover PDF of its own has a spine, for a glued or bound book. First and last page suits a stapled booklet.",
     fallback: () => "none",
   },
   {
@@ -96,7 +96,6 @@ export const COVER_PROPS: readonly PrintPropDef<CoverSettings, CoverContext>[] =
       { value: "blank", label: "Blank" },
       { value: "content", label: "Printed" },
     ],
-    hint: "Blank leaves the back of the front cover and the inside of the back cover empty.",
     fallback: () => "blank",
     when: has(["pages"]),
   },
@@ -111,7 +110,7 @@ export const COVER_PROPS: readonly PrintPropDef<CoverSettings, CoverContext>[] =
     type: "enum",
     options: [
       { value: "top", label: "Top" },
-      { value: "center", label: "Centre" },
+      { value: "center", label: "Center" },
       { value: "bottom", label: "Bottom" },
     ],
     fallback: () => "top",
@@ -120,7 +119,7 @@ export const COVER_PROPS: readonly PrintPropDef<CoverSettings, CoverContext>[] =
   { key: "titleSize", label: "Title size", group: "Front", type: "number", unit: "pt", min: 8, max: 96, step: 1, fallback: () => 26, when: any },
   {
     key: "titleColor",
-    label: "Title colour",
+    label: "Title color",
     group: "Front",
     type: "color",
     none: "Paper",
@@ -137,7 +136,6 @@ export const COVER_PROPS: readonly PrintPropDef<CoverSettings, CoverContext>[] =
       { value: "framed", label: "Inside the margin" },
       { value: "bleed", label: "To the edge" },
     ],
-    hint: "To the edge fills the front and its bleed; parts may be cut off.",
     fallback: () => "framed",
     when: any,
   },
@@ -169,14 +167,13 @@ export const COVER_PROPS: readonly PrintPropDef<CoverSettings, CoverContext>[] =
   },
   {
     key: "paperThickness",
-    label: "Paper per leaf",
+    label: "Leaf thickness",
     group: "Spine",
     type: "number",
     unit: "mm",
     min: 0.03,
     max: 0.5,
     step: 0.005,
-    hint: "Thickness of one leaf (two pages). Ask the printer; 0.1 mm is common for 90 g/m² paper.",
     fallback: () => 0.1,
     when: (v) => separate(v) && v.spine === "auto",
   },
@@ -202,7 +199,6 @@ export const COVER_PROPS: readonly PrintPropDef<CoverSettings, CoverContext>[] =
       { value: "down", label: "Top to bottom" },
       { value: "up", label: "Bottom to top" },
     ],
-    hint: "English books mostly read top to bottom, German and French ones bottom to top.",
     fallback: () => "down",
     when: (v) => separate(v) && v.spineText,
   },
@@ -211,11 +207,18 @@ export const COVER_PROPS: readonly PrintPropDef<CoverSettings, CoverContext>[] =
     label: "Crop marks",
     group: "Print",
     type: "bool",
-    hint: "Marks outside the bleed where the sheet is cut and folded.",
     fallback: () => true,
     when: separate,
   },
 ];
+
+/**
+ * The subtitle's colour: the text colour on paper; on a coloured background
+ * the title's, so both can be read ("none": paper).
+ */
+export function coverSubtitleColor(c: CoverSettings): string {
+  return c.background === "none" ? "base" : c.titleColor;
+}
 
 export function resolveCover(cover: PrintCover | undefined, ctx: CoverContext): CoverSettings {
   return resolvePrintSection(COVER_PROPS, cover, ctx);
@@ -312,10 +315,12 @@ export function coverDefs(c: CoverSettings, cover: PrintCover | undefined, o: Co
   const b = num(o.bleed);
   const lang = o.langArgs ? `${o.langArgs}, ` : "";
   // "none": paper, no ink (the background is left out under the letters).
-  const titleFill = c.titleColor === "none" ? "cmyk(0%, 0%, 0%, 0%)" : color(c.titleColor, "accent");
+  const titleFill = c.titleColor === "none" ? PAPER_FILL : color(c.titleColor, "accent");
   const titleText = `text(${lang}font: (${str(o.titleFont)}, opt-font), size: ${num(c.titleSize)}pt, fill: ${titleFill}, hyphenate: false, ${str(c.title)})`;
+  const sub = coverSubtitleColor(c);
+  const subtitleFill = sub === "none" ? PAPER_FILL : color(sub, "base");
   const subtitle = c.subtitle
-    ? `v(0.5em)\n    text(${lang}font: (${str(o.titleFont)}, opt-font), size: ${num(c.titleSize * 0.5)}pt, hyphenate: false, ${str(c.subtitle)})`
+    ? `v(0.5em)\n    text(${lang}font: (${str(o.titleFont)}, opt-font), size: ${num(c.titleSize * 0.5)}pt, fill: ${subtitleFill}, hyphenate: false, ${str(c.subtitle)})`
     : "";
   const titleBlock = `align(center, block(width: 100%, {\n    set par(justify: false, leading: 0.4em)\n    ${titleText}\n    ${subtitle}\n  }))`;
   const framed = front && c.frontImagePlacement === "framed";

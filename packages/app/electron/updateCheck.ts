@@ -1,14 +1,4 @@
-export type AppInfo = {
-  version: string;
-  packaged: boolean;
-};
-
-export type AppUpdateCheckResult =
-  | { status: "dev"; version: string }
-  | { status: "up-to-date"; version: string; latestVersion: string }
-  | { status: "available"; version: string; latestVersion: string }
-  | { status: "ready"; version: string; latestVersion: string }
-  | { status: "error"; version: string; message: string };
+import type { AppUpdateCheckResult } from "@orthodox-prayer-toolkit/editor/host";
 
 export function resolveUpdateCheck(input: {
   packaged: boolean;
@@ -39,19 +29,4 @@ export function resolveUpdateCheck(input: {
     return { status: "available", version, latestVersion };
   }
   return { status: "up-to-date", version, latestVersion };
-}
-
-export function updateStatusMessage(result: AppUpdateCheckResult): string {
-  switch (result.status) {
-    case "dev":
-      return "Update checks run only in the installed app.";
-    case "up-to-date":
-      return "You're up to date.";
-    case "available":
-      return `Version ${result.latestVersion} is available.`;
-    case "ready":
-      return `Version ${result.latestVersion} is ready to install.`;
-    case "error":
-      return result.message;
-  }
 }

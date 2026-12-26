@@ -83,8 +83,8 @@ describe("exportHtml speakers", () => {
     expect(html).toContain(
       '<div data-kind="verse" data-speaker="priest" dir="ltr"><span data-role="speaker">Priester:</span> Friede &lt;allen&gt;</div>',
     );
-    // fallback to title-cased id when no name; heading has no speaker
-    expect(html).toContain('<span data-role="speaker">People:</span> Und');
+    // a preset without a name takes its own in the variant's language; heading has no speaker
+    expect(html).toContain('<span data-role="speaker">Volk:</span> Und');
     expect(html).toContain('<div data-kind="heading" dir="ltr">Gruss</div>');
   });
 
@@ -133,7 +133,7 @@ describe("exportLayoutRtf speakers", () => {
     expect(rtf).toContain("{\\*\\cs11 opt_speaker_priest;}");
     expect(rtf).toContain("{\\*\\cs12 opt_speaker_people;}");
     expect(rtf).toContain("{\\cs11 Priester:} Friede");
-    expect(rtf).toContain("{\\cs12 People:} Und mit");
+    expect(rtf).toContain("{\\cs12 Volk:} Und mit");
     // label only on the first line
     expect(rtf).toContain("{\\cs11 Priester:} Lasset uns beten\\line zum Herrn");
   });
@@ -308,7 +308,7 @@ describe("exportLayoutDocxParallel speakers", () => {
       expect(gridCols(doc)).toEqual(widths);
       const rows = tableRows(doc).map(tableCells);
       expect(rows.every((r) => r.length === widths.length)).toBe(true);
-      expect(rows.map((r) => cellText(r[0]!))).toEqual(["", "Priester:", "People:", "Priester:"]);
+      expect(rows.map((r) => cellText(r[0]!))).toEqual(["", "Priester:", "Volk:", "Priester:"]);
       expect(rows[0]![0]).toMatch(/<w:p[\s/>]/);
       expect(doc).not.toContain("الكاهن");
     },

@@ -1,0 +1,11 @@
+[workspace]
+resolver = "3"
+members = ["crates/prayer-typeset", "crates/prayer-pdf"]
+
+[profile.release]
+lto = "thin"
+opt-level = 3
+
+# Tests shape whole Prayers: optimise the dependencies, keep our code debuggable.
+[profile.dev.package."*"]
+opt-level = 3

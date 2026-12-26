@@ -21,24 +21,23 @@ import {
   draftBlocksInColumn,
   draftBlockVisible,
   emptyMemory,
-  freeSourceId,
   hintSuggestions,
   importDraftToPrayer,
   indexVariants,
   learnCorrections,
   removeMemoryEntry,
   type ImportOp,
-  type Prayer,
 } from "@orthodox-prayer-toolkit/core";
-import { getToolkitApi, isBrowserDev } from "./api";
+import { isBrowserDev } from "@orthodox-prayer-toolkit/editor/host";
+import { getToolkitApi } from "./api";
 import { PrayerList, type SidebarMode } from "./components/PrayerList";
 import { ChatPane } from "./components/ChatPane";
 import { PrayerWorkspace } from "./components/PrayerWorkspace";
 import { ContentOutline } from "./components/ContentOutline";
 import { PrintPane } from "./components/PrintPane";
-import { usePrayerLayout } from "./usePrayerLayout";
-import { buildPrayerOutline, flattenOutlineEntries } from "./prayerEdit";
-import { dirtyLayoutPaths, useLayoutDrafts } from "./layoutDrafts";
+import { usePrayerLayout } from "@orthodox-prayer-toolkit/editor/usePrayerLayout";
+import { buildPrayerOutline, flattenOutlineEntries } from "@orthodox-prayer-toolkit/editor/prayerEdit";
+import { dirtyLayoutPaths, useLayoutDrafts } from "@orthodox-prayer-toolkit/editor/layoutDrafts";
 import {
   PrayerSettingsModal,
   type PrayerSettingsPane,
@@ -49,7 +48,7 @@ import {
   type LibrarySettingsPane,
 } from "./components/LibrarySettingsModal";
 import { LibraryMigrationDialog } from "./components/LibraryMigrationDialog";
-import { columnWidthCss, variantFontCss } from "./languageFontPrefs";
+import { columnWidthCss, variantFontCss } from "@orthodox-prayer-toolkit/editor/languageFontPrefs";
 import { AppSettingsModal } from "./components/AppSettingsModal";
 import { ExportModal } from "./components/ExportModal";
 import { ConfirmDialog } from "./components/ConfirmDialog";
@@ -60,46 +59,47 @@ import { LibraryWelcome } from "./components/LibraryWelcome";
 import { NewLibraryModal } from "./components/NewLibraryModal";
 import { ImportWorkspace } from "./components/ImportWorkspace";
 import { ImportTextModal, type AddLanguageTarget } from "./components/ImportTextModal";
-import { draftColumns } from "./importDraft/sourceView";
+import { draftColumns } from "@orthodox-prayer-toolkit/import/importDraft/sourceView";
 import {
   ImportSaveModal,
   type ImportSaveInput,
 } from "./components/ImportSaveModal";
-import { useImportDraft } from "./importDraft/useImportDraft";
-import { useFirstDraft } from "./builtInModel/useFirstDraft";
-import { useLibraryMemory } from "./builtInModel/useLibraryMemory";
-import { useChat, type ChatChip } from "./builtInModel/useChat";
-import { useBuiltInModel } from "./builtInModel/useBuiltInModel";
-import { chatBlockLabel, chatBlockNumber, chatSpeakerName } from "./builtInModel/chatLabels";
-import { changeLines, changedWording, changeSummary } from "./builtInModel/changeLines";
-import { applyBlockEdits } from "./prayerEdit/blockEdits";
+import { useImportDraft } from "@orthodox-prayer-toolkit/import/importDraft/useImportDraft";
+import { useFirstDraft } from "@orthodox-prayer-toolkit/import/builtInModel/useFirstDraft";
+import { useLibraryMemory } from "@orthodox-prayer-toolkit/import/builtInModel/useLibraryMemory";
+import { useChat, type ChatChip } from "@orthodox-prayer-toolkit/import/builtInModel/useChat";
+import { editChatPrayers } from "@orthodox-prayer-toolkit/import/builtInModel/chatUndo";
+import { chatHostOf } from "./agentTools/chatHost";
+import { useBuiltInModel } from "@orthodox-prayer-toolkit/import/builtInModel/useBuiltInModel";
+import { chatBlockLabel, chatBlockNumber, chatSpeakerName } from "@orthodox-prayer-toolkit/import/builtInModel/chatLabels";
+import { changeLines, changedWording, changeSummary } from "@orthodox-prayer-toolkit/import/builtInModel/changeLines";
 import { readImportInput } from "./importDraft/readInput";
 import type { ConfirmRequest, ToolHost } from "./agentTools/toolDirectory";
 import { useAgentAccess } from "./agentTools/useAgentAccess";
 import type { InlineEditorHandle } from "./components/InlineEditor";
-import type { LibraryEntry } from "./library";
-import { usePrayerSession } from "./usePrayerSession";
+import type { LibraryEntry } from "@orthodox-prayer-toolkit/editor/library";
+import { usePrayerSession } from "@orthodox-prayer-toolkit/editor/usePrayerSession";
 import {
   kindRenameConfirmMessage,
   type LibraryMigrationReport,
   type SessionNotice,
-} from "./session";
-import { loadSidebarPrefs, saveSidebarPrefs } from "./sidebarPrefs";
+} from "@orthodox-prayer-toolkit/editor/session";
+import { loadSidebarPrefs, saveSidebarPrefs } from "@orthodox-prayer-toolkit/editor/sidebarPrefs";
 import {
   loadAppearancePrefs,
   saveAppearancePrefs,
   type ColorSchemePreference,
-} from "./appearancePrefs";
+} from "@orthodox-prayer-toolkit/editor/appearancePrefs";
 import {
   RELEASE_NOTES,
   newestNotesVersion,
   notesForRunning,
   shouldShowWhatsNew,
-} from "./releaseNotes";
+} from "@orthodox-prayer-toolkit/editor/releaseNotes";
 import {
   loadLastSeenWhatsNew,
   saveLastSeenWhatsNew,
-} from "./whatsNewPrefs";
+} from "@orthodox-prayer-toolkit/editor/whatsNewPrefs";
 import { toMantineColorScheme } from "./mantineColorScheme";
 import {
   commandForKey,
@@ -109,7 +109,8 @@ import {
   modalOpen,
   wantsNativeUndo,
   type AppCommand,
-} from "./appCommands";
+} from "@orthodox-prayer-toolkit/editor/appCommands";
+import { libraryPrayer } from "@orthodox-prayer-toolkit/editor/session/libraryPrayer";
 
 const OVERLAY_BREAKPOINT = "(max-width: 1099px)";
 
@@ -124,7 +125,9 @@ export function App() {
   }, []);
   const session = usePrayerSession({ onNotice });
   const importDraft = useImportDraft();
-  const libraryMemory = useLibraryMemory(session.library?.root ?? null);
+  const libraryMemory = useLibraryMemory(session.library?.root ?? null, (title, message) =>
+    notifications.show({ color: "accent", title, message, autoClose: 10_000 }),
+  );
   const firstDraft = useFirstDraft(importDraft, libraryMemory.current);
   /** After an Import draft is saved: the user's corrections that still hold become Library memory. */
   const learnFromImport = () => {
@@ -159,6 +162,8 @@ export function App() {
   } | null>(null);
   const [appSettingsOpen, setAppSettingsOpen] = useState(false);
   const [newLibraryOpen, setNewLibraryOpen] = useState(false);
+  // It goes once a Library opens: at once, or after the unsaved changes' answer.
+  useEffect(() => setNewLibraryOpen(false), [session.library?.root]);
   const [exportOpen, setExportOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [runningVersion, setRunningVersion] = useState("");
@@ -232,6 +237,11 @@ export function App() {
         flushPendingEdits();
         if (importing) {
           if (!dialogOpen) setImportSaveOpen(true);
+          return true;
+        }
+        // A conflict is settled by the banner's buttons: Save only points there.
+        if (session.diskConflict || session.layoutConflict) {
+          document.querySelector<HTMLButtonElement>(".workspace-disk-conflict button")?.focus();
           return true;
         }
         void session.saveDraft();
@@ -524,11 +534,14 @@ export function App() {
       firstColumnCount: draftBlocksInColumn(d, 0, first.key).length,
       columns: draftColumns(d),
       taken: d.variants.map((v) => ({ lang: v.lang, variant: v.variant })),
-      sourceId: freeSourceId(d),
+      sourceId: importDraft.newSourceId(),
     };
   }, [importDraft.draft]);
 
   /** A Tool call waiting for the user's yes (save, replace the draft). */
+  // The chat's Undo runs renders later: it needs the session as it is then.
+  const sessionNow = useRef(session);
+  sessionNow.current = session;
   const [agentConfirm, setAgentConfirm] = useState<(ConfirmRequest & { resolve: (ok: boolean) => void }) | null>(null);
   const agentHost: ToolHost = {
     appVersion: runningVersion,
@@ -545,12 +558,12 @@ export function App() {
             variants: session.library.variants.map(({ lang, variant }) => ({ lang, variant })),
           }
         : null,
-    readPrayer: async (id) => {
+    readPrayer: async (ref) => {
       const library = session.library;
-      const entry = library?.entries.find((e) => e.id === id);
+      const entry = library?.entries.find((e) => e.path === ref) ?? library?.entries.find((e) => e.id === ref);
       if (!library || !entry) return null;
-      if (entry.path === session.selectedPath && session.draft) return session.draft;
-      return JSON.parse(await getToolkitApi().readText(library.root, entry.path)) as Prayer;
+      const read = await libraryPrayer(getToolkitApi(), library.root, entry.path, session.draftAt(entry.path), library.libraryStylesRaw);
+      return "prayer" in read ? read.prayer : null;
     },
     readSource: async (input, id) =>
       readImportInput(
@@ -581,20 +594,23 @@ export function App() {
     closeImport: () => importDraft.discard(),
     runFirstDraft: () => firstDraft.start(),
     selectedPrayer: () => (importDraft.draft ? null : session.draft),
-    editPrayers: async (list) => {
-      const entries = session.library?.entries ?? [];
-      const changes = list.flatMap(({ prayer, edits }) => {
-        const path = entries.find((e) => e.id === prayer)?.path;
-        return path ? [{ path, edit: (p: Prayer) => applyBlockEdits(p, edits) }] : [];
-      });
-      return (await session.editPrayersAt(changes)).length;
-    },
+    selectedPath: () => (importDraft.draft || !session.draft ? null : session.selectedPath),
+    editPrayers: (list) => editChatPrayers(() => sessionNow.current, session.library?.root ?? null, list),
   };
   const agentAccess = useAgentAccess(agentHost);
 
   // --- Chat pane (assistant mode of the left sidebar) -------------------
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>("library");
-  const chat = useChat(agentHost, importDraft);
+  const chat = useChat((overrides) => {
+    const root = session.library?.root ?? null;
+    return chatHostOf({ ...agentHost, ...overrides, editPrayers: (list) => editChatPrayers(() => sessionNow.current, root, list, overrides.changed) });
+  }, importDraft, session.library?.root ?? null);
+  // Nothing writes into the draft behind the Save dialog.
+  useEffect(() => {
+    if (!importSaveOpen) return firstDraft.unpause();
+    firstDraft.pause();
+    chat.stop();
+  }, [importSaveOpen]);
   const builtInModel = useBuiltInModel(sidebarMode === "assistant");
   const chatView = importing ? "import" : session.draft ? "prayer" : "library";
   const chatTarget = { importDraft: importDraft.draft, prayer: importing ? null : session.draft };
@@ -804,7 +820,7 @@ export function App() {
                   hints={libraryMemory.memory.hints.map((h) => h.text)}
                   onKeepHint={(hint) =>
                     libraryMemory.update((m) =>
-                      addMemoryHint(m, { text: hint.text, from: "suggestion", key: hint.key }, new Date().toISOString()),
+                      addMemoryHint(m, { text: hint.text, from: "suggestion", key: hint.key, origin: hint.origin }, new Date().toISOString()),
                     )
                   }
                   onDismissSuggestion={(key) => libraryMemory.update((m) => dismissMemorySuggestion(m, key))}
@@ -846,7 +862,8 @@ export function App() {
                 canRedo={importDraft.canRedo}
                 editorRef={editorRef}
                 scrollRootRef={scrollRootRef}
-                onApply={(ops) => importDraft.apply(ops)}
+                onApply={(ops, options) => importDraft.apply(ops, options)}
+                templates={session.templates}
                 onUndo={() => importDraft.undo()}
                 onRedo={() => importDraft.redo()}
                 onDiscard={importDraft.discard}
@@ -880,11 +897,16 @@ export function App() {
                 errors={draftErrors}
                 warnings={draftWarnings}
                 diskConflict={session.diskConflict}
+                layoutConflict={session.layoutConflict}
+                textFile={session.textFile}
+                canSaveMine={session.choiceWrite !== ""}
+                canUseFile={session.choiceTake !== ""}
+                useForGood={session.choiceForGood}
                 editorRef={editorRef}
                 scrollRootRef={scrollRootRef}
                 onChange={session.updateDraft}
-                onKeepLocal={() => {
-                  if (selectedPath) session.keepLocal(selectedPath);
+                onSaveMine={() => {
+                  if (selectedPath) void session.saveMyVersion(selectedPath);
                 }}
                 onReloadFromDisk={() => {
                   if (selectedPath) void session.reloadFromDisk(selectedPath);
@@ -1089,11 +1111,7 @@ export function App() {
           availableVariants={availableVariants}
           busy={busy}
           onSave={session.saveLibraryManifest}
-          migrationNeeded={
-            session.migrationStatus.prayers > 0 ||
-            session.migrationStatus.legacyTokens
-          }
-          migrationBlocked={session.migrationStatus.blocked}
+          migration={session.migrationStatus}
           onMigrate={() => setMigrationManual(true)}
           memory={{
             memory: libraryMemory.memory,
@@ -1137,7 +1155,7 @@ export function App() {
             void session.migrateLibrary().then((report) => {
               setMigrationManual(false);
               // Leftovers (failed / unsaved) are not asked again this session;
-              // Library settings offers "Migrate…".
+              // Library settings offers "Update…".
               session.dismissMigration();
               if (report) setMigrationReport({ report, legacyTokensBefore });
             });
@@ -1322,7 +1340,9 @@ export function App() {
         opened={pendingDelete !== null}
         onClose={() => setPendingDelete(null)}
         title="Delete prayer?"
-        message={`Delete “${pendingDelete?.id ?? pendingDelete?.path}”? This cannot be undone.`}
+        message={`Delete “${pendingDelete?.title || pendingDelete?.id || pendingDelete?.path}”? This cannot be undone.${
+          pendingDelete && unsavedPaths.includes(pendingDelete.path) ? " Its unsaved changes are lost." : ""
+        }`}
         loading={deleteBusy}
         onConfirm={() => {
           if (!pendingDelete) return;
@@ -1359,6 +1379,7 @@ export function App() {
       <UnsavedChangesDialog
         opened={pendingLeave !== null}
         count={Math.max(unsavedCount, unsavedPaths.length)}
+        lost={session.unsavedWithoutFile}
         reason={
           pendingLeave?.type === "install-update"
             ? "The update installs and restarts the app afterwards."

@@ -20,6 +20,7 @@ import {
   setBlockSpeaker,
   setSpeakerLabel,
   speakerChipLabel,
+  SPEAKER_PRESETS,
   validate,
   validateStyles,
 } from "../src/index.js";
@@ -134,30 +135,48 @@ describe("formatVersion validation", () => {
 });
 
 describe("speaker warnings", () => {
-  it("warns when a variant with a translation lacks the speaker name", () => {
-    const p = setBlockSpeaker(base(), "b1", "priest");
+  it("warns when a variant with a translation lacks a custom speaker's name", () => {
+    const p = setBlockSpeaker(base(), "b1", "starets");
     const r = validate(p);
     expect(r.ok).toBe(true);
     expect(r.warnings.map((w) => w.path)).toEqual([
-      "/variants/0/speakers/priest",
-      "/variants/1/speakers/priest",
+      "/variants/0/speakers/starets",
+      "/variants/1/speakers/starets",
     ]);
     expect(r.warnings[0]!.code).toBe("speaker-name-missing");
     expect(r.warnings[0]!.message).toBe(
-      `Speaker \u201cPriest\u201d has no name in ${DE.lang} / ${DE.variant}`,
+      `Speaker \u201cStarets\u201d has no name in ${DE.lang} / ${DE.variant}`,
     );
   });
 
+  it("does not warn for a built-in speaker where the language has a name for it", () => {
+    const p = setBlockSpeaker(base(), "b1", "priest");
+    expect(validate(p).warnings).toEqual([]);
+  });
+
+  it("warns for a built-in speaker in a language without names", () => {
+    let p = setBlockSpeaker(base(), "b1", "priest");
+    p = { ...p, variants: p.variants.map((v) => (v.lang === DE.lang ? { ...v, lang: "et" } : v)) };
+    p = {
+      ...p,
+      structure: p.structure.map((b) => ({
+        ...b,
+        translations: b.translations.map((t) => (t.lang === DE.lang ? { ...t, lang: "et" } : t)),
+      })),
+    };
+    expect(validate(p).warnings.map((w) => w.path)).toEqual(["/variants/0/speakers/priest"]);
+  });
+
   it("does not warn for named variants or variants without a translation of the block", () => {
-    let p = setBlockSpeaker(base(), "b2", "priest");
+    let p = setBlockSpeaker(base(), "b2", "starets");
     // en has no translation for b2
-    p = setSpeakerLabel(p, DE, "priest", { name: "Priester" });
+    p = setSpeakerLabel(p, DE, "starets", { name: "Starez" });
     expect(validate(p).warnings).toEqual([]);
   });
 
   it("short alone still warns about the missing name", () => {
-    let p = setBlockSpeaker(base(), "b2", "priest");
-    p = setSpeakerLabel(p, DE, "priest", { short: "P" });
+    let p = setBlockSpeaker(base(), "b2", "starets");
+    p = setSpeakerLabel(p, DE, "starets", { short: "S" });
     expect(validate(p).warnings).toHaveLength(1);
   });
 
@@ -251,11 +270,13 @@ describe("speaker helpers", () => {
     expect("formatVersion" in none).toBe(false);
   });
 
-  it("resolveSpeakerLabel falls back to a title-cased id and first letter", () => {
+  it("resolveSpeakerLabel names a preset in the variant's language, else by its id", () => {
     let p = base();
-    expect(resolveSpeakerLabel(p, DE, "priest", "name")).toBe("Priest");
+    expect(resolveSpeakerLabel(p, DE, "priest", "name")).toBe("Priester");
     expect(resolveSpeakerLabel(p, DE, "my-cantor", "name")).toBe("My cantor");
+    expect(resolveSpeakerLabel(p, DE, "my-cantor", "short")).toBe("M");
     expect(resolveSpeakerLabel(p, DE, "priest", "short")).toBe("P");
+    expect(resolveSpeakerLabel(p, { lang: "fr", variant: "standard" }, "deacon", "name")).toBe("Deacon");
     p = setSpeakerLabel(p, DE, "priest", { name: "Diakon" });
     expect(resolveSpeakerLabel(p, DE, "priest", "name")).toBe("Diakon");
     expect(resolveSpeakerLabel(p, DE, "priest", "short")).toBe("D");
@@ -264,25 +285,34 @@ describe("speaker helpers", () => {
     expect(resolveSpeakerLabel(p, EN, "priest", "name")).toBe("Priest");
   });
 
-  it("resolveSpeakerLabel uses the English variant when this one has no label", () => {
-    let p = setSpeakerLabel(base(), EN, "people", {
-      name: "People",
-      short: "Pe",
-    });
-    expect(resolveSpeakerLabel(p, DE, "people", "name")).toBe("People");
-    expect(resolveSpeakerLabel(p, DE, "people", "short")).toBe("Pe");
-    expect(speakerChipLabel(p, DE, "people")).toBe("Pe");
-    p = setSpeakerLabel(p, DE, "people", { name: "Volk" });
-    expect(resolveSpeakerLabel(p, DE, "people", "name")).toBe("Volk");
-    expect(resolveSpeakerLabel(p, DE, "people", "short")).toBe("V");
-    expect(resolveSpeakerLabel(p, EN, "people", "name")).toBe("People");
+  it("presets of a language have short forms that tell them apart", () => {
+    for (const lang of ["de", "en", "ru", "cu", "el", "ro", "fr"]) {
+      const shorts = SPEAKER_PRESETS.map((id) => resolveSpeakerLabel(base(), { lang, variant: "standard" }, id, "short"));
+      expect(new Set(shorts).size, lang).toBe(SPEAKER_PRESETS.length);
+    }
+    expect(speakerChipLabel(base(), EN, "cantor")).toBe("Ca");
+    expect(speakerChipLabel(base(), EN, "choir")).toBe("Ch");
   });
 
-  it("speakerChipLabel: short, then name letter, then id letter", () => {
+  it("resolveSpeakerLabel uses the English variant when this one has no name", () => {
+    const FR = { lang: "fr", variant: "standard" };
+    let p = setSpeakerLabel(base(), EN, "people", { name: "The faithful", short: "Fa" });
+    expect(resolveSpeakerLabel(p, FR, "people", "name")).toBe("The faithful");
+    expect(resolveSpeakerLabel(p, FR, "people", "short")).toBe("Fa");
+    expect(speakerChipLabel(p, FR, "people")).toBe("Fa");
+    // A language with names of its own keeps them.
+    expect(resolveSpeakerLabel(p, DE, "people", "name")).toBe("Volk");
+    p = setSpeakerLabel(p, DE, "people", { name: "Gemeinde" });
+    expect(resolveSpeakerLabel(p, DE, "people", "name")).toBe("Gemeinde");
+    expect(resolveSpeakerLabel(p, DE, "people", "short")).toBe("G");
+    expect(resolveSpeakerLabel(p, EN, "people", "name")).toBe("The faithful");
+  });
+
+  it("speakerChipLabel: short, then the name's own, then its first letter", () => {
     let p = base();
-    expect(speakerChipLabel(p, DE, "choir")).toBe("C");
+    expect(speakerChipLabel(p, DE, "choir")).toBe("Ch");
     p = setSpeakerLabel(p, DE, "choir", { name: "Chor" });
-    expect(speakerChipLabel(p, DE, "choir")).toBe("C");
+    expect(speakerChipLabel(p, DE, "choir")).toBe("Ch");
     p = setSpeakerLabel(p, DE, "priest", { name: "Zelebrant" });
     expect(speakerChipLabel(p, DE, "priest")).toBe("Z");
     p = setSpeakerLabel(p, DE, "priest", { short: "x" });

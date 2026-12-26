@@ -4,13 +4,15 @@ import {
   applyImportOps,
   createImportDraft,
   draftChanges,
-  quotedText,
+  ruleChatPlan,
   plainScope,
   plainAction,
   readText,
   sectionNumbers,
   speakerNamedIn,
 } from "../src/index.js";
+
+const quotedText = (text: string) => ruleChatPlan(text, "import").quote ?? null;
 
 describe("Chat pane Decisions", () => {
   it("offers only the actions that fit the view", () => {

@@ -1,7 +1,6 @@
-import Ajv2020, { type ErrorObject } from "ajv/dist/2020.js";
+import type { ErrorObject } from "ajv";
 import { PRAYER_ID_PATTERN, prayerIdProblem } from "./library.js";
-import addFormats from "ajv-formats";
-import prayerSchema from "../schema/prayer.schema.json";
+import { validate as validateSchema } from "./generated/prayerSchemaValidator.js";
 import {
   CURRENT_FORMAT_VERSION,
   isKindPreset,
@@ -11,16 +10,8 @@ import {
 } from "./types.js";
 import { isInlineContent, normalizeRuns, toRuns } from "./textRuns.js";
 import { normalizePrayerVariants } from "./resolveDir.js";
-import { speakerDisplayLabel } from "./speakers.js";
+import { presetSpeakerName, speakerDisplayLabel } from "./speakers.js";
 import { kindAllowsSpeaker } from "./kinds.js";
-
-const ajv = new Ajv2020({
-  allErrors: true,
-  strict: false,
-});
-addFormats(ajv);
-
-const validateSchema = ajv.compile(prayerSchema);
 
 function formatAjvError(error: ErrorObject): ValidationError {
   const path = error.instancePath || "/";
@@ -167,6 +158,13 @@ function semanticChecks(prayer: Prayer): ValidationError[] {
   return errors;
 }
 
+/** The schema asks for a title; spaces alone are none. */
+function titleWarnings(prayer: Prayer): ValidationError[] {
+  return prayer.variants.flatMap((v, i) =>
+    v.title.trim() ? [] : [{ path: `/variants/${i}/title`, message: "The title is empty.", code: "title-blank" as const }],
+  );
+}
+
 function speakerWarnings(prayer: Prayer): ValidationError[] {
   const warnings: ValidationError[] = [];
   const used = new Set<string>();
@@ -187,7 +185,8 @@ function speakerWarnings(prayer: Prayer): ValidationError[] {
             (tr) => tr.lang === v.lang && tr.variant === v.variant,
           ),
       );
-      if (!hasTranslation || v.speakers?.[id]?.name) continue;
+      // A built-in speaker has its name in the languages that have a list.
+      if (!hasTranslation || v.speakers?.[id]?.name || presetSpeakerName(id, v.lang)) continue;
       warned.add(key);
       warnings.push({
         path: `/variants/${i}/speakers/${id}`,
@@ -267,5 +266,17 @@ export function validate(data: unknown): ValidationResult {
     return { ok: false, errors: semantic, warnings: [] };
   }
 
-  return { ok: true, prayer, warnings: speakerWarnings(prayer) };
+  return { ok: true, prayer, warnings: [...titleWarnings(prayer), ...speakerWarnings(prayer)] };
+}
+
+/**
+ * `validate` for whatever writes a Prayer (Save, create, import, agent tools):
+ * a title of spaces is refused there. Reading only warns, so that a file with
+ * one still opens and can be put right.
+ */
+export function validateForWrite(data: unknown): ValidationResult {
+  const result = validate(data);
+  if (!result.ok) return result;
+  const blank = result.warnings.filter((w) => w.code === "title-blank");
+  return blank.length === 0 ? result : { ok: false, errors: blank, warnings: [] };
 }

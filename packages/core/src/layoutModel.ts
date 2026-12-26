@@ -1,4 +1,4 @@
-import { toRuns, type InlineContent } from "./textRuns.js";
+import { splitLines } from "./textRuns.js";
 import { paragraphStyleName, styleNameWithPrefix } from "./stylePrefix.js";
 import { resolveBlockDir } from "./resolveDir.js";
 import type { Prayer, StyleMap, Translation, VariantMeta } from "./types.js";
@@ -187,19 +187,10 @@ function characterStylesOf(
   return out;
 }
 
-function runsFromContent(content: InlineContent): LayoutRun[] {
-  return toRuns(content).map((r) => ({ t: r.t, v: r.v }));
-}
-
 function linesFromTranslation(tr: Translation | null): LayoutRun[][] {
   if (!tr) return [[]];
-  if (Array.isArray(tr.lines)) {
-    return tr.lines.map((line) => runsFromContent(line));
-  }
-  if (tr.text !== undefined) {
-    return [runsFromContent(tr.text)];
-  }
-  return [[]];
+  if (Array.isArray(tr.lines)) return tr.lines.flatMap((line) => splitLines(line));
+  return tr.text !== undefined ? splitLines(tr.text) : [[]];
 }
 
 /**

@@ -1,8 +1,12 @@
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { createModelStore, type ModelState, type ModelStatus, type ModelStore } from "./modelStore.ts";
-import { OCR_LANGUAGES, ocrPackEntry } from "./ocrCatalog.ts";
+import { createModelStore, type ModelStatus, type ModelStore } from "./modelStore.ts";
+import type { OcrLanguageStatus } from "@orthodox-prayer-toolkit/import/host";
+import { OCR_LANGUAGES, ocrPackEntry } from "@orthodox-prayer-toolkit/import/importDraft/ocrCatalog";
+import { slavonicDashes } from "@orthodox-prayer-toolkit/import/importDraft/scanSource";
+
+export type { OcrLanguageStatus };
 
 /**
  * Text recognition for scans: Tesseract (tesseract.js, WebAssembly in a
@@ -10,15 +14,6 @@ import { OCR_LANGUAGES, ocrPackEntry } from "./ocrCatalog.ts";
  * time; the worker is ended after each job, so its memory (about 150 MB)
  * is given back.
  */
-
-export type OcrLanguageStatus = {
-  code: string;
-  name: string;
-  size: number;
-  state: ModelState;
-  received: number;
-  message?: string;
-};
 
 type Box = { x0: number; y0: number; x1: number; y1: number };
 
@@ -71,15 +66,6 @@ export function linesOf(blocks: readonly TesseractBlock[] | null | undefined): R
     }
   }
   return out;
-}
-
-/**
- * The Church Slavonic pack writes a dash between syllables, and a word broken
- * at the line end, as "_": made a hyphen, so the layout rejoins broken words.
- */
-export function slavonicDashes(line: RecognizedLine): RecognizedLine {
-  const dash = (text: string) => text.replace(/_/g, "-");
-  return { ...line, text: dash(line.text), words: line.words.map((w) => ({ ...w, text: dash(w.text) })) };
 }
 
 export function createOcrService(options: {

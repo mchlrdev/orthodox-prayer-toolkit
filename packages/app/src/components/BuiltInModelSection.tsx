@@ -1,7 +1,7 @@
 import { Button, Group, Stack, Text, UnstyledButton } from "@mantine/core";
 import { getToolkitApi } from "../api";
-import { modelDeviceLine, modelOtherGpusLine, modelStatusLine } from "../builtInModel/modelStatusText";
-import { useBuiltInModel, useModelDevice } from "../builtInModel/useBuiltInModel";
+import { modelDeviceLine, modelOtherGpusLine, modelStatusLine } from "@orthodox-prayer-toolkit/import/builtInModel/modelStatusText";
+import { useBuiltInModel, useModelDevice } from "@orthodox-prayer-toolkit/import/builtInModel/useBuiltInModel";
 
 /** App settings: download, keep and delete the Built-in model. */
 export function BuiltInModelSection({ active }: { active: boolean }) {

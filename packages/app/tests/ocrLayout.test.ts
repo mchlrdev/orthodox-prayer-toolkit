@@ -8,7 +8,7 @@ import {
   segmentOcrPages,
   type OcrLine,
   type OcrPage,
-} from "../src/importDraft/ocrLayout";
+} from "@orthodox-prayer-toolkit/import/importDraft/ocrLayout";
 import recorded from "./fixtures/ocrScanPage.json";
 
 /** Tesseract's lines for a scanned page (tilted 1.2°, JPEG), inks as the app measures them. */

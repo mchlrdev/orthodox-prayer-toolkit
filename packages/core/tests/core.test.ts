@@ -26,6 +26,7 @@ import {
   styleNameWithPrefix,
   tagMapFromStyles,
   validate,
+  validateForWrite,
   validateStyles,
   kindDisplayLabel,
   isValidKindId,
@@ -58,6 +59,16 @@ const defaultTags = { heading: "h2", annotation: "p", verse: "p" };
 const holyGod = "Holy God, Holy Mighty, Holy Immortal, have mercy on us.";
 
 describe("validate", () => {
+  it("reads a title of spaces with a warning and refuses to write it", () => {
+    const prayer = tropar();
+    prayer.variants[0]!.title = "  ";
+    const blank = { path: "/variants/0/title", message: "The title is empty.", code: "title-blank" };
+    const read = validate(prayer);
+    expect(read).toMatchObject({ ok: true, warnings: [blank] });
+    const write = validateForWrite(prayer);
+    expect(write).toMatchObject({ ok: false, errors: [blank] });
+  });
+
   it("accepts the multilingual fixture and the minimal Prayer the cases below start from", () => {
     expect(tropar().variants).toHaveLength(2);
     expect(validate(raw()).ok).toBe(true);
@@ -340,6 +351,10 @@ describe("library helpers", () => {
     expect(isPrayerFilename("trisagion.json")).toBe(true);
     expect(isPrayerFilename("manifest.json")).toBe(false);
     expect(isPrayerFilename(".orthodox-prayer-toolkit/styles.json")).toBe(false);
+    // What a system or a tool keeps in a folder is no part of the Library.
+    for (const path of ["._trisagion.json", "sub/.hidden.json", ".Trashes/a.json", "System Volume Information/a.json", "$RECYCLE.BIN/a.json", "sub/$Recycle.Bin/a.json"]) {
+      expect(isPrayerFilename(path)).toBe(false);
+    }
     expect(filenameMatchesId("tropar-prokopios.json", "tropar-prokopios")).toBe(true);
     expect(filenameMatchesId("wrong.json", "tropar-prokopios")).toBe(false);
   });
@@ -353,6 +368,18 @@ describe("library helpers", () => {
       ]),
     ).toEqual([{ id: "foo", paths: ["a/foo.json", "b/Foo.json"] }]);
     expect(freePrayerId("Vater Unser", ["vater unser"])).toBe("Vater Unser-2");
+  });
+
+  it("keeps the names of the app's own files off Prayers", () => {
+    for (const id of ["manifest", "Manifest", "styles", "TEMPLATES"]) {
+      expect(prayerIdProblem(id)).toBe(`“${id}” is a name the app uses for its own files.`);
+      expect(isPrayerFilename(`${id}.json`)).toBe(false);
+      expect(isPrayerFilename(`sub/${id}.json`)).toBe(false);
+    }
+    expect(prayerIdProblem("manifestation")).toBeNull();
+    // A Prayer that lies where the manifest would is none.
+    expect(isLibraryManifest({ id: "manifest", description: "a hymn", variants: [], structure: [] })).toBe(false);
+    expect(isLibraryManifest({ name: "Old", version: "1", description: "x" })).toBe(true);
   });
 
   it("accepts spaces, underscores and capitals in Prayer ids, not reserved names", () => {

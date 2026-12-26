@@ -87,11 +87,11 @@ import {
   type StyleMap,
 } from "@orthodox-prayer-toolkit/core";
 import { getToolkitApi } from "../api";
-import type { CoverSide, PrayerLayoutState } from "../usePrayerLayout";
+import type { CoverSide, PrayerLayoutState } from "@orthodox-prayer-toolkit/editor/usePrayerLayout";
 import { PRINT_IMAGE_ACCEPT, readPrintImage } from "../printImages";
 import { libraryFontsReady } from "../printFonts";
-import { languageName } from "../languageName";
-import type { ActiveVariant } from "../variant";
+import { languageName } from "@orthodox-prayer-toolkit/editor/languageName";
+import type { ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
 
 type Props = {
   prayer: Prayer;
@@ -872,7 +872,7 @@ function ColorRow({
         <Swatch color={color} />
         <TextInput
           size="xs"
-          aria-label="Colour name"
+          aria-label="Color name"
           value={name}
           maxLength={60}
           onChange={(e) => setName(e.currentTarget.value)}
@@ -1188,7 +1188,7 @@ function BookTab({
           );
         })}
       </Section>
-      <Section title="Colours">
+      <Section title="Colors">
         {Object.entries(print.colors).map(([id, color]) => (
           <ColorRow
             key={id}
@@ -1205,15 +1205,15 @@ function BookTab({
           leftSection={<IconPlus size={12} />}
           onClick={() =>
             update((l) =>
-              setLayoutColor(l, colorIdFor("Colour", Object.keys(print.colors)), {
-                name: "Colour",
+              setLayoutColor(l, colorIdFor("Color", Object.keys(print.colors)), {
+                name: "Color",
                 cmyk: [0, 0, 0, 50],
                 spot: false,
               }),
             )
           }
         >
-          Colour
+          Add color
         </Button>
       </Section>
       <Section title="Cover">

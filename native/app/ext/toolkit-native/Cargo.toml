@@ -1,0 +1,16 @@
+[package]
+name = "toolkit-native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+nsh-core = "0.11.0"
+notify = "8"
+fontdb = "0.23"
+trash = "5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFPreferences", "CFString", "CFNumber", "CFPropertyList"] }

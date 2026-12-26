@@ -40,7 +40,6 @@ export type PrintPropDef<T, Ctx> = PrintPropType & {
   key: keyof T & string;
   label: string;
   group: string;
-  hint?: string;
   /** Value when the layout leaves it unset. `soFar`: values resolved before this one. */
   fallback: (ctx: Ctx, soFar: Partial<T>) => PrintValue;
   /** Shown in the pane only when this holds (e.g. size fields for a custom format). */
@@ -53,12 +52,12 @@ export type PageFormat = "A4" | "A5" | "A6" | "B5" | "B6" | "120x190" | "6x9in" 
 
 /** Trim sizes in mm. */
 export const PAGE_FORMATS: Record<Exclude<PageFormat, "custom">, { width: number; height: number; label: string }> = {
-  A4: { width: 210, height: 297, label: "A4 · 210 × 297" },
-  A5: { width: 148, height: 210, label: "A5 · 148 × 210" },
-  A6: { width: 105, height: 148, label: "A6 · 105 × 148" },
-  B5: { width: 176, height: 250, label: "B5 · 176 × 250" },
-  B6: { width: 125, height: 176, label: "B6 · 125 × 176" },
-  "120x190": { width: 120, height: 190, label: "120 × 190" },
+  A4: { width: 210, height: 297, label: "A4, 210 × 297 mm" },
+  A5: { width: 148, height: 210, label: "A5, 148 × 210 mm" },
+  A6: { width: 105, height: 148, label: "A6, 105 × 148 mm" },
+  B5: { width: 176, height: 250, label: "B5, 176 × 250 mm" },
+  B6: { width: 125, height: 176, label: "B6, 125 × 176 mm" },
+  "120x190": { width: 120, height: 190, label: "120 × 190 mm" },
   "6x9in": { width: 152.4, height: 228.6, label: "6 × 9 in" },
 };
 
@@ -128,7 +127,6 @@ export const PAGE_PROPS: readonly PrintPropDef<PageSettings, null>[] = [
     key: "bleed",
     label: "Bleed",
     group: "Page",
-    hint: "Extra paper around the page that is cut off. Printers usually ask for 3 mm.",
     type: "number",
     unit: "mm",
     min: 0,
@@ -140,7 +138,6 @@ export const PAGE_PROPS: readonly PrintPropDef<PageSettings, null>[] = [
     key: "cropMarks",
     label: "Crop marks",
     group: "Page",
-    hint: "Marks outside the bleed where the pages are cut. Most printers add their own: ask before turning them on.",
     type: "bool",
     fallback: () => false,
   },
@@ -153,7 +150,6 @@ export const PAGE_PROPS: readonly PrintPropDef<PageSettings, null>[] = [
     key: "columnSplit",
     label: "First column width",
     group: "Columns",
-    hint: "Share of the text width for the first column when two languages stand side by side.",
     type: "number",
     unit: "%",
     min: 30,
@@ -169,7 +165,7 @@ export const PAGE_PROPS: readonly PrintPropDef<PageSettings, null>[] = [
     type: "enum",
     options: [
       { value: "outside", label: "Outside" },
-      { value: "center", label: "Centre" },
+      { value: "center", label: "Center" },
       { value: "none", label: "None" },
     ],
     fallback: () => "outside",
@@ -189,7 +185,6 @@ export const PAGE_PROPS: readonly PrintPropDef<PageSettings, null>[] = [
     key: "padTo",
     label: "Page count",
     group: "Pages",
-    hint: "Blank pages at the end so the count fits the printer's sheets.",
     type: "enum",
     options: [
       { value: "none", label: "Any" },
@@ -343,7 +338,7 @@ export const KIND_PROPS: readonly (PrintPropDef<KindPrintSettings, KindPrintCont
   },
   {
     key: "color",
-    label: "Colour",
+    label: "Color",
     group: "Type",
     type: "color",
     inline: true,
@@ -366,7 +361,6 @@ export const KIND_PROPS: readonly (PrintPropDef<KindPrintSettings, KindPrintCont
     key: "tracking",
     label: "Letter spacing",
     group: "Type",
-    hint: "Space between letters.",
     type: "number",
     unit: "em",
     min: -0.05,
@@ -392,9 +386,9 @@ export const KIND_PROPS: readonly (PrintPropDef<KindPrintSettings, KindPrintCont
     group: "Paragraph",
     type: "enum",
     options: [
-      { value: "start", label: "Left" },
-      { value: "center", label: "Centre" },
-      { value: "end", label: "Right" },
+      { value: "start", label: "Start" },
+      { value: "center", label: "Center" },
+      { value: "end", label: "End" },
       { value: "justify", label: "Justify" },
     ],
     fallback: (c) =>
@@ -409,7 +403,7 @@ export const KIND_PROPS: readonly (PrintPropDef<KindPrintSettings, KindPrintCont
   { key: "indent", label: "Indent", group: "Paragraph", type: "number", unit: "mm", min: 0, max: 40, step: 0.5, fallback: () => 0 },
   {
     key: "initial",
-    label: "Coloured initial",
+    label: "Colored first letter",
     group: "Paragraph",
     type: "bool",
     fallback: (c) => c.style.initialCap === "true",
@@ -445,7 +439,6 @@ export const KIND_PROPS: readonly (PrintPropDef<KindPrintSettings, KindPrintCont
     key: "keepWithNext",
     label: "Keep with next",
     group: "Page flow",
-    hint: "Never the last thing on a page.",
     type: "bool",
     fallback: (c) => HEADING_KINDS.has(c.kind) || c.kind === "@title",
   },

@@ -21,8 +21,7 @@ import {
   type ImportDraft,
   type Prayer,
 } from "@orthodox-prayer-toolkit/core";
-import { runFirstDraft } from "../../src/builtInModel/firstDraft";
-import { applyImportOps } from "@orthodox-prayer-toolkit/core";
+import { runFirstDraft } from "@orthodox-prayer-toolkit/import/builtInModel/firstDraft";
 import { dumpDraft, readSourceFile, stamp, TESTSET, withModel, writeReport } from "./shared";
 
 type Block = Prayer["structure"][number];
@@ -83,11 +82,7 @@ it("first draft on the test set", async () => {
         draft,
         runtime,
         current: () => draft,
-        apply: (step) => {
-          const r = applyImportOps(draft, step.ops, step.origin);
-          if (!r.ok) return;
-          draft = r.draft;
-        },
+        amend: (change) => { draft = change(draft); },
         signal: new AbortController().signal,
         perPrompt: process.env.PER_PROMPT ? Number(process.env.PER_PROMPT) : undefined,
         onAnswer: (batch, item, p) => {

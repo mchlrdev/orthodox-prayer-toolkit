@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { Alert, List, Stack, Text } from "@mantine/core";
 import { IconAlertTriangle, IconX } from "@tabler/icons-react";
-import {
+import { hintCase,
   answerLabel,
   lookSummary,
   type LibraryMemory,
@@ -94,7 +94,10 @@ export function MemoryPanel({ memory, errors, onAddHint, onRemove, onReset }: Pr
           <div className="memory-list">
             {memory.hints.map((h) => (
               <div key={h.id} className="memory-row">
-                <span className="memory-row-text">{h.text}</span>
+                <span className="memory-row-text">
+                  {h.text}
+                  {h.origin !== undefined ? <span className="chat-card-sub"> {hintCase(h)}</span> : null}
+                </span>
                 <span className="memory-row-meta">{h.from === "suggestion" ? "from a suggestion" : "by you"}</span>
                 <RemoveButton label="Remove hint" disabled={locked} onClick={() => onRemove(h.id)} />
               </div>

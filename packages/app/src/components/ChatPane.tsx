@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { IconArrowBackUp, IconArrowUp, IconCheck, IconPlayerStopFilled, IconX } from "@tabler/icons-react";
-import { groupSkips, hintForChanges, type ChatView, type MemorySuggestion } from "@orthodox-prayer-toolkit/core";
+import { groupSkips, hintCase, hintForChanges, type ChatView, type MemorySuggestion } from "@orthodox-prayer-toolkit/core";
 import type { ModelStatus } from "../../electron/modelStore";
-import type { Chat, ChatChip, ChatMessage } from "../builtInModel/useChat";
-import { changeLines, changedWording } from "../builtInModel/changeLines";
-import { formatGb, timeLeft } from "../builtInModel/modelStatusText";
+import { CHAT_EXAMPLES } from "@orthodox-prayer-toolkit/import/builtInModel/chatExamples";
+import type { Chat, ChatChip, ChatMessage } from "@orthodox-prayer-toolkit/import/builtInModel/useChat";
+import { changeLines, changedWording } from "@orthodox-prayer-toolkit/import/builtInModel/changeLines";
+import { formatGb, timeLeft } from "@orthodox-prayer-toolkit/import/builtInModel/modelStatusText";
 import { getToolkitApi } from "../api";
-import { shortcutLabel } from "../appCommands";
 
 type Props = {
   chat: Chat;
@@ -29,12 +29,6 @@ type Props = {
   onKeepHint: (suggestion: MemorySuggestion) => void;
   /** "No" to a suggestion from repeated corrections (it does not come back). */
   onDismissSuggestion: (key: string) => void;
-};
-
-const EXAMPLE: Record<ChatView, string> = {
-  import: "For example: “2 and 10 don’t belong” or “#5 is a note”.",
-  prayer: "For example: “Give the doxology the speaker Priest”.",
-  library: "For example: “In every prayer, Amen is said by the people”.",
 };
 
 /** Chip labels in one line: "#3, #7". */
@@ -96,7 +90,7 @@ export function ChatPane({
       </div>
 
       <div className="chat-thread" ref={threadRef} aria-live="polite">
-        {chat.messages.length === 0 ? <p className="chat-empty">{EXAMPLE[view]}</p> : null}
+        {chat.messages.length === 0 ? <p className="chat-empty">{CHAT_EXAMPLES[view]}</p> : null}
         {chat.messages.map((m) =>
           m.role === "user" ? (
             <div key={m.id} className="chat-user">
@@ -118,6 +112,7 @@ export function ChatPane({
         {suggestion && !hints.includes(suggestion.text) ? (
           <RememberRow
             text={suggestion.text}
+            forCase={hintCase(suggestion)}
             onKeep={() => onKeepHint(suggestion)}
             onDismiss={() => onDismissSuggestion(suggestion.key)}
           />
@@ -232,7 +227,6 @@ function AssistantMessage({
     const items = m.confirm.items ?? [];
     return (
       <div className="chat-assistant">
-        {!m.confirm.answered ? <div className="chat-text">This affects more than the open prayer. Please confirm:</div> : null}
         <div className="chat-card" data-tone="confirm">
           <div className="chat-card-head">
             <span className="chat-card-title">{m.confirm.title}</span>
@@ -268,6 +262,7 @@ function AssistantMessage({
           ) : null}
         </div>
         {m.pending ? null : <OutcomeText message={m} />}
+        <PrayersUndo message={m} chat={chat} />
       </div>
     );
   }
@@ -316,13 +311,12 @@ function AssistantMessage({
                   <IconArrowBackUp size={12} stroke={1.6} />
                   Undo
                 </button>
-              ) : (
-                <span className="chat-card-sub">{shortcutLabel("Mod+Z")} to undo</span>
-              )}
+) : null}
             </div>
             {hint && (m.hintAnswered || !hints.includes(hint.text)) ? (
               <RememberRow
                 text={hint.text}
+                forCase={hintCase(hint)}
                 kept={m.hintAnswered}
                 onKeep={() => {
                   onKeepHint(hint);
@@ -339,6 +333,7 @@ function AssistantMessage({
   return (
     <div className="chat-assistant">
       <OutcomeText message={m} />
+      <PrayersUndo message={m} chat={chat} />
     </div>
   );
 }
@@ -346,11 +341,14 @@ function AssistantMessage({
 /** A rule for the Library memory, kept with one click (ignoring it is "no"). */
 function RememberRow({
   text,
+  forCase,
   kept = false,
   onKeep,
   onDismiss,
 }: {
   text: string;
+  /** Where the rule will apply. */
+  forCase: string;
   kept?: boolean;
   onKeep: () => void;
   /** Never suggest it again (suggestions from repeated corrections). */
@@ -359,6 +357,7 @@ function RememberRow({
   return (
     <div className="chat-remember">
       <div className="chat-remember-text">“{text}”</div>
+      <span className="chat-card-sub">{forCase}</span>
       <div className="chat-remember-actions">
         {kept ? (
           <span className="chat-card-sub">
@@ -376,6 +375,22 @@ function RememberRow({
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** The Undo of a change across Library Prayers, on its answer. */
+function PrayersUndo({ message: m, chat }: { message: Extract<ChatMessage, { role: "assistant" }>; chat: Chat }) {
+  if (m.outcome?.kind !== "prayers") return null;
+  return (
+    <>
+      {chat.canUndo(m.id) ? (
+        <button type="button" className="chat-button" data-soft="true" onClick={() => chat.undo(m.id)}>
+          Undo
+        </button>
+      ) : null}
+      {m.undone ? <div className="chat-text">Undone</div> : null}
+      {m.leftOut ? <div className="chat-text">{m.leftOut}</div> : null}
+    </>
   );
 }
 

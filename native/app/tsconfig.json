@@ -1,0 +1,16 @@
+{
+  "extends": "./.nsh/tsconfig.json",
+  "compilerOptions": {
+    // The shared files of packages/app are browser code.
+    "lib": ["ES2023", "ESNext.Disposable", "DOM"],
+    // nsh's own paths, then the aliases of nsh.json.
+    "paths": {
+      "nsh": ["./.nsh/types/nsh/index.d.ts"],
+      "nsh/*": ["./.nsh/types/nsh/*.d.ts"],
+      "@orthodox-prayer-toolkit/core": ["../../packages/core/src/index.ts"],
+      "react": ["./src/platform/react.ts"],
+      "*": ["./.nsh/types/*.d.ts"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx"]
+}

@@ -1,0 +1,5 @@
+# Same compiler as packages/typeset.
+[toolchain]
+channel = "1.99.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

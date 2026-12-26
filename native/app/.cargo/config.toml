@@ -1,0 +1,4 @@
+# nsh's macOS crate with the toolkit's patch (../patches). scripts/prepare-nsh.mjs makes the
+# folder; scripts/locked.sh runs it before each nsh command. See docs/development.md.
+[patch.crates-io]
+nsh-platform-macos = { path = "target/patched/nsh-platform-macos-0.11.0" }

@@ -10,7 +10,7 @@ import {
 } from "@orthodox-prayer-toolkit/core";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { KindStyleFields } from "./KindStyleFields";
-import { orderKinds } from "../prayerEdit";
+import { orderKinds } from "@orthodox-prayer-toolkit/editor/prayerEdit";
 
 type Props = {
   /** Every kind the library knows (prayers, templates, style keys). */

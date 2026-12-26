@@ -25,7 +25,29 @@ function makeLibrary(): string {
   return root;
 }
 
+describe("walkJsonFiles", () => {
+  it("leaves out what systems and tools keep beside the Library's files", () => {
+    const root = makeLibrary();
+    writeFileSync(join(root, "._a.json"), "");
+    for (const name of [".Trashes", ".Spotlight-V100", "System Volume Information", "$RECYCLE.BIN", ".orthodox-prayer-toolkit"]) {
+      mkdirSync(join(root, name));
+      writeFileSync(join(root, name, "x.json"), "{}");
+    }
+    writeFileSync(join(root, ".orthodox-prayer-toolkit", "._x.json"), "");
+    const out: string[] = [];
+    walkJsonFiles(root, root, out);
+    expect(out.sort()).toEqual([".orthodox-prayer-toolkit/x.json", "a.json", "nested/b.json"]);
+  });
+});
+
 describe("resolveUnderRoot", () => {
+  it("says that the Library's folder is not there, so that nothing makes it", () => {
+    const root = join(makeLibrary(), "gone");
+    for (const path of [".", "a.json", "nested/b.json"]) {
+      expect(() => resolveUnderRoot(root, path)).toThrow("The Library folder is not there");
+    }
+  });
+
   it("resolves a relative file inside the library", () => {
     const root = makeLibrary();
     expect(resolveUnderRoot(root, "a.json")).toBe(join(root, "a.json"));

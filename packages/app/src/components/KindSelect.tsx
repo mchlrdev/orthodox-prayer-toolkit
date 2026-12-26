@@ -32,7 +32,10 @@ import {
   OptionList,
   OptionRow,
 } from "./OptionList";
-import { kindRenameIssue } from "../prayerEdit";
+import { kindRenameIssue } from "@orthodox-prayer-toolkit/editor/prayerEdit";
+import type { KindGroupScope } from "@orthodox-prayer-toolkit/editor/prayerEdit/editorEdits";
+
+export type { KindGroupScope };
 
 type StyleEditing = {
   resolved: StyleMap;
@@ -48,6 +51,8 @@ type Props = {
   options: string[];
   onChange: (kind: string) => void;
   onRename?: (from: string, to: string) => void;
+  /** Kinds that may be renamed here; without it, every custom Kind. */
+  canRename?: (kind: string) => boolean;
   onDelete?: (kind: string) => void;
   /** The prayer's declared custom kinds (speaker flags for the edit dialog). */
   kindDefs?: readonly KindDef[];
@@ -64,19 +69,6 @@ type Props = {
   onMoreKinds?: () => void;
   /** Offer "whole style group" next to "this block" (Import draft). */
   groupScope?: KindGroupScope | null;
-};
-
-/** The block's style group, for setting the kind of all its blocks at once. */
-export type KindGroupScope = {
-  /** Label of the single-block side, e.g. "Only this". */
-  blockLabel: string;
-  /** Short group mark (A, B, …). */
-  letter: string;
-  /** Blocks the group change touches. */
-  count: number;
-  /** A few texts of the group, to show what "looks the same" means. */
-  samples: string[];
-  onChangeGroup: (kind: string) => void;
 };
 
 function styleForKind(kind: string, editing: StyleEditing): KindStyle {
@@ -157,6 +149,7 @@ export function KindSelect({
   options,
   onChange,
   onRename,
+  canRename,
   onDelete,
   kindDefs,
   onSpeakerChange,
@@ -181,7 +174,8 @@ export function KindSelect({
   // Picker order as given (presets, then the prayer's `kinds` order).
   const all = [...new Set(options)];
   const editingPreset = editingKind !== null && isKindPreset(editingKind);
-  const canRenameEditing = Boolean(onRename) && !editingPreset;
+  const canRenameEditing =
+    Boolean(onRename) && !editingPreset && (editingKind === null || (canRename?.(editingKind) ?? true));
   const canDeleteEditing = Boolean(onDelete) && !editingPreset;
   const editingDef =
     editingKind !== null ? kindDefs?.find((k) => k.id === editingKind) : undefined;

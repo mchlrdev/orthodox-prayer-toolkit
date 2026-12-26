@@ -69,7 +69,6 @@ export const INSERT_PROPS: readonly InsertPropDef[] = [
       { value: "page", label: "Own page" },
       { value: "bleed", label: "Full page to the edge" },
     ],
-    hint: "Full page to the edge fills the page and its bleed; parts may be cut off.",
     types: ["image"],
     fallback: () => "flow",
   },
@@ -106,9 +105,10 @@ export const INSERT_PROPS: readonly InsertPropDef[] = [
     group: "Image",
     type: "enum",
     options: [
-      { value: "start", label: "Left" },
-      { value: "center", label: "Centre" },
-      { value: "end", label: "Right" },
+      // Start and end: in a right-to-left Prayer they are the other sides.
+      { value: "start", label: "Start" },
+      { value: "center", label: "Center" },
+      { value: "end", label: "End" },
     ],
     types: ["image"],
     fallback: () => "center",
@@ -145,7 +145,6 @@ export const INSERT_PROPS: readonly InsertPropDef[] = [
     label: "Keep with next",
     group: "Spacing",
     type: "bool",
-    hint: "On the same page as what follows (a caption, a heading).",
     types: ["image"],
     fallback: () => false,
     when: flow,
@@ -290,6 +289,12 @@ export function dataUrlPixelSize(data: string): { width: number; height: number 
   const comma = data.indexOf(",");
   if (comma < 0) return null;
   return imagePixelSize(decodeBase64(data.slice(comma + 1, comma + 1 + Math.ceil(HEADER_BYTES / 3) * 4)));
+}
+
+/** An SVG or PDF: it has no pixels, and prints sharp at any size. */
+export function isVectorImage(data: string): boolean {
+  const mime = insertImageMime(data);
+  return mime === "image/svg+xml" || mime === "application/pdf";
 }
 
 /** Rough size in bytes of a data URL's image. */

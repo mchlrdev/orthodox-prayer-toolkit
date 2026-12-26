@@ -1,4 +1,4 @@
-import { restoreSelectionOffsets } from "./inlineDom";
+import { restoreSelectionOffsets } from "@orthodox-prayer-toolkit/editor/inlineDom";
 
 export type EditorClipboardAction = "cut" | "copy" | "paste";
 

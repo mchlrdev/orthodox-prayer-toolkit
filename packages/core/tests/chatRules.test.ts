@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bareNumbers,
   applyImportOps,
   chatImportOps,
   createImportDraft,
@@ -8,7 +9,7 @@ import {
   readerKindOf,
   readText,
   ruleChatPlan,
-  ruleTargets,
+  resolveTargets,
   speakerRubricAt,
   type ChatSection,
   type ChatTurn,
@@ -32,6 +33,10 @@ const targets = (text: string, previous?: ChatTurn, chips: string[] = []) => {
   const plan = ruleChatPlan(text, "import", { previous });
   return { plan, targets: ruleTargets(text, plan, SECTIONS, { previous, chips }) };
 };
+
+function ruleTargets(...args: Parameters<typeof resolveTargets>) {
+  return resolveTargets(...args).targets;
+}
 
 describe("chat rules from the user test", () => {
   it.each([
@@ -86,7 +91,7 @@ describe("chat rules from the user test", () => {
   });
 
   it("groups reasons", () => {
-    expect(groupSkips([3, 4, 5, 9].map((n) => ({ n, reason: "is already left out" })))).toBe("sections 3–5, 9 are already left out");
+    expect(groupSkips([3, 4, 5, 9].map((n) => ({ n, reason: "is already left out" })))).toBe("blocks 3–5, 9 are already left out");
   });
 
   it("from the holdout conversations", () => {
@@ -116,6 +121,19 @@ describe("chat rules from the user test", () => {
 });
 
 import { createImportDraft, firstDraftBatches, readText } from "../src/index.js";
+
+describe("bare numbers", () => {
+  it.each([
+    ["Lass 1, 2, 3, 4 und 5 weg", [1, 2, 3, 4, 5]],
+    ["leave out 5.", [5]],
+    ["3 weg, bitte", [3]],
+    ["4. Ton ist Überschrift", []],
+    ["Abstand 1,5 oder 1.5", []],
+    ["40 mal weg", []],
+  ])("%s", (text, numbers) => {
+    expect(bareNumbers(text)).toEqual(numbers);
+  });
+});
 
 describe("role prompts", () => {
   it("use worked examples in the source's language, one line per paragraph", () => {
@@ -187,5 +205,52 @@ describe("splitting a section from the chat", () => {
     expect(ruleChatPlan("lass se getrennt", "import").action).not.toBe("split");
     expect(ruleChatPlan("das nicht teilen", "import").action).toBe("answer");
     expect(ruleChatPlan("das ist nicht Teil des Gebets", "import").action).toBe("exclude");
+  });
+});
+
+describe("what the chat cannot do names what is there", () => {
+  const asked = ["add a second language", "export this as pdf", "set the tone to 3", "rename the Deacon to Priest", "teile das"];
+  it("never points at the import when a saved prayer or the library is shown", () => {
+    for (const view of ["prayer", "library"] as const) {
+      for (const instruction of asked) {
+        const { cannot } = ruleChatPlan(instruction, view);
+        expect(cannot, `${view}: ${instruction}`).toBeTruthy();
+        expect(cannot, `${view}: ${instruction}`).not.toMatch(/import|Save to library/);
+        // With no prayer open, the way starts with opening one.
+        if (view === "library") expect(cannot, instruction).toMatch(/[Oo]pen (a|the) prayer/);
+      }
+    }
+  });
+});
+
+describe("a quote a Block word stands with", () => {
+  it.each([
+    "Lass den Absatz „Hier hält man kurz inne“ weg.",
+    "Lass den Absatz mit „kurz inne“ weg.",
+    "Entferne die Zeile „Amen“",
+    "Remove the paragraph „Amen“.",
+    "Delete the „Amen“ paragraph",
+  ])("names the Block: %s leaves it out", (instruction) => {
+    expect(ruleChatPlan(instruction, "import").action).toBe("exclude");
+  });
+
+  it.each([
+    "Entferne „Amen“",
+    "Lösche „Amen“ im Absatz „Herr“",
+    "Lösche das Wort „Amen“",
+    "Remove „Amen“ from the paragraph",
+    "Entferne „Amen“ aus Absatz 3",
+  ])("is otherwise the words to delete: %s", (instruction) => {
+    expect(ruleChatPlan(instruction, "import").action).toBe("removeText");
+  });
+
+  it("means the whole paragraph where the quote is a part of it", () => {
+    const draft = createImportDraft({ sources: [readText("Amen.\n\nHier hält man kurz inne und nennt die Namen.")], variant: { lang: "de", variant: "standard" } });
+    for (const quote of ["kurz inne", "Hier hält man kurz inne"]) {
+      const instruction = `Lass den Absatz „${quote}“ weg.`;
+      const sections = draft.blocks.map((b, i) => ({ block: b.id, n: i + 1, text: draftBlockPlainText(draft, b, draft.variants[0]!.key), visible: true }));
+      const plan = ruleChatPlan(instruction, "import");
+      expect(resolveTargets(instruction, plan, sections as ChatSection[]).targets.map((t) => (typeof t === "string" ? t : (t as ChatSection).block))).toEqual(["b2"]);
+    }
   });
 });

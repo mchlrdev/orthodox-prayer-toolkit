@@ -1,4 +1,4 @@
-import { toRuns, type InlineContent } from "./textRuns.js";
+import { toRuns, type InlineContent, splitLines } from "./textRuns.js";
 import {
   resolveHtmlTag,
   resolveWrapperTag,
@@ -66,13 +66,11 @@ function renderInline(content: InlineContent): string {
 }
 
 function renderPayload(tr: Translation): string {
-  if (Array.isArray(tr.lines)) {
-    return tr.lines.map((line) => renderInline(line)).join("<br>");
-  }
-  if (tr.text !== undefined) {
-    return renderInline(tr.text);
-  }
-  return "";
+  const lines = Array.isArray(tr.lines) ? tr.lines : tr.text !== undefined ? [tr.text] : [];
+  return lines
+    .flatMap((line) => splitLines(line))
+    .map((runs) => renderInline(runs))
+    .join("<br>");
 }
 
 function openTag(tag: HtmlTag | string, attrs: Record<string, string>): string {

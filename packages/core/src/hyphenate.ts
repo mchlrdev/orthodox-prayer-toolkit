@@ -127,3 +127,21 @@ export function hyphenateText(text: string, lang: string): string {
     return chars.map((c, i) => (breaks.has(i) ? SOFT_HYPHEN + c : c)).join("");
   });
 }
+
+/**
+ * The break points {@link hyphenateText} would add, as UTF-16 offsets into
+ * `text` itself (the text is not changed). For setters that keep the text as
+ * the editor has it.
+ */
+export function hyphenationBreaks(text: string, lang: string): number[] {
+  if (!hasHyphenationPatterns(lang)) return [];
+  const marked = hyphenateText(text, lang);
+  const breaks: number[] = [];
+  let at = 0;
+  for (let i = 0; i < marked.length; i++) {
+    // A soft hyphen the text already had stays; an added one is a break.
+    if (marked[i] === SOFT_HYPHEN && text[at] !== SOFT_HYPHEN) breaks.push(at);
+    else at++;
+  }
+  return breaks;
+}

@@ -18,8 +18,8 @@ export function resolveDisplayTitle(
     const match = prayer.variants.find(
       (v) => v.lang === preferred.lang && v.variant === preferred.variant,
     );
-    if (match?.title) return match.title;
+    if (match?.title.trim()) return match.title;
   }
   const first = prayer.variants[0];
-  return first?.title || prayer.id;
+  return first?.title.trim() ? first.title : prayer.id;
 }

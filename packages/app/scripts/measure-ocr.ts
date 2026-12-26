@@ -16,7 +16,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { createOcrService } from "../electron/ocrService.ts";
-import { segmentOcrPages } from "../src/importDraft/ocrLayout.ts";
+import { segmentOcrPages } from "@orthodox-prayer-toolkit/import/importDraft/ocrLayout";
 
 const dir = resolve(process.argv[2] ?? join(import.meta.dirname, "../tests/fixtures/scans"));
 const ocrDir =

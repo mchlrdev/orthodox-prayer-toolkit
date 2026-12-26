@@ -8,15 +8,16 @@ import {
   type ImportOp,
   type Source,
 } from "@orthodox-prayer-toolkit/core";
-import { draftColumns } from "../src/importDraft/sourceView";
+import { draftColumns } from "@orthodox-prayer-toolkit/import/importDraft/sourceView";
 import {
   addColumnOps,
   addLanguageOps,
   commitOps,
   joinOps,
   moveOps,
+  spillOps,
   splitOps,
-} from "../src/importDraft/editorOps";
+} from "@orthodox-prayer-toolkit/import/importDraft/editorOps";
 
 const DE = { lang: "de", variant: "standard" };
 
@@ -155,5 +156,28 @@ describe("adding a language", () => {
       ["Gewähre, o Herr.", "Подай, Господи."],
     ]);
     expect(draftColumns(d)).toEqual([]);
+  });
+});
+
+describe("spillOps", () => {
+  it("moves the text after the caret to the front of the next block", () => {
+    const d = draft();
+    const content = importDraftToPrayer(d).structure[1]!.translations[0]!.lines!;
+    const plan = spillOps(d, d.blocks[1]!.id, DE, { content, start: "Ehre sei".length, end: "Ehre sei".length })!;
+    const result = applyImportOps(d, plan.ops);
+    if (!result.ok) throw new Error(result.error);
+    const blocks = importDraftToPrayer(result.draft).structure;
+    expect(blocks).toHaveLength(3);
+    expect(blocks[1]!.translations[0]!.lines).toEqual(["Ehre sei"]);
+    expect(blocks[2]!.id).toBe(plan.nextBlockId);
+    expect(JSON.stringify(blocks[2])).toContain("dem Vater");
+    expect(JSON.stringify(blocks[2])).toContain("Quelle: Beispielseite");
+  });
+
+  it("does nothing in the last block", () => {
+    const d = draft();
+    const last = d.blocks[d.blocks.length - 1]!;
+    const content = importDraftToPrayer(d).structure.at(-1)!.translations[0]!.lines!;
+    expect(spillOps(d, last.id, DE, { content, start: 3, end: 3 })).toBeNull();
   });
 });

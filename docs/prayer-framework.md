@@ -46,7 +46,7 @@ Related: [affinity-bridge.md](affinity-bridge.md).
 | Custom kinds | Declared per prayer in top-level `kinds` (file stays self-contained). A block kind must be a preset or declared; validation errors otherwise |
 | Kind templates | Library `templates.json`; stamps copied into a new prayer, no link back. Applying to an existing prayer is additive. Editing a template never touches prayers |
 | Kind rename | Library-wide with confirm (more than one prayer or any template): blocks and `kinds` of every prayer, all templates, style key. Never merges: the new id must not exist anywhere in the library |
-| Old-format migration | On open, in memory and additive; writing to disk only after the user confirms. Leftover library-wide kinds become template `legacy-kinds` ("Bisherige Kinds"). No data loss |
+| Old-format migration | On open, in memory and additive; writing to disk only after the user confirms. Leftover library-wide kinds become template `legacy-kinds` ("Earlier kinds"). No data loss |
 | Speakers on blocks | Optional `speaker` id on a Block, shared by all Variants. Not typed into the text. |
 | Speaker labels | Per Variant, inside the prayer file (`variants[].speakers`). No Library speaker list or speaker templates, no app settings needed to read or export. |
 | Format version | `formatVersion` is `3` when the prayer declares `kinds`, else `2` when it uses Speakers, else omitted (missing = `1`). Newer than the app → "needs a newer app", not schema errors. |
@@ -104,10 +104,10 @@ Shipped and intended behaviour includes:
 - Speakers: a red chip before the first column's text opens the Speaker dropdown (chip, Block chrome trigger, right-click "Speaker ▸", `Mod+Shift+P`); "No speaker" removes it. The Speakers pane in Prayer settings lists the Speakers of the prayer with name and short per Variant, block counts and delete. Export places Speakers inline (HTML, RTF, DOCX), in a separate column (layout DOCX, Word table; Word table defaults to Own column) or off, using one character style per Speaker (`<prefix>_speaker_<id>`), with name or short form and a separator. Word table Own column adds a second checkbox, "Add empty column after Speaker" (on by default).
 - Shortcuts (Cmd on macOS, Ctrl elsewhere): S save, Shift+S save all, O open library, N new prayer, `,` settings, Z / Shift+Z undo / redo, Shift+P Speaker dropdown on the block holding the caret; also listed in the menu bar. Windows/Linux hide the in-window bar by default (Alt to show, or View → Show Menu Bar to pin); every action is also reachable in the app. Zoom: Cmd/Ctrl + `+` / `-` / `0` (and `=` / numpad on Windows/Linux).
 - Right-click menus on prayer rows, the prayer list and blocks (Block menu: Kind ▸, and Speaker ▸ when the Kind allows a Speaker; Cut/Copy/Paste when the click is in text)
-- The open library folder is watched: unchanged prayers reload from disk, prayers with unsaved edits show "Changed on disk" / "Deleted on disk"
+- The open library folder is watched: unchanged prayers reload from disk, prayers with unsaved edits show "Changed outside the app" / "Deleted outside the app"
 - Refresh rescans the library and reloads the open prayer from disk; unsaved prayers are prompted first
 - Preview with kind styles (library `styles.json` over built-in defaults)
-- Old-format libraries: "N prayers use the old format — migrate now?" on open
+- Old-format libraries: "Update N prayers to the new file format?" on open
 - App settings: appearance (light/dark/system) and editor text size (px). Kind-style sizes (S–XL, stored as rem) scale from that base in the editor; export HTML still uses the stored rem against the consuming page. Display font and size per Variant (`lang` + `variant`, exact match, this computer only, editor only): the Variants of the open Library are listed by themselves, others can be entered ahead of time and sit in a collapsed list. The app keeps no list of languages, and a Library carries no fonts, so it moves freely; a font missing on a computer falls back to the Prayer font.
 - Export: flat JSON, HTML, layout RTF/DOCX, Word table (two variants; language gutter on by default; Own column also has a speaker gutter on by default; both optional; Word only). Options are remembered per Prayer (local), including the last format.
 - Optional manifest; id collision detection; kind rename across library with confirm

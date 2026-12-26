@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DraftBlock, SegmentMark } from "@orthodox-prayer-toolkit/core";
-import { markedPieces, sourceParts, type SegmentInfo } from "../src/importDraft/sourceView";
+import { markedPieces, sourceParts, type SegmentInfo } from "@orthodox-prayer-toolkit/import/importDraft/sourceView";
 
 const red: SegmentMark["look"] = { color: "#c00000" };
 const segments = new Map<string, SegmentInfo>([

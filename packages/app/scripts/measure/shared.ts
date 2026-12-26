@@ -12,12 +12,12 @@ import {
 } from "@orthodox-prayer-toolkit/core";
 import { createDecider, type Decider } from "../../electron/modelRuntime.ts";
 export type { Decider };
-import type { DecisionRuntime } from "../../src/builtInModel/decisionRuntime";
+import type { DecisionRuntime } from "@orthodox-prayer-toolkit/import/builtInModel/decisionRuntime";
 import { readHtmlDocument, staticElementInfo, pageInfo, sanitizeHtml } from "../../src/importDraft/readHtml";
-import { segmentIndex } from "../../src/importDraft/sourceView";
+import { segmentIndex } from "@orthodox-prayer-toolkit/import/importDraft/sourceView";
 import { pdfPageText } from "../../src/importDraft/pdfText";
-import { segmentPdfPages } from "../../src/importDraft/pdfLayout";
-import { standInRuntime } from "../../src/builtInModel/standInModel";
+import { segmentPdfPages } from "@orthodox-prayer-toolkit/import/importDraft/pdfLayout";
+import { standInRuntime } from "@orthodox-prayer-toolkit/import/builtInModel/standInModel";
 
 /** The test set: sources/, expected/, chat/, reports/ (gitignored scratch). */
 export const TESTSET = resolve(

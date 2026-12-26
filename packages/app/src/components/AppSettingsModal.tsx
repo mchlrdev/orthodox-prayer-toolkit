@@ -1,3 +1,4 @@
+import { updateStatusMessage } from "@orthodox-prayer-toolkit/editor/updateStatus";
 import { useEffect, useState } from "react";
 import {
   Button,
@@ -30,17 +31,16 @@ import {
   columnWidthLabel,
   type ColumnWidth,
   type VariantFonts,
-} from "../languageFontPrefs";
+} from "@orthodox-prayer-toolkit/editor/languageFontPrefs";
 import {
   EDITOR_FONT_SIZE_MAX,
   EDITOR_FONT_SIZE_MIN,
   type ColorSchemePreference,
-} from "../appearancePrefs";
+} from "@orthodox-prayer-toolkit/editor/appearancePrefs";
 import { getToolkitApi } from "../api";
 import {
-  type AppUpdateCheckResult,
-  updateStatusMessage,
 } from "../../electron/updateCheck";
+import type { AppUpdateCheckResult } from "@orthodox-prayer-toolkit/editor/host";
 
 type AppSettingsPane = "appearance" | "fonts" | "model" | "agent" | "about";
 

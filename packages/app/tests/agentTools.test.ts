@@ -183,6 +183,18 @@ describe("Tool directory", () => {
     expect(Object.keys(files)).toEqual(["ostergebete.json"]);
   });
 
+  it("saves no empty title", async () => {
+    const { host, asked, files } = memoryHost();
+    await call(host, "import.start", { text: TEXT, lang: "de", variant: "standard", origin: "x" });
+    const answer = await callTool(host, "import.save", {
+      meta: { id: "blank", type: "prayer" },
+      variants: { v1: { title: "  ", license: "CC0" } },
+    });
+    expect(answer.ok).toBe(false);
+    expect(asked).toEqual([]);
+    expect(Object.keys(files)).toEqual(["ostergebete.json"]);
+  });
+
   it("never overwrites: an id the Library has is refused before asking", async () => {
     const { host, asked } = memoryHost();
     await call(host, "import.start", { text: TEXT, lang: "de", variant: "standard", origin: "x" });

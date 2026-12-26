@@ -4,7 +4,7 @@ import {
   type Block,
   type Prayer,
 } from "@orthodox-prayer-toolkit/core";
-import { commandForKey, SPEAKER_SHORTCUT, shortcutLabel } from "../src/appCommands";
+import { commandForKey, SPEAKER_SHORTCUT, shortcutLabel } from "@orthodox-prayer-toolkit/editor/appCommands";
 import {
   SPEAKER_ID_INVALID,
   SPEAKER_ID_USED,
@@ -16,9 +16,9 @@ import {
   speakerPaneRows,
   speakerRenameIssue,
   splitBlock,
-} from "../src/prayerEdit";
+} from "@orthodox-prayer-toolkit/editor/prayerEdit";
 import { speakerContextItems, speakerOptions } from "../src/components/SpeakerMenu";
-import { prayerFileText } from "../src/session/persistPrayer";
+import { prayerFileText } from "@orthodox-prayer-toolkit/editor/session/persistPrayer";
 
 const de = { lang: "de", variant: "standard" };
 

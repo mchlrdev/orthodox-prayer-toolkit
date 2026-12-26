@@ -26,11 +26,14 @@ import {
   speakerAddIssue,
   speakerPaneRows,
   speakerRenameIssue,
-} from "../prayerEdit";
+} from "@orthodox-prayer-toolkit/editor/prayerEdit";
+import type { SpeakerChange } from "@orthodox-prayer-toolkit/import/importDraft/settingsOps";
 
 type Props = {
   prayer: Prayer;
-  onChange: (prayer: Prayer, options?: { coalesceKey?: string }) => void;
+  onChange: (prayer: Prayer, options?: SpeakerChange & { coalesceKey?: string }) => void;
+  /** A removal is confirmed on its button: the panel is in a dialog, which gets no second one. */
+  inlineConfirm?: boolean;
 };
 
 function blockCountLabel(count: number): string {
@@ -86,7 +89,7 @@ function LabelInput({
  * Built-in speakers are always listed (fixed id, labels editable); custom
  * ones can be renamed and removed.
  */
-export function SpeakersPanel({ prayer, onChange }: Props) {
+export function SpeakersPanel({ prayer, onChange, inlineConfirm = false }: Props) {
   // Custom speakers seen while the pane is open stay listed, so clearing the
   // only label of an unused speaker does not pull its fields away mid-typing.
   const [kept, setKept] = useState<string[]>([]);
@@ -118,6 +121,7 @@ export function SpeakersPanel({ prayer, onChange }: Props) {
     setOpenedId(id);
     setRenameDraft(id ?? "");
     setRenameError(null);
+    setConfirmId(null);
   };
 
   const commitRename = (id: string) => {
@@ -132,7 +136,7 @@ export function SpeakersPanel({ prayer, onChange }: Props) {
       return;
     }
     setKept((prev) => prev.map((x) => (x === id ? result.id : x)));
-    onChange(result.prayer);
+    onChange(result.prayer, { moved: { from: id, to: result.id } });
     setOpenedId(result.id);
     setRenameDraft(result.id);
   };
@@ -148,14 +152,14 @@ export function SpeakersPanel({ prayer, onChange }: Props) {
     const next = addCustomSpeaker(prayer, newId, ids);
     if (!next) return;
     const id = newId.trim();
-    onChange(next);
+    onChange(next, { added: id });
     setKept((prev) => (prev.includes(id) ? prev : [...prev, id]));
     cancelAdd();
     openItem(id);
   };
 
   const remove = (id: string) => {
-    onChange(removeSpeaker(prayer, id));
+    onChange(removeSpeaker(prayer, id), { moved: { from: id, to: null } });
     setKept((prev) => prev.filter((x) => x !== id));
     if (openedId === id) openItem(null);
     setConfirmId(null);
@@ -210,12 +214,14 @@ export function SpeakersPanel({ prayer, onChange }: Props) {
                     leftSection={<IconTrash size={12} />}
                     aria-label={`Remove speaker ${speakerDisplayLabel(s.id)}`}
                     onClick={() => {
-                      if (s.blockCount > 0) setConfirmId(s.id);
+                      if (s.blockCount > 0 && !(inlineConfirm && confirmId === s.id)) setConfirmId(s.id);
                       else remove(s.id);
                     }}
                     style={{ alignSelf: "center", marginRight: 8 }}
                   >
-                    Remove
+                    {inlineConfirm && confirmId === s.id
+                      ? `Remove from ${blockCountLabel(s.blockCount).toLowerCase()}`
+                      : "Remove"}
                   </Button>
                 ) : null}
               </Group>
@@ -357,7 +363,7 @@ export function SpeakersPanel({ prayer, onChange }: Props) {
       )}
 
       <ConfirmDialog
-        opened={confirmSummary !== undefined}
+        opened={!inlineConfirm && confirmSummary !== undefined}
         onClose={() => setConfirmId(null)}
         zIndex={400}
         title="Remove speaker?"

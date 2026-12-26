@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs a command holding native/app's nsh lock: `nsh test`, `run` and `package`
+# all rewrite .nsh/, so only one of them may run at a time.
+#   sh scripts/locked.sh nsh test tests/basic.test.tsx
+lock="$(cd "$(dirname "$0")/.." && pwd)/target/.nsh-lock"
+mkdir -p "$(dirname "$lock")"
+until mkdir "$lock" 2>/dev/null; do
+  # The holder's pid is in the lock: a holder that is gone left it behind.
+  holder="$(cat "$lock/pid" 2>/dev/null)"
+  if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then rm -f "$lock/pid"; rmdir "$lock" 2>/dev/null; fi
+  sleep 3
+done
+echo $$ >"$lock/pid"
+trap 'rm -f "$lock/pid"; rmdir "$lock"' EXIT
+trap 'exit 130' INT TERM
+# The patched copy of an nsh crate that .cargo/config.toml builds with.
+node "$(dirname "$0")/prepare-nsh.mjs" || exit 1
+# A test moves what it deletes into a folder of the build, never into the Trash.
+case "$*" in "nsh test"*) export PRAYER_TOOLKIT_TRASH="$(dirname "$lock")/test-trash" ;; esac
+"$@"

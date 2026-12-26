@@ -1,0 +1,99 @@
+{
+ "id": "otche-nash",
+ "type": "prayer",
+ "variants": [
+  {
+   "lang": "cu",
+   "variant": "standard",
+   "title": "Моли́тва гдⷭ҇нѧ",
+   "license": "public-domain",
+   "source": "test fixture"
+  },
+  {
+   "lang": "de",
+   "variant": "standard",
+   "title": "Das Gebet des Herrn",
+   "license": "public-domain",
+   "source": "test fixture"
+  }
+ ],
+ "structure": [
+  {
+   "id": "h1",
+   "kind": "heading",
+   "translations": [
+    {
+     "lang": "cu",
+     "variant": "standard",
+     "text": "Трист҃о́е"
+    },
+    {
+     "lang": "de",
+     "variant": "standard",
+     "text": "Das Dreimalheilig"
+    }
+   ]
+  },
+  {
+   "id": "v1",
+   "kind": "verse",
+   "translations": [
+    {
+     "lang": "cu",
+     "variant": "standard",
+     "text": "Ст҃ы́й бж҃е, ст҃ы́й крѣ́пкїй, ст҃ы́й безсме́ртный, поми́лꙋй на́съ."
+    },
+    {
+     "lang": "de",
+     "variant": "standard",
+     "text": "Heiliger Gott, heiliger Starker, heiliger Unsterblicher, erbarme dich unser."
+    }
+   ],
+   "speaker": "reader"
+  },
+  {
+   "id": "a1",
+   "kind": "annotation",
+   "translations": [
+    {
+     "lang": "cu",
+     "variant": "standard",
+     "text": "Три́жды."
+    },
+    {
+     "lang": "de",
+     "variant": "standard",
+     "text": "Dreimal."
+    }
+   ]
+  },
+  {
+   "id": "v2",
+   "kind": "verse",
+   "translations": [
+    {
+     "lang": "cu",
+     "variant": "standard",
+     "lines": [
+      "Ѻ҆́тче на́шъ, и҆́же є҆сѝ на нб҃сѣ́хъ:",
+      "да свѧти́тсѧ и҆́мѧ твоѐ, да прїи́детъ црⷭ҇твїе твоѐ:",
+      "да бꙋ́детъ во́лѧ твоѧ̀, ѩ҆́кѡ на нб҃сѝ и҆ на землѝ:",
+      "хлѣ́бъ на́шъ насꙋ́щный да́ждь на́мъ дне́сь: и҆ ѡ҆ста́ви на́мъ до́лги на́шѧ, ѩ҆́коже и҆ мы̀ ѡ҆ставлѧ́емъ должникѡ́мъ на́шымъ:",
+      "и҆ не введѝ на́съ во и҆скꙋше́нїе, но и҆зба́ви на́съ ѿ лꙋка́вагѡ."
+     ]
+    },
+    {
+     "lang": "de",
+     "variant": "standard",
+     "lines": [
+      "Vater unser im Himmel,",
+      "geheiligt werde dein Name, dein Reich komme,",
+      "dein Wille geschehe, wie im Himmel, so auf Erden.",
+      "Unser tägliches Brot gib uns heute und vergib uns unsere Schuld, wie auch wir vergeben unseren Schuldigern.",
+      "Und führe uns nicht in Versuchung, sondern erlöse uns von dem Bösen."
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,88 @@
+#!/usr/bin/python3
+"""Stands in for the model helper in tests: the same lines in and out, fixed
+answers, no weights. A decision is slow enough that Stop can be pressed.
+Words in the text of a job make it go wrong: SILENT is never answered (a model
+that does not come up), CRASH ends the process, HELD waits for the file `go`
+beside this one. Of a pair whose lines carry
+different numbers in brackets, "(3)", it says they are two passages."""
+import re
+import json, os, queue, sys, threading, time
+
+DELAY = float(os.environ.get("FAKE_MODEL_DELAY", "0.25"))
+
+lines, cancelled = queue.Queue(), set()
+
+
+def read():
+    for line in sys.stdin:
+        request = json.loads(line)
+        if request["type"] == "cancel":
+            cancelled.add(request["job"])
+        else:
+            lines.put(request)
+    lines.put(None)
+
+
+def say(**message):
+    print(json.dumps(message), flush=True)
+
+
+threading.Thread(target=read, daemon=True).start()
+probes = 0
+while (request := lines.get()) is not None:
+    kind, job = request["type"], request.get("job")
+    text_of_job = json.dumps(request)
+    if "CRASH" in text_of_job:
+        os._exit(3)
+    if "SILENT" in text_of_job:
+        while job not in cancelled:
+            time.sleep(0.05)
+        continue
+    if "HELD" in text_of_job:
+        gate = os.path.join(os.path.dirname(os.path.abspath(__file__)), "go-pairs" if "HELD extra" in text_of_job else "go")
+        while job not in cancelled and not os.path.exists(gate):
+            time.sleep(0.05)
+    if kind == "probe":
+        probes += 1
+        say(type="device", device={"placement": "gpu", "backend": "metal", "gpus": ["Test GPU"], "listed": ["Test GPU"], "fallback": False, "loaded": False})
+    elif kind == "decide":
+        prompt = request["prompt"]
+        options = len(prompt["letters"])
+        # "A) verse: …" in the question: take that one where it is offered, else the first.
+        offered = prompt["user"].split("\n")
+        answer = next((i for i, l in enumerate(prompt["letters"]) if any(o.startswith(l + ") verse") for o in offered)), 0)
+        pairs = [line.split(" || ") for line in offered if " || " in line and re.match(r"\d+\. ", line)]
+        number = lambda line: (re.findall(r"\((\d+)\)", line) or [None])[-1]
+        for i in range(prompt["count"]):
+            time.sleep(DELAY)
+            if job in cancelled:
+                break
+            # Sure for two of three paragraphs, unsure for the third.
+            apart = i < len(pairs) and number(pairs[i][0]) != number(pairs[i][1])
+            sure = 0.95 if i % 3 or apart else 0.5
+            probabilities = [(1 - sure) / max(1, options - 1)] * options
+            chosen = 1 if apart else answer
+            # A paragraph that says so is left out of a sorting, and surely.
+            items = [l for l in offered if re.match(r"\d+\. ", l)]
+            out = next((n for n, l in enumerate(prompt["letters"]) if any(o.startswith(l + ") not part") for o in offered)), None)
+            if out is not None and i < len(items) and "LEAVEOUT" in items[i]:
+                chosen, sure = out, 0.99
+                probabilities = [(1 - sure) / max(1, options - 1)] * options
+            probabilities[chosen] = sure
+            say(type="item", job=job, index=prompt["first"] + i, probabilities=probabilities)
+        if job in cancelled:
+            say(type="error", job=job, message="Stopped")
+        else:
+            say(type="done", job=job)
+    else:
+        asked = request["request"]
+        if "json" in asked:
+            text = json.dumps({"action": "answer", "sections": [], "kind": "none", "speaker": "none", "quote": ""})
+        else:
+            text = "This is the test model."
+            say(type="text", job=job, text=text)
+        say(type="done", job=job, text=text)
+    # For a test that counts them: the probes so far, after each job that names it.
+    if kind == "decide" and "COUNTPROBES" in text_of_job:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "probes"), "a") as file:
+            file.write(f"{probes}\n")

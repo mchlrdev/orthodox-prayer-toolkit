@@ -17,13 +17,13 @@ import {
   variantSamples,
   type VariantFont,
   type VariantFonts,
-} from "../languageFontPrefs";
+} from "@orthodox-prayer-toolkit/editor/languageFontPrefs";
 import {
   parseVariantKey,
   variantKey,
   variantLabel,
   type ActiveVariant,
-} from "../variant";
+} from "@orthodox-prayer-toolkit/editor/variant";
 
 const UNCHANGED: VariantFont = { size: 100 };
 

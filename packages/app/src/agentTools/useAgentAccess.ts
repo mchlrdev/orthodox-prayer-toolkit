@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getToolkitApi, isBrowserDev } from "../api";
+import { isBrowserDev } from "@orthodox-prayer-toolkit/editor/host";
+import { getToolkitApi } from "../api";
 import { loadAgentAccessEnabled, saveAgentAccessEnabled } from "../agentAccessPrefs";
 import { handleAgentRequest, type ToolHost } from "./toolDirectory";
 

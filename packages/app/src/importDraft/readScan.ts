@@ -1,8 +1,19 @@
 import type { Source } from "@orthodox-prayer-toolkit/core";
 import type { RecognizedLine } from "../../electron/preload";
 import { getToolkitApi } from "../api";
-import { segmentOcrPages, type OcrLine, type OcrPage } from "./ocrLayout";
+import {
+  segmentOcrPages,
+  type OcrLine,
+  type OcrPage,
+} from "@orthodox-prayer-toolkit/import/importDraft/ocrLayout";
+import {
+  pdfPointsPage,
+  ScanCancelled,
+  type ScanOptions,
+} from "@orthodox-prayer-toolkit/import/importDraft/scanSource";
 import { openPdf } from "./readPdf";
+
+export { ScanCancelled, type ScanOptions } from "@orthodox-prayer-toolkit/import/importDraft/scanSource";
 
 /**
  * Scan Reader: images and PDFs without a text layer. Pages are drawn at a
@@ -15,23 +26,6 @@ import { openPdf } from "./readPdf";
 const MAX_SIDE = 3000;
 /** Smaller images are enlarged (at most twice) up to this; tiny letters read badly. */
 const MIN_SIDE = 1600;
-
-export type ScanOptions = {
-  id?: string;
-  name?: string;
-  /** Tesseract language codes ("deu", "rus"). */
-  languages: string[];
-  /** 0–1 over all pages. */
-  onProgress?: (progress: number) => void;
-  signal?: AbortSignal;
-};
-
-export class ScanCancelled extends Error {
-  constructor() {
-    super("Cancelled");
-    this.name = "ScanCancelled";
-  }
-}
 
 function sideScale(width: number, height: number): number {
   const long = Math.max(width, height);
@@ -141,10 +135,6 @@ export async function readImageScan(file: Blob, options: ScanOptions): Promise<{
   }
 }
 
-function scaleBox<T extends { x0: number; y0: number; x1: number; y1: number }>(b: T, k: number): T {
-  return { ...b, x0: b.x0 * k, y0: b.y0 * k, x1: b.x1 * k, y1: b.y1 * k };
-}
-
 /** A PDF without a text layer → Source (`format: "pdf"`, areas in points like any PDF). */
 export async function readScannedPdf(data: Uint8Array, options: ScanOptions): Promise<Source> {
   const doc = await openPdf(data);
@@ -162,19 +152,7 @@ export async function readScannedPdf(data: Uint8Array, options: ScanOptions): Pr
         const lines = await recognizeCanvas(canvas, bytes, options, (p) =>
           options.onProgress?.((n - 1 + p) / doc.numPages),
         );
-        const k = 1 / scale;
-        pages.push({
-          page: n,
-          width: base.width,
-          height: base.height,
-          lines: lines.map((l) => ({
-            ...l,
-            bbox: scaleBox(l.bbox, k),
-            baseline: scaleBox(l.baseline, k),
-            rowHeight: (l.rowHeight ?? 0) * k,
-            words: l.words.map((w) => ({ ...w, bbox: scaleBox(w.bbox, k) })),
-          })),
-        });
+        pages.push(pdfPointsPage(n, base, scale, lines));
       } finally {
         canvas.width = 0;
         canvas.height = 0;

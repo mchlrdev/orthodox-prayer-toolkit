@@ -48,3 +48,8 @@ training
 
 # Output
 encode
+
+# Rust build outputs (typesetting kernel)
+native/target
+native/target-import
+native/import/target

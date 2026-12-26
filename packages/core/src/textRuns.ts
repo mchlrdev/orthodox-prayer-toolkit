@@ -30,6 +30,18 @@ export function toRuns(content: InlineContent): TextRun[] {
   return content.map((r) => ({ t: r.t, v: r.v }));
 }
 
+/** A "\n" in any run is a line break: the runs of each line, every run keeping its role. */
+export function splitLines(content: InlineContent): TextRun[][] {
+  const lines: TextRun[][] = [[]];
+  for (const run of toRuns(content)) {
+    run.v.split(/\r\n?|\n/).forEach((piece, i) => {
+      if (i > 0) lines.push([]);
+      if (piece.length > 0) lines[lines.length - 1]!.push({ t: run.t, v: piece });
+    });
+  }
+  return lines;
+}
+
 /** Concatenate all run values. */
 export function plainText(content: InlineContent): string {
   return toRuns(content)
@@ -273,6 +285,30 @@ export function toggleNoteRange(
 }
 
 /**
+ * "Note" over verse lines (offsets of the lines joined by "\n"): a note does
+ * not reach across lines, so each line gets its own. As on one line: a note
+ * anywhere in the range removes those in it, else all of it becomes notes.
+ */
+export function toggleNoteLines(lines: readonly InlineContent[], start: number, end: number): InlineContent[] {
+  let at = 0;
+  const parts = lines.map((line) => {
+    const length = plainText(line).length;
+    const from = Math.max(0, start - at);
+    const to = Math.min(length, end - at);
+    at += length + 1;
+    let offset = 0;
+    const noted = toRuns(line).some((run) => {
+      const begin = offset;
+      offset += run.v.length;
+      return run.t === "note" && from < offset && to > begin;
+    });
+    return { line, from, to, noted };
+  });
+  const remove = parts.some((p) => p.noted);
+  return parts.map((p) => (p.from < p.to && p.noted === remove ? toggleNoteRange(p.line, p.from, p.to) : p.line));
+}
+
+/**
  * Split at a plain-text caret, or drop [start, end) when `end` is given.
  * Offsets clamp to the content. Empty sides pack to null.
  */
@@ -348,6 +384,120 @@ export function replaceRangeInInline(
   }
   pieces.push(...toRuns(after ?? ""));
   return packInline(pieces) ?? "";
+}
+
+/** What a change of wording is compared by: words, numbers, line breaks, blanks, single signs. */
+const TOKEN = /[\p{L}\p{M}]+|\p{N}+|\n|[^\S\n]+|[\s\S]/gu;
+/** Past this many comparisons the changed middle is taken as one piece. */
+const MOST_COMPARED = 4_000_000;
+
+/**
+ * `next`, a wording without marks (a text, or verse lines), with the notes of
+ * `current` where its words stayed. A changed word inside a note stays a note.
+ * Content that carries runs says its own marks and is returned as it is.
+ */
+export function keepNotes<T extends InlineContent | InlineContent[]>(
+  current: InlineContent | InlineContent[] | undefined,
+  next: T,
+): T | InlineContent | InlineContent[] {
+  const linesOf = (content: InlineContent | InlineContent[]) =>
+    typeof content === "string" || isRunArray(content) ? null : content;
+  const lines = linesOf(next);
+  const parts = lines ?? [next as InlineContent];
+  if (current === undefined || parts.some((part) => typeof part !== "string")) return next;
+
+  let before = "";
+  const noted: boolean[] = [];
+  (linesOf(current) ?? [current as InlineContent]).forEach((line, i) => {
+    if (i > 0) {
+      before += "\n";
+      noted.push(false);
+    }
+    for (const run of toRuns(line)) {
+      before += run.v;
+      for (let k = 0; k < run.v.length; k++) noted.push(run.t === "note");
+    }
+  });
+  if (!noted.includes(true)) return next;
+
+  const after = (parts as string[]).join("\n");
+  const marks = marksAfter(before.match(TOKEN) ?? [], after.match(TOKEN) ?? [], noted);
+  let at = 0;
+  const packed = (text: string): InlineContent => {
+    const runs: TextRun[] = [];
+    for (let k = 0; k < text.length; k++, at++) {
+      const t = marks[at] ? "note" : "text";
+      const last = runs[runs.length - 1];
+      if (last?.t === t) last.v += text[k]!;
+      else runs.push({ t, v: text[k]! });
+    }
+    return packInline(runs) ?? "";
+  };
+  if (!lines) return packed(after);
+  return (parts as string[]).map((line) => {
+    const content = packed(line);
+    at++; // the line break
+    return content;
+  });
+}
+
+/** Per character of the new tokens: is it part of a note? */
+function marksAfter(old: readonly string[], now: readonly string[], noted: readonly boolean[]): boolean[] {
+  let head = 0;
+  while (head < old.length && head < now.length && old[head] === now[head]) head++;
+  let tail = 0;
+  while (tail < old.length - head && tail < now.length - head && old[old.length - 1 - tail] === now[now.length - 1 - tail]) tail++;
+  const n = old.length - head - tail;
+  const m = now.length - head - tail;
+  // Longest common subsequence of the changed middles, from the end.
+  const compare = n * m <= MOST_COMPARED;
+  const common = new Uint32Array(compare ? (n + 1) * (m + 1) : 0);
+  const at = (i: number, j: number) => i * (m + 1) + j;
+  if (compare) {
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        common[at(i, j)] =
+          old[head + i] === now[head + j] ? common[at(i + 1, j + 1)]! + 1 : Math.max(common[at(i + 1, j)]!, common[at(i, j + 1)]!);
+      }
+    }
+  }
+
+  const out: boolean[] = [];
+  /** Where the old text is read, in characters. */
+  let pos = 0;
+  /** The piece being changed: what goes and what comes. */
+  let gone = 0;
+  let came = 0;
+  const close = () => {
+    if (gone === 0 && came === 0) return;
+    // Replaced: a note only if all of it was one. Put in: only inside a note.
+    const note = gone > 0 ? noted.slice(pos - gone, pos).every(Boolean) : Boolean(noted[pos - 1] && noted[pos]);
+    for (let k = 0; k < came; k++) out.push(note);
+    gone = came = 0;
+  };
+  const same = (token: string) => {
+    close();
+    for (let k = 0; k < token.length; k++) out.push(noted[pos++]!);
+  };
+  for (let i = 0; i < head; i++) same(old[i]!);
+  let i = 0;
+  let j = 0;
+  while (i < n || j < m) {
+    if (compare && i < n && j < m && old[head + i] === now[head + j]) {
+      same(old[head + i]!);
+      i++;
+      j++;
+    } else if (i < n && (!compare || j >= m || common[at(i + 1, j)]! >= common[at(i, j + 1)]!)) {
+      const length = old[head + i++]!.length;
+      gone += length;
+      pos += length;
+    } else {
+      came += now[head + j++]!.length;
+    }
+  }
+  close();
+  for (let k = old.length - tail; k < old.length; k++) same(old[k]!);
+  return out;
 }
 
 /** Convert the note run at `runIndex` to text and repack. */

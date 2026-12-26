@@ -2,10 +2,12 @@
  * Library memory (`.orthodox-prayer-toolkit/memory.json`): the user's
  * corrections of the Built-in model's decisions, kept as examples, and
  * plain-text hints. Same origin + same look as an example is a fixed rule
- * before the model runs; similar examples and all hints go into the
- * Decisions as context. External agents read the hints through a Tool.
+ * before the model runs; similar examples and the hints that apply to the
+ * origin go into the Decisions as context. External agents read the hints
+ * through a Tool.
  */
 import {
+  leaveOutOps,
   draftBlockPlainText,
   draftBlockSegments,
   draftBlockVisible,
@@ -13,9 +15,10 @@ import {
   type ImportDraft,
   type ImportOp,
   type ImportOrigin,
+  mayDecide,
 } from "./importDraft.js";
 import type { DraftChange } from "./importChanges.js";
-import { describeLook, type DecisionBatch } from "./importDecisions.js";
+import { describeLook, isToneOrRepeat, type DecisionBatch } from "./importDecisions.js";
 import type { SegmentLook, Source, SourceSegment } from "./importSource.js";
 import { speakerDisplayLabel } from "./speakers.js";
 import { isKindPreset, kindDisplayLabel, type KindDef, type ValidationError } from "./types.js";
@@ -31,6 +34,11 @@ export type MemoryHint = {
   from: "user" | "suggestion";
   /** Suggestion key it came from (see {@link hintSuggestions}). */
   key?: string;
+  /**
+   * The only origin it applies to ({@link sourceOrigin}; "" = pasted text).
+   * Absent: every text, as a hint the user typed.
+   */
+  origin?: string;
   /** ISO date. */
   added: string;
 };
@@ -124,6 +132,7 @@ export function sanitizeMemory(data: unknown): { memory: LibraryMemory; errors: 
       raw.text.trim() === "" ||
       (raw.from !== "user" && raw.from !== "suggestion") ||
       (raw.key !== undefined && typeof raw.key !== "string") ||
+      (raw.origin !== undefined && typeof raw.origin !== "string") ||
       typeof raw.added !== "string"
     ) {
       errors.push({ path: at, message: "invalid hint" });
@@ -135,6 +144,7 @@ export function sanitizeMemory(data: unknown): { memory: LibraryMemory; errors: 
       text: raw.text,
       from: raw.from,
       ...(raw.key !== undefined ? { key: raw.key } : {}),
+      ...(raw.origin !== undefined ? { origin: raw.origin } : {}),
       added: raw.added,
     });
   }
@@ -201,19 +211,26 @@ function nextId(memory: LibraryMemory, prefix: "h" | "e"): string {
 
 export function addMemoryHint(
   memory: LibraryMemory,
-  hint: { text: string; from: MemoryHint["from"]; key?: string },
+  hint: { text: string; from: MemoryHint["from"]; key?: string; origin?: string },
   now: string,
 ): LibraryMemory {
   const text = hint.text.trim();
-  if (!text || memory.hints.some((h) => h.text === text)) return memory;
+  if (!text || memory.hints.some((h) => h.text === text && h.origin === hint.origin)) return memory;
   const added: MemoryHint = {
     id: nextId(memory, "h"),
     text,
     from: hint.from,
     ...(hint.key ? { key: hint.key } : {}),
+    ...(hint.origin !== undefined ? { origin: hint.origin } : {}),
     added: now,
   };
   return { ...memory, hints: [...memory.hints, added] };
+}
+
+/** The case a hint is for, in words. */
+export function hintCase(hint: { origin?: string }): string {
+  if (hint.origin === undefined) return "For every text";
+  return hint.origin ? `Only for text from ${hint.origin}` : "Only for pasted text";
 }
 
 /** Remove a hint or an example by id. */
@@ -285,14 +302,14 @@ function colorName(value: string): string | null {
   const [r, g, b] = c;
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
-  if (max - min < 24) return max < 70 ? null : max > 235 ? "white" : "grey";
+  if (max - min < 24) return max < 70 ? null : max > 235 ? "white" : "gray";
   if (r === max) return g > 150 && b < 120 ? "orange" : "red";
   if (g === max) return "green";
   return "blue";
 }
 
 /**
- * What stands out in a look, for people: "grey, italic", "bold, heading 2",
+ * What stands out in a look, for people: "gray, italic", "bold, heading 2",
  * "small". Leaves out what every paragraph has (normal weight, black, …).
  */
 export function lookSummary(look: SegmentLook): string {
@@ -463,26 +480,23 @@ export function memoryRuleSteps(draft: ImportDraft, memory: LibraryMemory): Memo
   const steps: MemoryRuleStep[] = [];
   const declared = new Set(draft.kinds.map((k) => k.id));
   for (const block of draft.blocks) {
-    const by = block.origin.kind.by;
-    if (by !== "reader" && by !== "model") continue;
     const at = locate(draft, block);
     if (!at) continue;
     const key = ruleKey(at.origin, at.segment.look, oneLine(at.segment.text));
     const example = key ? rules.get(key) : undefined;
     if (!example) continue;
-    const segs = [...new Set(draftBlockSegments(block))];
     const visible = draftBlockVisible(draft, block);
     const ops: ImportOp[] = [];
     if (example.right === EXCLUDE) {
-      if (visible) ops.push({ op: "setExcluded", segments: segs, excluded: true });
-    } else {
+      if (visible && mayDecide(draft, block, { leaveOut: true })) ops.push(...leaveOutOps(draft, [block.id], true));
+    } else if (mayDecide(draft, block, { kind: example.right })) {
       const kind = example.right;
       if (!isKindPreset(kind) && !declared.has(kind)) {
         if (!example.declare) continue;
         ops.push({ op: "declareKind", kind: example.declare });
         declared.add(kind);
       }
-      if (!visible) ops.push({ op: "setExcluded", segments: segs, excluded: false });
+      if (!visible) ops.push(...leaveOutOps(draft, [block.id], false));
       ops.push({ op: "setKind", target: { block: block.id }, kind });
     }
     if (ops.length > 0) steps.push({ block: block.id, example, ops });
@@ -507,7 +521,7 @@ export function withMemory(
   origin: string,
   max = 6,
 ): DecisionBatch {
-  const hints = memory.hints.map((h) => h.text);
+  const hints = memory.hints.filter((h) => h.origin === undefined || h.origin === origin).map((h) => h.text);
   let examples = batch.examples;
   if (batch.kind === "role") {
     const options = new Set(batch.options.map((o) => o.id));
@@ -551,7 +565,14 @@ function quote(text: string, max = 40): string {
   return `‘${oneLine(text, max)}’`;
 }
 
-export type MemorySuggestion = { key: string; text: string; count: number };
+/** `origin`: the only text the rule would apply to (see {@link MemoryHint}). */
+export type MemorySuggestion = { key: string; text: string; count: number; origin?: string };
+
+/** "Gray, italic lines like ‘x’" — the look is part of the case. */
+function linesLike(look: string, quotes: string[]): string {
+  const named = look ? `${look[0]!.toUpperCase()}${look.slice(1)} lines` : "Lines";
+  return `${named} like ${quotes.join(" and ")}`;
+}
 
 /** Corrections of the same kind this often make a hint suggestion. */
 export const SUGGEST_AFTER = 3;
@@ -570,14 +591,19 @@ export function hintSuggestions(memory: LibraryMemory): MemorySuggestion[] {
   const out: MemorySuggestion[] = [];
   for (const [key, list] of groups) {
     const texts = [...new Set(list.map((e) => e.text))];
-    if (texts.length < SUGGEST_AFTER || taken.has(key)) continue;
     const { wrong, right } = list[0]!;
+    if (texts.length < SUGGEST_AFTER || taken.has(key)) continue;
+    // One look and one origin make one rule already; a suggestion generalizes,
+    // and is limited to an origin only when all of them came from it.
+    const origins = new Set(list.map((e) => e.origin));
     const not = wrong === EXCLUDE ? "left out" : answerLabel(wrong);
-    out.push({
-      key,
-      text: `Lines like ${quote(texts[texts.length - 1]!)} and ${quote(texts[texts.length - 2]!)} are ${answerLabel(right)}, not ${not}.`,
-      count: list.length,
-    });
+    const looks = new Set(list.map((e) => lookSummary(e.look)));
+    const lines = linesLike(looks.size === 1 ? [...looks][0]! : "", [
+      quote(texts[texts.length - 1]!),
+      quote(texts[texts.length - 2]!),
+    ]);
+    const only = origins.size === 1 ? { origin: list[0]!.origin } : {};
+    out.push({ key, text: `${lines} are ${answerLabel(right)}, not ${not}.`, count: list.length, ...only });
   }
   return out;
 }
@@ -597,6 +623,12 @@ export function hintForChanges(
     const b = before.blocks.find((x) => x.id === block);
     return b ? draftBlockPlainText(before, b, main) : "";
   };
+  const origin = draftOrigin(before);
+  const lines = (block: string) => {
+    const b = before.blocks.find((x) => x.id === block);
+    const at = b && locate(before, b);
+    return linesLike(at ? lookSummary(at.segment.look) : "", [quote(text(block))]);
+  };
   for (const c of changes) {
     if (c.what !== "speaker" || !c.to) continue;
     const label = /^([^:\n]{1,40}):\s/u.exec(text(c.block))?.[1];
@@ -605,23 +637,26 @@ export function hintForChanges(
         key: `chat:prefix:${c.to}`,
         text: `A prefix like ‘${label}:’ names the speaker (${speakerDisplayLabel(c.to)}).`,
         count: 1,
+        origin,
       };
     }
   }
-  const excluded = changes.filter((c) => c.what === "excluded");
+  const excluded = changes.filter((c) => c.what === "excluded" && !isToneOrRepeat(text(c.block)));
   if (excluded.length > 0) {
     return {
       key: "chat:exclude",
-      text: `Lines like ${quote(text(excluded[0]!.block))} are not part of the prayer.`,
+      text: `${lines(excluded[0]!.block)} are not part of the prayer.`,
       count: excluded.length,
+      origin,
     };
   }
-  const kinds = changes.flatMap((c) => (c.what === "kind" ? [c] : []));
+  const kinds = changes.flatMap((c) => (c.what === "kind" && !isToneOrRepeat(text(c.block)) ? [c] : []));
   if (kinds.length > 0 && kinds.every((c) => c.to === kinds[0]!.to)) {
     return {
       key: `chat:kind:${kinds[0]!.to}`,
-      text: `Lines like ${quote(text(kinds[0]!.block))} are ${answerLabel(kinds[0]!.to)}.`,
+      text: `${lines(kinds[0]!.block)} are ${answerLabel(kinds[0]!.to)}.`,
       count: kinds.length,
+      origin,
     };
   }
   return null;

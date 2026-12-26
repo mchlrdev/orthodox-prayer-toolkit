@@ -28,13 +28,13 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import type { IdCollision } from "@orthodox-prayer-toolkit/core";
-import { shortcutLabel } from "../appCommands";
+import { shortcutLabel } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { useContextMenu, type ContextMenuItem } from "./ContextMenu";
-import type { LibraryEntry } from "../library";
+import type { LibraryEntry } from "@orthodox-prayer-toolkit/editor/library";
 import {
   recentLibraryLabel,
   type RecentLibrary,
-} from "../recentLibraries";
+} from "@orthodox-prayer-toolkit/editor/recentLibraries";
 
 type Props = {
   folderLabel: string | null;

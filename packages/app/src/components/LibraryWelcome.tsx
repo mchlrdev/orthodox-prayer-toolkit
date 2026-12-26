@@ -7,7 +7,7 @@ import {
 import {
   recentLibraryLabel,
   type RecentLibrary,
-} from "../recentLibraries";
+} from "@orthodox-prayer-toolkit/editor/recentLibraries";
 
 type Props = {
   recent: RecentLibrary[];

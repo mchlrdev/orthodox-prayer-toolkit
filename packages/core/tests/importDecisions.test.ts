@@ -5,6 +5,8 @@ import {
   decisionPrompts,
   decisionStep,
   draftBlockPlainText,
+  draftUncertainWords,
+  draftChecks,
   draftBlockVisible,
   firstDraftBatches,
   pageBreakJoinOps,
@@ -15,6 +17,7 @@ import {
   uncertainDecisions,
   type DecisionBatch,
   type ImportDraft,
+  type ImportOp,
 } from "../src/index.js";
 import { lineSplitOffsets } from "../src/importDecisions.js";
 
@@ -134,7 +137,7 @@ describe("first-draft Decisions", () => {
     expect(step).toBeNull();
   });
 
-  it("pairs by order are checked; a 'different' answer unpairs", () => {
+  it("pairs by order are checked; a 'different' answer marks the pair and parts nothing", () => {
     let d = draft();
     const added = applyImportOps(d, [
       { op: "addVariant", variant: { lang: "cu", variant: "standard" } },
@@ -145,9 +148,45 @@ describe("first-draft Decisions", () => {
     d = added.draft;
     const pair = firstDraftBatches(d).find((b) => b.kind === "pair")!;
     expect(pair.items.map((i) => i.block)).toEqual(["b1", "b2"]);
-    const step = decisionStep(d, pair, pair.items[1]!, [0.2, 0.8]);
-    expect(step?.ops).toEqual([{ op: "unpairVariant", block: "b2", variant: "v2" }]);
+    // Right pairs asked alone came out as "different" at up to 0.84.
+    expect(decisionStep(d, pair, pair.items[1]!, [0.16, 0.84])).toBeNull();
+    const step = decisionStep(d, pair, pair.items[1]!, [0.1, 0.9]);
+    expect(step?.ops).toEqual([{ op: "doubtPair", block: "b2", variant: "v2" }]);
     expect(decisionStep(d, pair, pair.items[0]!, [0.9, 0.1])).toBeNull();
+  });
+});
+
+describe("a third language", () => {
+  const ok = (d: ImportDraft, ops: Parameters<typeof applyImportOps>[1]) => {
+    const result = applyImportOps(d, ops);
+    if (!result.ok) throw new Error(result.error);
+    return result.draft;
+  };
+  const add = (d: ImportDraft, lang: string, key: string, id: string) =>
+    ok(d, [
+      { op: "addVariant", variant: { lang, variant: "standard" } },
+      { op: "addSource", source: readText("Тропарь\n\nГосподи помилуй", { id }), variant: key },
+      { op: "pairByOrder", variant: key },
+    ]);
+
+  it("is asked about by itself; earlier pairs and pairs changed by hand stay", () => {
+    let d = add(add(draft(), "cu", "v2", "s2"), "en", "v3", "s3");
+    const pairs = firstDraftBatches(d, "v3").filter((b) => b.kind === "pair");
+    expect(pairs.map((b) => b.pairWith)).toEqual(["v3"]);
+    expect(decisionStep(d, pairs[0]!, pairs[0]!.items[1]!, [0.1, 0.9])?.ops).toEqual([{ op: "doubtPair", block: "b2", variant: "v3" }]);
+    // All of them at the first sorting of a source with several columns.
+    expect(firstDraftBatches(d).filter((b) => b.kind === "pair").map((b) => b.pairWith)).toEqual(["v2", "v3"]);
+    // Parted and paired again by hand, with the same words: the pair is the user's.
+    d = ok(d, [{ op: "unpairVariant", block: "b2", variant: "v3" }]);
+    const lone = d.blocks.find((b) => b.content.v3 && !b.content.v1)!.id;
+    d = ok(d, [{ op: "pairVariant", block: "b2", variant: "v3", from: lone, hand: true }]);
+    d = ok(d, [{ op: "setKind", target: { block: "b2" }, kind: "annotation" }]);
+    expect(decisionStep(d, pairs[0]!, pairs[0]!.items[1]!, [0.2, 0.8])).toBeNull();
+    expect(firstDraftBatches(d, "v3").find((b) => b.kind === "pair")!.items.map((i) => i.block)).toEqual(["b1"]);
+    // The other language of that Block is asked about as before, and so is this one once it is another.
+    expect(firstDraftBatches(d, "v2").find((b) => b.kind === "pair")!.items.map((i) => i.block)).toEqual(["b1", "b2"]);
+    d = ok(d, [{ op: "removeVariant", variant: "v3" }]);
+    expect(d.blocks.find((b) => b.id === "b2")!.origin.paired).toBeUndefined();
   });
 });
 
@@ -217,5 +256,157 @@ describe("cutting and joining paragraphs by rule", () => {
       const print = pdf(segment("a", "und denen", 1), segment("b", "das Leben", 2, { group: "g2" }));
       expect(pageBreakJoinOps(print)).toEqual([]);
     });
+  });
+});
+
+describe("a speaker's label under a heading in one paragraph", () => {
+  it("is left out alone; the heading stays", () => {
+    const d = createImportDraft({ sources: [readText("Psalm 50\nPriester:\n\nHerr, erbarme dich.")], variant: { lang: "de", variant: "standard" } });
+    const result = applyImportOps(d, readerRuleOps(d));
+    if (!result.ok) throw new Error(result.error);
+    const shown = result.draft.blocks.filter((b) => draftBlockVisible(result.draft, b));
+    expect(shown.map((b) => draftBlockPlainText(result.draft, b, "v1"))).toEqual(["Psalm 50", "Herr, erbarme dich."]);
+    expect(shown[1]!.speaker).toBe("priest");
+  });
+});
+
+describe("confirming what was guessed", () => {
+  const scanned = (id: string, text: string, ...uncertain: Array<[number, number]>) => {
+    const source = readText(text, { id });
+    source.segments[0]!.uncertain = uncertain.map(([start, end]) => ({ start, end }));
+    return source;
+  };
+  const apply = (d: ImportDraft, ops: ImportOp[], by?: { by: "model"; confidence: number }) => {
+    const made = applyImportOps(d, ops, by);
+    if (!made.ok) throw new Error(made.error);
+    return made.draft;
+  };
+  const unsure = (d: ImportDraft) => uncertainDecisions(d.blocks[0]!).map((u) => u.what);
+  const marked = (d: ImportDraft, key = "v1") =>
+    d.blocks.flatMap((b) => draftUncertainWords(d, b, key).map((w) => draftBlockPlainText(d, b, key).slice(w.start, w.end)));
+  const guessed = () => {
+    const d = createImportDraft({ sources: [scanned("s", "Herr, erbarme dich.", [0, 4], [6, 13])], variant: { lang: "de", variant: "standard" } });
+    return apply(d, [{ op: "setKind", target: { block: "b1" }, kind: "verse" }, { op: "setSpeaker", block: "b1", speaker: "priest" }], { by: "model", confidence: 0.3 });
+  };
+
+  it("indexes each visible decision once and words by language", () => {
+    const d = guessed();
+    const checks = draftChecks(d);
+    expect(draftChecks(d)).toBe(checks);
+    expect(checks.blocks).toEqual(["b1"]);
+    expect(checks.byBlock.get("b1")?.words.get("v1")).toHaveLength(2);
+    expect(checks.words).toHaveLength(2);
+  });
+  it("takes the Kind, the speaker and each language's words one at a time", () => {
+    const d = guessed();
+    const kind = apply(d, [{ op: "confirm", block: "b1", what: "kind" }]);
+    expect([unsure(kind), marked(kind)]).toEqual([["speaker"], ["Herr", "erbarme"]]);
+    const speaker = apply(kind, [{ op: "confirm", block: "b1", what: "speaker" }]);
+    expect([unsure(speaker), marked(speaker), speaker.blocks[0]!.speaker]).toEqual([[], ["Herr", "erbarme"], "priest"]);
+    const words = draftUncertainWords(speaker, speaker.blocks[0]!, "v1");
+    const one = apply(speaker, [{ op: "confirmWords", words: [words[1]!.word] }]);
+    expect(marked(one)).toEqual(["Herr"]);
+    expect(marked(apply(one, [{ op: "confirmWords", words: [words[0]!.word] }]))).toEqual([]);
+    expect(applyImportOps(one, [{ op: "confirmWords", words: ["s-9@0"] }]).ok).toBe(false);
+  });
+
+  it("never counts text that comes in later as checked", () => {
+    let d = guessed();
+    d = apply(d, [{ op: "confirmWords", words: draftUncertainWords(d, d.blocks[0]!, "v1").map((w) => w.word) }]);
+    d = apply(d, [
+      { op: "addVariant", variant: { lang: "el", variant: "standard" } },
+      { op: "addSource", source: scanned("t", "Kyrie eleison.", [0, 5]), variant: "v2" },
+      { op: "pairByOrder", variant: "v2" },
+    ]);
+    expect([marked(d), marked(d, "v2")]).toEqual([[], ["Kyrie"]]);
+  });
+
+  it("asks again about what a draft of before marks as confirmed", () => {
+    const d = guessed();
+    const old = { ...d, blocks: d.blocks.map((b) => ({ ...b, origin: { ...b.origin, checked: true } })) };
+    expect(marked(old)).toEqual(["Herr", "erbarme"]);
+  });
+});
+
+describe("an answer and what someone decided", () => {
+  const start = (...paragraphs: string[]) =>
+    createImportDraft({
+      sources: [readText(paragraphs.join("\n\n"), { id: "s1" })],
+      variant: { lang: "de", variant: "standard", title: "Test", license: "CC0", source: "x" },
+    });
+  const on = (d: ImportDraft, ops: ImportOp[]): ImportDraft => {
+    const made = applyImportOps(d, ops);
+    if (!made.ok) throw new Error(made.error);
+    return made.draft;
+  };
+  /** The draft after the model answered `choice`, asked of `asked`, when it is `now`. */
+  const answered = (asked: ImportDraft, now: ImportDraft, kind: "role" | "prefix", choice: string): ImportDraft => {
+    let batch = firstDraftBatches(asked).find((b) => b.kind === kind)!;
+    if (choice === "priest") batch = speakerBatch(batch, batch.items)!;
+    const item = batch.items[0]!;
+    const step = decisionStep(now, batch, item, batch.options.map((o) => (o.id === choice ? 0.9 : 0.05)));
+    if (!step) return now;
+    const made = applyImportOps(now, step.ops, step.origin);
+    return made.ok ? made.draft : now;
+  };
+  const block = (d: ImportDraft) => d.blocks[0]!;
+
+  it("keeps a label line the user made a heading", () => {
+    const d = start("Priester:", "Amen.");
+    const mine = on(d, [{ op: "setKind", target: { block: "b1" }, kind: "heading" }]);
+    expect(readerRuleOps(mine)).toEqual([]);
+  });
+
+  it("keeps a speaker given by hand, whatever Kind the answer says", () => {
+    const asked = start("Herr, erbarme dich.");
+    const mine = on(asked, [{ op: "setSpeaker", block: block(asked).id, speaker: "deacon" }]);
+    for (const kind of ["heading", "annotation"]) {
+      expect(block(answered(asked, mine, "role", kind)).speaker).toBe("deacon");
+    }
+  });
+
+  it("gives no speaker where the user took it away", () => {
+    const asked = start("Soloist: Amen");
+    const given = on(asked, [{ op: "setSpeaker", block: block(asked).id, speaker: "deacon" }]);
+    const none = on(given, [{ op: "setSpeaker", block: block(asked).id, speaker: null }]);
+    const after = answered(asked, none, "prefix", "priest");
+    expect([block(after).speaker, draftBlockPlainText(after, block(after), "v1")]).toEqual([undefined, "Soloist: Amen"]);
+  });
+
+  it("keeps a Heading given by hand when the label is read as a note or a heading of its own", () => {
+    const asked = start("Rubrik: dreimal");
+    const mine = on(asked, [{ op: "setKind", target: { block: block(asked).id }, kind: "heading" }]);
+    for (const choice of ["note", "heading"]) {
+      const after = answered(asked, mine, "prefix", choice);
+      expect([after.blocks.length, block(after).kind]).toEqual([1, "heading"]);
+    }
+  });
+
+  it("cuts a label where it is now, not where it was", () => {
+    const asked = start("Soloist:  Amen");
+    const id = block(asked).id;
+    const one = on(asked, [{ op: "removeText", block: id, variant: "v1", start: 8, end: 9 }]);
+    const after = answered(asked, one, "prefix", "priest");
+    expect([block(after).speaker, draftBlockPlainText(after, block(after), "v1")]).toEqual(["priest", "Amen"]);
+    const heading = answered(asked, one, "prefix", "heading");
+    expect(heading.blocks.map((b) => draftBlockPlainText(heading, b, "v1"))).toEqual(["Soloist", "Amen"]);
+    // The label gone: the answer is about nothing.
+    const gone = on(asked, [{ op: "removeText", block: id, variant: "v1", start: 7, end: 8 }]);
+    expect(answered(asked, gone, "prefix", "priest")).toBe(gone);
+  });
+});
+
+describe("pair questions", () => {
+  it("asks each pair on its own, so that no answer before it can lead the next", () => {
+    const prompts = decisionPrompts({
+      kind: "pair",
+      variant: "de",
+      pairWith: "en",
+      question: "Same passage?",
+      options: [{ id: "same", label: "same" }, { id: "different", label: "different" }],
+      items: [{ block: "b1", text: "Amen. || Amen." }, { block: "b2", text: "Herr. || Lord." }],
+    }, 40);
+    expect(prompts.map((p) => [p.first, p.count])).toEqual([[0, 1], [1, 1]]);
+    expect(prompts[1]!.user).toContain("Items:\n1. Herr. || Lord.");
   });
 });

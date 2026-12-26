@@ -22,6 +22,8 @@
   },
   "packageManager": "pnpm@11.15.1",
   "devDependencies": {
+    "@orthodox-prayer-toolkit/editor": "workspace:*",
+    "@orthodox-prayer-toolkit/import": "workspace:*",
     "bumpp": "^12.2.0"
   }
 }

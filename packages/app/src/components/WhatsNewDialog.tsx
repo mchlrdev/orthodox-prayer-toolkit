@@ -1,5 +1,5 @@
 import { Button, Group, Modal, Stack, Text } from "@mantine/core";
-import type { ReleaseNotesEntry } from "../releaseNotes";
+import type { ReleaseNotesEntry } from "@orthodox-prayer-toolkit/editor/releaseNotes";
 
 type Props = {
   opened: boolean;

@@ -9,6 +9,7 @@ import {
   draftCorrections,
   emptyMemory,
   firstDraftBatches,
+  hintCase,
   hintForChanges,
   hintSuggestions,
   learnCorrections,
@@ -67,7 +68,7 @@ function modelDraft(source?: Source): ImportDraft {
 
 describe("Library memory", () => {
   it("says what stands out in a look", () => {
-    expect(lookSummary({ tag: "p", weight: "normal", style: "italic", size: "16px", color: "rgb(136, 136, 136)", align: "start" })).toBe("grey, italic");
+    expect(lookSummary({ tag: "p", weight: "normal", style: "italic", size: "16px", color: "rgb(136, 136, 136)", align: "start" })).toBe("gray, italic");
     expect(lookSummary({ tag: "h2", weight: "bold", color: "#8B2942" })).toBe("red, bold, heading 2");
     expect(lookSummary({ size: 8, color: "#000000" })).toBe("small");
   });
@@ -187,16 +188,29 @@ describe("Library memory", () => {
       if (i === 1) expect(hintSuggestions(memory)).toEqual([]);
     }
     const [suggestion] = hintSuggestions(memory);
+    // Seen on three sites: the rule says so, and names the look they share.
     expect(suggestion).toEqual({
       key: "role:subheading>annotation",
-      text: "Lines like ‘Stehend.’ and ‘Zwölfmal.’ are Annotation, not Subheading.",
+      text: "Gray, italic lines like ‘Stehend.’ and ‘Zwölfmal.’ are Annotation, not Subheading.",
       count: 3,
     });
+    expect(hintCase(suggestion!)).toBe("For every text");
     expect(hintSuggestions(dismissMemorySuggestion(memory, suggestion!.key))).toEqual([]);
     const accepted = addMemoryHint(memory, { text: suggestion!.text, from: "suggestion", key: suggestion!.key }, NOW);
     expect(hintSuggestions(accepted)).toEqual([]);
     expect(accepted.hints[0]).toMatchObject({ id: "h1", from: "suggestion" });
     expect(removeMemoryEntry(accepted, "h1").hints).toEqual([]);
+  });
+
+  it("never offers a rule for a tone or a repeat mark", () => {
+    for (const line of ["Ton 4", "(3x) Herr, erbarme dich.", "Glas 6", "Thrice the hymn"]) {
+      const draft = createImportDraft({
+        sources: [{ id: "s1", format: "text", name: "Pasted text", segments: [{ id: "s1-1", text: line, look: {} }] }],
+        variant: { lang: "de", variant: "standard" },
+      });
+      const after = run(draft, [{ op: "setKind", target: { block: "b1" }, kind: "annotation" }], "model");
+      expect(hintForChanges(draft, draftChanges(draft, after))).toBeNull();
+    }
   });
 
   it("suggests a hint from a Chat pane answer", () => {
@@ -214,7 +228,23 @@ describe("Library memory", () => {
       key: "chat:prefix:priest",
       text: "A prefix like ‘Priester:’ names the speaker (Priest).",
       count: 1,
+      origin: "",
     });
+  });
+
+  it("keeps a rule from one origin to that origin", () => {
+    const kept = addMemoryHint(
+      emptyMemory(),
+      { text: "Small lines like ‘(dreimal)’ are not part of the prayer.", from: "suggestion", origin: "site.de" },
+      NOW,
+    );
+    expect(hintCase(kept.hints[0]!)).toBe("Only for text from site.de");
+    expect(hintCase({ origin: "" })).toBe("Only for pasted text");
+    expect(hintCase({})).toBe("For every text");
+    const role = firstDraftBatches(draftOf())[0]!;
+    expect(withMemory(role, kept, "site.de").hints).toHaveLength(1);
+    expect(withMemory(role, kept, "other.de")).toBe(role);
+    expect(sanitizeMemory(JSON.parse(memoryFileText(kept)))).toEqual({ memory: kept, errors: [] });
   });
 
   it("reads the file without destroying it on errors", () => {

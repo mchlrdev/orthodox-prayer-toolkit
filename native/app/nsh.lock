@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "agent-server",
+      "version": "0.1.0",
+      "path": "ext/agent-server",
+      "module": "agent-server"
+    },
+    {
+      "name": "prayer-editor",
+      "version": "0.1.0",
+      "path": "ext/prayer-editor",
+      "module": "prayer-editor"
+    },
+    {
+      "name": "toolkit-import",
+      "version": "0.1.0",
+      "path": "ext/toolkit-import",
+      "module": "toolkit-import"
+    },
+    {
+      "name": "toolkit-native",
+      "version": "0.1.0",
+      "path": "ext/toolkit-native",
+      "module": "toolkit-native"
+    }
+  ]
+}

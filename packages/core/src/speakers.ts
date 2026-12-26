@@ -40,9 +40,20 @@ const PRESET_NAMES: Record<string, Record<SpeakerPreset, string>> = {
  */
 export function presetSpeakerName(id: string, lang: string): string | undefined {
   if (!isSpeakerPreset(id)) return undefined;
-  const base = lang.trim().toLowerCase().split(/[-_]/)[0] ?? "";
-  return PRESET_NAMES[base]?.[id];
+  return PRESET_NAMES[baseLang(lang)]?.[id];
 }
+
+/** One letter or two, telling the presets of a language apart (Cantor, Choir). */
+const PRESET_SHORTS: Record<string, Record<SpeakerPreset, string>> = {
+  de: { bishop: "B", priest: "P", deacon: "D", reader: "L", cantor: "K", choir: "Ch", people: "V", all: "A" },
+  en: { bishop: "B", priest: "P", deacon: "D", reader: "R", cantor: "Ca", choir: "Ch", people: "Pe", all: "A" },
+  ru: { bishop: "А", priest: "И", deacon: "Д", reader: "Ч", cantor: "П", choir: "Х", people: "Л", all: "В" },
+  cu: { bishop: "А", priest: "Ї", deacon: "Д", reader: "Ч", cantor: "П", choir: "Ли", people: "Лю", all: "В" },
+  el: { bishop: "Ἀρ", priest: "Ἱ", deacon: "Δ", reader: "Ἀν", cantor: "Ψ", choir: "Χ", people: "Λ", all: "Π" },
+  ro: { bishop: "E", priest: "P", deacon: "D", reader: "Ci", cantor: "Câ", choir: "Co", people: "Po", all: "T" },
+};
+
+const baseLang = (lang: string): string => lang.trim().toLowerCase().split(/[-_]/)[0] ?? "";
 
 export function isSpeakerPreset(id: string): id is SpeakerPreset {
   return (SPEAKER_PRESETS as readonly string[]).includes(id);
@@ -210,9 +221,11 @@ function englishFallbackLabel(
 
 /**
  * Printed label of a speaker in a variant.
- * name: this variant, else the English variant, else {@link speakerDisplayLabel}(id).
- * short: this variant's short / first letter of its name, else English short /
- * first letter of English name, else first letter of the resolved name.
+ * name: this variant's, else the preset's name in its language, else the
+ * English variant's, else {@link speakerDisplayLabel}(id).
+ * short: this variant's short, else what belongs to the name found that way
+ * (a preset's own name has a short that tells it apart, any other its first
+ * letter).
  */
 export function resolveSpeakerLabel(
   prayer: Prayer,
@@ -221,13 +234,17 @@ export function resolveSpeakerLabel(
   form: "name" | "short",
 ): string {
   const here = labelOf(prayer, ref, id);
+  const preset = presetSpeakerName(id, ref.lang);
   const en = englishFallbackLabel(prayer, ref, id);
-  const name = here?.name || en?.name || speakerDisplayLabel(id);
+  const name = here?.name || preset || en?.name || speakerDisplayLabel(id);
   if (form === "name") return name;
   if (here?.short) return here.short;
+  // A language without a list, and the id's own name: the English short.
+  const lang = preset ? baseLang(ref.lang) : "en";
+  const usual = isSpeakerPreset(id) && (preset ? name === preset : !here?.name && !en?.name);
+  if (usual) return PRESET_SHORTS[lang]![id as SpeakerPreset];
   if (here?.name) return firstLetter(here.name);
   if (en?.short) return en.short;
-  if (en?.name) return firstLetter(en.name);
   return firstLetter(name);
 }
 

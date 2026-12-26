@@ -5,7 +5,7 @@ import {
   type Prayer,
   type VariantMeta,
 } from "@orthodox-prayer-toolkit/core";
-import { patchVariantMeta } from "../prayerEdit";
+import { patchVariantMeta } from "@orthodox-prayer-toolkit/editor/prayerEdit";
 import { PrayerBasicsFields } from "./PrayerBasicsFields";
 import { VariantMetaFields } from "./VariantMetaFields";
 

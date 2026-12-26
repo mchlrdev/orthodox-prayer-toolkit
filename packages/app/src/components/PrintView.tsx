@@ -55,10 +55,10 @@ import {
 import type { TypesetCompileResult } from "../../electron/preload";
 import { getToolkitApi } from "../api";
 import { groupLineBoxes } from "../lineBoxes";
-import { flushPendingEdits } from "../appCommands";
+import { flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { printKindStyles, reusePrintStyles } from "../print/printKindStyles";
 import { RowPlacer, type RowStyle } from "../print/rowPlacer";
-import type { CoverSide, PrayerLayoutState } from "../usePrayerLayout";
+import type { CoverSide, PrayerLayoutState } from "@orthodox-prayer-toolkit/editor/usePrayerLayout";
 import { PRINT_IMAGE_ACCEPT, readPrintImage } from "../printImages";
 import { libraryFontsReady } from "../printFonts";
 import { InlineEditor, type InlineEditorHandle } from "./InlineEditor";
@@ -1312,7 +1312,7 @@ export function PrintView({
       });
     }
     for (const id of book.orphans) {
-      out.push({ key: `orphan:${id}`, text: "An insert lost its Block", onPick: () => selectInsert(id) });
+      out.push({ key: `orphan:${id}`, text: "An insert lost its block", onPick: () => selectInsert(id) });
     }
     if (coverTitleHidden(layout, title)) {
       out.push({ key: "cover-title", text: "Cover title is hard to read", onPick: () => select({ type: "cover", side: "front" }, true) });

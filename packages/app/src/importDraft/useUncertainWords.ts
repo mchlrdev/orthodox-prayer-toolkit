@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useState, type RefObject } from "react";
 import { draftUncertainWords, type ImportDraft } from "@orthodox-prayer-toolkit/core";
-import { cssHighlightsSupported } from "../findReplace/highlights";
-import { createRangeFromOffsets } from "../inlineDom";
+import { cssHighlightsSupported } from "@orthodox-prayer-toolkit/editor/findReplace/highlights";
+import { createRangeFromOffsets } from "@orthodox-prayer-toolkit/editor/inlineDom";
 
 const HIGHLIGHT = "ocr-uncertain";
 

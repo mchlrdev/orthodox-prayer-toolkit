@@ -1,0 +1,51 @@
+#!/usr/bin/python3
+"""The reader, for tests that need a step to be slow or a scan to read given
+words. The real one (prayer-reader.real beside it) does the work, but a job
+that names "held" first waits for the file `go` here ("held-later": `go-later`); and a picture that starts
+with STANDIN is not recognised: its other lines are the answer, a word behind
+"?" read with low confidence."""
+import json, os, subprocess, sys, time
+
+here = os.path.dirname(os.path.abspath(__file__))
+line = sys.stdin.buffer.readline()
+request = json.loads(line)
+if b"held" in line.lower():
+    end = time.time() + 30
+    gate = "go-later" if b"held-later" in line.lower() else "go"
+    while not os.path.exists(os.path.join(here, gate)) and time.time() < end:
+        time.sleep(0.05)
+
+
+def box(x0, y0, x1, y1):
+    return {"x0": x0, "y0": y0, "x1": x1, "y1": y1}
+
+
+def read(text, row):
+    words, x, top = [], 100, 100 + row * 120
+    for word in text.split():
+        unsure, word = word.startswith("?"), word.lstrip("?")
+        words.append({"text": word, "bbox": box(x, top, x + 30 * len(word), top + 50), "confidence": 40 if unsure else 96})
+        x += 30 * len(word) + 30
+    return {
+        "text": " ".join(w["text"] for w in words),
+        "bbox": box(100, top, x, top + 50),
+        "baseline": box(100, top + 50, x, top + 50),
+        "rowHeight": 40,
+        "confidence": sum(w["confidence"] for w in words) / len(words),
+        "words": words,
+    }
+
+
+if request.get("job") == "scanImage":
+    with open(request["file"], "rb") as file:
+        data = file.read()
+    if data.startswith(b"STANDIN"):
+        lines = [l for l in data.decode().splitlines()[1:] if l.strip()]
+        result = {"image": request["file"], "width": 1200, "height": 1600, "lines": [read(l, i) for i, l in enumerate(lines)]}
+        print(json.dumps({"type": "done", "result": result}, separators=(",", ":")), flush=True)
+        sys.exit(0)
+
+real = subprocess.Popen([os.path.join(here, "prayer-reader.real")], stdin=subprocess.PIPE)
+real.stdin.write(line)
+real.stdin.flush()
+sys.exit(real.wait())

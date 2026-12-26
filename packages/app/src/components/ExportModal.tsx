@@ -33,20 +33,20 @@ import {
 import {
   pickExportParallelColumns,
   pickExportVariant,
-} from "../session/exportPick";
-import { resolveExportPrefixStem } from "../session/layoutPrefix";
+} from "@orthodox-prayer-toolkit/editor/session/exportPick";
+import { resolveExportPrefixStem } from "@orthodox-prayer-toolkit/editor/session/layoutPrefix";
 import {
   presetFromSeparator,
   prayerHasSpeakers,
   separatorFromPreset,
   type SeparatorPreset,
-} from "../session/exportPrayerVariant";
+} from "@orthodox-prayer-toolkit/editor/session/exportPrayerVariant";
 import type {
   ExportFormat,
   HtmlExportRequest,
   LayoutExportRequest,
   ParallelExportRequest,
-} from "../session/exportPrayerVariant";
+} from "@orthodox-prayer-toolkit/editor/session/exportPrayerVariant";
 import {
   exportPrefsPatchFromForm,
   isExportFormat,
@@ -57,14 +57,14 @@ import {
   type ParallelSpeakerPlacement,
   type SpeakerForm,
   type SpeakerPlacement,
-} from "../exportPrefs";
+} from "@orthodox-prayer-toolkit/editor/exportPrefs";
 import {
   parseVariantKey,
   sameVariant,
   variantKey,
   variantLabel,
   type ActiveVariant,
-} from "../variant";
+} from "@orthodox-prayer-toolkit/editor/variant";
 
 export type { ExportFormat };
 
@@ -436,10 +436,7 @@ export function ExportModal({
 
   const speakersSection = showSpeakers ? (
     <Stack gap="sm">
-      <Text size="xs" fw={600} c="dimmed" tt="uppercase">
-        Speakers
-      </Text>
-      <Input.Wrapper label="Placement">
+      <Input.Wrapper label="Speakers">
         {format === "docx-parallel" ? (
           <SegmentedControl
             fullWidth

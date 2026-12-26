@@ -1,5 +1,8 @@
 import type { DecisionPrompt } from "@orthodox-prayer-toolkit/core";
+import type { GenerateRequest, ModelJobMessage } from "@orthodox-prayer-toolkit/import/host";
 import type { ModelDevice } from "./modelDevice";
+
+export type { GenerateRequest, ModelJobMessage };
 import { createDecider, probeDevice, type Decider } from "./modelRuntime";
 
 /**
@@ -8,26 +11,11 @@ import { createDecider, probeDevice, type Decider } from "./modelRuntime";
  * main process. One job runs at a time.
  */
 
-export type GenerateRequest = {
-  system: string;
-  user: string;
-  maxTokens?: number;
-  /** JSON schema the answer must follow (a grammar holds the model to it). */
-  json?: object;
-};
-
 export type ModelWorkerRequest =
   | { type: "decide"; job: number; modelPath: string; prompt: DecisionPrompt }
   | { type: "generate"; job: number; modelPath: string; request: GenerateRequest }
   | { type: "probe"; modelPath: string }
   | { type: "cancel"; job: number };
-
-/** Answer to a running job. */
-export type ModelJobMessage =
-  | { type: "item"; job: number; index: number; probabilities: number[] }
-  | { type: "text"; job: number; text: string }
-  | { type: "done"; job: number; text?: string }
-  | { type: "error"; job: number; message: string };
 
 /** `device`: the model loaded, or the answer to a probe (null when it failed). */
 export type ModelWorkerMessage = ModelJobMessage | { type: "device"; device: ModelDevice | null };

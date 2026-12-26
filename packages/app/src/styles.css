@@ -2922,12 +2922,6 @@ body,
 }
 
 .scan-file-info,
-.scan-note {
-  font-size: 11px;
-  line-height: 15px;
-  color: var(--opt-text-secondary);
-}
-
 .scan-langs {
   display: flex;
   flex-direction: column;
@@ -4523,7 +4517,7 @@ body,
   transition: background-color 140ms ease;
 }
 
-/* The editor's dot for a Block with issues, moved out by the room above. */
+/* No dot on the pages: a marked Block keeps the hover plate of the others. */
 .print-editor .inline-block[data-indicate="true"]::before {
   width: auto;
   height: auto;
@@ -4532,19 +4526,6 @@ body,
   border-radius: 10px;
   background: transparent;
   z-index: -1;
-}
-
-.print-editor .inline-block[data-indicate="true"]::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  width: 8px;
-  height: 8px;
-  top: 0.45em;
-  left: -20px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--opt-accent) 50%, transparent);
-  pointer-events: none;
 }
 
 .print-editor .inline-block-chrome {

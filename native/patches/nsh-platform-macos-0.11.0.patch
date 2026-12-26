@@ -1,0 +1,304 @@
+Toolkit patch for nsh-platform-macos 0.11.0 (Apache-2.0), applied by native/app/scripts/prepare-nsh.mjs.
+1. The display link runs at 120 Hz, but the window server showed scrolling at 60 Hz: a 1x1 layer
+   animates with that rate for as long as the link runs (rate_hint.rs, surface.rs).
+2. A view whose testID starts with "ahead:" is drawn out of sight too, so a scroll meets text
+   that is drawn already (mount.rs, view.rs).
+3. A scroll going on moves to another scroll view once the pointer is over it, instead of after a
+   pause (input.rs).
+See docs/development.md.
+
+diff -ruN a/src/input.rs b/src/input.rs
+--- a/src/input.rs	2026-12-24 09:57:24
++++ b/src/input.rs	2026-12-24 09:57:34
+@@ -4722,7 +4722,8 @@
+     // under the pointer does not take it over, and the view reaching its
+     // edge does not hand the rest to an outer one.
+     let horizontal = dx.abs() > dy.abs();
+-    let latched = active_latch(input, &event_root(surface), horizontal, time);
++    let latched = active_latch(input, &event_root(surface), horizontal, time)
++        .filter(|view| !left_for_another(surface, view, x, y));
+     let Some(view) = latched.or_else(|| scroll_target(surface, x, y, dx, dy)) else {
+         input.latch.borrow_mut().take();
+         return;
+@@ -4733,6 +4734,19 @@
+     crate::scroll::wheel(surface, &view, dx, dy, notched, time);
+ }
+ 
++/// Whether the pointer at `(x, y)` left `view` for another scroll view: a
++/// scroll going on goes there at once instead of waiting for a pause. Over
++/// what floats above `view` and scrolls nothing (a toolbar) it stays.
++fn left_for_another(surface: &Surface, view: &NshView, x: f32, y: f32) -> bool {
++    pick(&event_root(surface), x, y).is_some_and(|hit| {
++        let chain = chain(&hit.view);
++        !chain.contains(view)
++            && chain
++                .iter()
++                .any(|v| v.kind() == ViewKind::Scroll && crate::scroll::movable(v))
++    })
++}
++
+ fn new_wheel(view: Option<NshView>, time: f64) -> Wheel {
+     Wheel {
+         view,
+@@ -4804,6 +4818,17 @@
+         }
+         if dx == 0.0 && dy == 0.0 {
+             return;
++        }
++        // A mouse with a touch surface moves while its gesture goes on.
++        let left = input
++            .wheel
++            .borrow()
++            .as_ref()
++            .and_then(|w| w.view.clone())
++            .filter(|view| left_for_another(surface, view, x, y));
++        if let Some(view) = left {
++            crate::scroll::wheel_end(surface, &view, crate::scroll::Offset::default(), time);
++            *input.wheel.borrow_mut() = Some(new_wheel(None, time));
+         }
+         // After resting fingers the scroll goes where it points: the held
+         // view keeps it only if it scrolls that way.
+diff -ruN a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs	2026-12-24 09:57:24
++++ b/src/lib.rs	2026-12-24 09:57:24
+@@ -57,6 +57,7 @@
+ mod picker;
+ mod popup;
+ mod presenting;
++mod rate_hint;
+ mod screen_color;
+ mod scroll;
+ mod selectable_view;
+diff -ruN a/src/mount.rs b/src/mount.rs
+--- a/src/mount.rs	2026-12-24 09:57:24
++++ b/src/mount.rs	2026-12-24 09:57:24
+@@ -208,7 +208,8 @@
+ 
+     /// Draws `view`'s `damage` now if it is `shown`, else when it shows.
+     fn draw_or_wait(&self, view: &NshView, damage: Damage, shown: bool) {
+-        if shown {
++        // Toolkit patch: a view drawn ahead is ready when a scroll reaches it.
++        if shown || view.draws_ahead() {
+             match damage {
+                 Damage::Rect(r) => view.redraw_rect(r),
+                 _ => view.redraw(),
+diff -ruN a/src/rate_hint.rs b/src/rate_hint.rs
+--- a/src/rate_hint.rs	1970-01-01 01:00:00
++++ b/src/rate_hint.rs	2026-12-24 09:57:24
+@@ -0,0 +1,86 @@
++//! Toolkit patch: tells Core Animation the frame rate the display link runs at.
++//!
++//! The link fires at 120 Hz on a ProMotion screen, but plain layer commits carry no rate and the
++//! render server often keeps showing the window at 60 Hz: every second frame of a scroll stands.
++//! An animation does carry one, so a 1x1 layer animates, unseen, for as long as the link runs.
++
++use std::cell::Cell;
++
++use objc2::rc::Retained;
++use objc2_core_foundation::{CGPoint, CGRect, CGSize};
++use objc2_core_graphics::CGColor;
++use objc2_foundation::{NSNumber, ns_string};
++use objc2_quartz_core::{CABasicAnimation, CAFrameRateRange, CALayer, CAMediaTiming};
++
++use crate::{surface::quiet, view::NshView};
++
++pub(crate) struct RateHint {
++    dot: Retained<CALayer>,
++    /// The root's layer, which holds the dot while the link runs.
++    under: Option<Retained<CALayer>>,
++    rate: Cell<f32>,
++    running: Cell<bool>,
++}
++
++impl RateHint {
++    pub(crate) fn new(root: &NshView) -> Self {
++        let dot = CALayer::new();
++        dot.setFrame(CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(1.0, 1.0)));
++        dot.setBackgroundColor(Some(&CGColor::new_srgb(0.0, 0.0, 0.0, 1.0)));
++        Self {
++            dot,
++            under: root.ns().layer(),
++            rate: Cell::new(0.0),
++            running: Cell::new(false),
++        }
++    }
++
++    /// The rate the link now asks for.
++    pub(crate) fn ask(&self, range: CAFrameRateRange) {
++        if self.rate.replace(range.preferred) != range.preferred && self.running.get() {
++            self.animate();
++        }
++    }
++
++    /// Follows the link: hinting while it runs, gone while it is paused.
++    pub(crate) fn run(&self, running: bool) {
++        if self.running.replace(running) == running {
++            return;
++        }
++        if running {
++            self.animate();
++        } else {
++            quiet(|| self.dot.removeFromSuperlayer());
++        }
++    }
++
++    fn animate(&self) {
++        let Some(under) = &self.under else { return };
++        let rate = self.rate.get();
++        let animation = CABasicAnimation::animationWithKeyPath(Some(ns_string!("opacity")));
++        // SAFETY: numbers, valid `opacity` values.
++        unsafe {
++            animation.setFromValue(Some(&NSNumber::new_f64(0.01)));
++            animation.setToValue(Some(&NSNumber::new_f64(0.02)));
++        }
++        animation.setDuration(1.0);
++        animation.setRepeatCount(f32::INFINITY);
++        animation.setPreferredFrameRateRange(CAFrameRateRange {
++            minimum: rate,
++            maximum: rate,
++            preferred: rate,
++        });
++        quiet(|| {
++            under.addSublayer(&self.dot);
++            // The same key: a new rate replaces the old hint.
++            self.dot
++                .addAnimation_forKey(&animation, Some(ns_string!("nsh-rate-hint")));
++        });
++    }
++}
++
++impl Drop for RateHint {
++    fn drop(&mut self) {
++        self.run(false);
++    }
++}
+diff -ruN a/src/surface.rs b/src/surface.rs
+--- a/src/surface.rs	2026-12-24 09:57:24
++++ b/src/surface.rs	2026-12-24 09:57:24
+@@ -63,7 +63,10 @@
+ use objc2_quartz_core::{CADisplayLink, CATransaction};
+ use rustc_hash::FxHashMap;
+ 
+-use crate::{animation::UiAnimation, mount::Mounter, text::CoreTextEngine, view::NshView};
++use crate::{
++    animation::UiAnimation, mount::Mounter, rate_hint::RateHint, text::CoreTextEngine,
++    view::NshView,
++};
+ 
+ /// What the engine thread sends the main thread.
+ enum Message {
+@@ -338,8 +341,22 @@
+ struct DisplayLink {
+     link: Retained<CADisplayLink>,
+     root: NshView,
++    /// Toolkit patch: the render server told the link's rate ([`RateHint`]).
++    hint: RateHint,
+ }
+ 
++impl DisplayLink {
++    fn set_range(&self, range: objc2_quartz_core::CAFrameRateRange) {
++        self.link.setPreferredFrameRateRange(range);
++        self.hint.ask(range);
++    }
++
++    fn set_paused(&self, paused: bool) {
++        self.link.setPaused(paused);
++        self.hint.run(!paused);
++    }
++}
++
+ /// Called when the app reports a fatal error (development hosts show it).
+ pub(crate) type ErrorHandler = Box<dyn Fn(&str)>;
+ 
+@@ -1569,7 +1586,7 @@
+             }
+             if self.perf.borrow().is_none() {
+                 if let Some(link) = self.link.borrow().as_ref() {
+-                    link.link.setPaused(true);
++                    link.set_paused(true);
+                 }
+                 return;
+             }
+@@ -1587,9 +1604,8 @@
+                 // The window may have moved to another screen meanwhile.
+                 self.capped_frames.set((0, 0.0));
+                 self.link_rate.set(self.frame_rate());
+-                link.link
+-                    .setPreferredFrameRateRange(self.frame_rate_range(&link.root));
+-                link.link.setPaused(false);
++                link.set_range(self.frame_rate_range(&link.root));
++                link.set_paused(false);
+             } else {
+                 // What starts now may want more frames than what runs;
+                 // only a full frame lowers the rate (`ticked`).
+@@ -1619,7 +1635,7 @@
+         };
+         self.capped_frames.set((0, 0.0));
+         self.link_rate.set(self.frame_rate());
+-        link.setPreferredFrameRateRange(self.frame_rate_range(&root));
++        let range = self.frame_rate_range(&root);
+         // SAFETY: the main run loop exists while the app runs.
+         unsafe {
+             link.addToRunLoop_forMode(
+@@ -1627,7 +1643,11 @@
+                 objc2_foundation::NSRunLoopCommonModes,
+             )
+         };
+-        *self.link.borrow_mut() = Some(DisplayLink { link, root });
++        let hint = RateHint::new(&root);
++        let link = DisplayLink { link, root, hint };
++        link.set_range(range);
++        link.set_paused(false);
++        *self.link.borrow_mut() = Some(link);
+     }
+ 
+     /// A window of the surface showed, hid, closed, was minimized, covered
+@@ -1711,8 +1731,7 @@
+         };
+         if changed {
+             self.link_rate.set(rate);
+-            link.link
+-                .setPreferredFrameRateRange(self.frame_rate_range(&link.root));
++            link.set_range(self.frame_rate_range(&link.root));
+         }
+     }
+ 
+@@ -1745,8 +1764,7 @@
+     /// 60 Hz on a 120 Hz one.
+     fn follow_screen(&self, link: &DisplayLink) {
+         if self.screen_max(&link.root) != self.link_screen_max.get() {
+-            link.link
+-                .setPreferredFrameRateRange(self.frame_rate_range(&link.root));
++            link.set_range(self.frame_rate_range(&link.root));
+         }
+     }
+ 
+@@ -1909,7 +1927,7 @@
+             return;
+         };
+         if !self.wants_frames() && self.perf.borrow().is_none() {
+-            current.link.setPaused(true);
++            current.set_paused(true);
+         } else {
+             self.follow_screen(current);
+             self.update_frame_rate(current, false);
+diff -ruN a/src/view.rs b/src/view.rs
+--- a/src/view.rs	2026-12-24 09:57:24
++++ b/src/view.rs	2026-12-24 09:57:24
+@@ -4662,6 +4662,16 @@
+         ));
+     }
+ 
++    /// Toolkit patch: a `testID` starting with `ahead:` asks for the drawing
++    /// while out of sight, so scrolling does not wait for it. For views that
++    /// are few: each holds its picture.
++    pub(crate) fn draws_ahead(&self) -> bool {
++        self.state()
++            .access()
++            .and_then(|a| a.test_id.as_deref())
++            .is_some_and(|id| id.starts_with("ahead:"))
++    }
++
+     /// Whether any of it can be seen: in a window, not hidden, and not
+     /// entirely clipped away by its ancestors (a list row out of sight).
+     /// Only ancestors that clip their children (`overflow: hidden`, scroll

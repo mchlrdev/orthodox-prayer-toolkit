@@ -6,6 +6,7 @@
  * Import operations. Rules follow the `encode-prayer` skill.
  */
 import {
+  leaveOutOps,
   applyImportOps,
   draftBlockPlainText,
   draftBlockVisible,
@@ -13,7 +14,11 @@ import {
   type ImportDraft,
   type ImportOp,
   type ImportOrigin,
+  draftBlockContent,
+  mayDecide,
+  type BlockChange,
 } from "./importDraft.js";
+import { toRuns } from "./textRuns.js";
 import type { SegmentLook } from "./importSource.js";
 import { isValidSpeakerId, presetSpeakerName, SPEAKER_PRESETS } from "./speakers.js";
 
@@ -27,7 +32,7 @@ export type DecisionItem = {
   /** What the model reads for this item (one line). */
   text: string;
   /** For `prefix`: the label before the colon and where the words start. */
-  prefix?: { label: string; end: number; next: number };
+  prefix?: { label: string };
 };
 
 /** One question asked about many blocks in a row (the model reads them all once). */
@@ -35,6 +40,8 @@ export type DecisionBatch = {
   kind: DecisionKind;
   /** Variant key the item texts come from. */
   variant: string;
+  /** "pair": the other language of each pair. */
+  pairWith?: string;
   question: string;
   options: DecisionOption[];
   /** Worked examples shown before the items: text → option id. */
@@ -215,7 +222,8 @@ const PREFIX_RE = /^([^\s:.!?;](?:[^:.!?;\n]|(?<=\d)\.){0,48}?):\s+(?=\S)/u;
  * visible block, what a "Label:" at the start of a block is, and whether
  * blocks paired by order really are the same passage.
  */
-export function firstDraftBatches(draft: ImportDraft): DecisionBatch[] {
+/** `pairOnly`: the Variant just added; pairs of the others stay as they are. */
+export function firstDraftBatches(draft: ImportDraft, pairOnly?: string): DecisionBatch[] {
   const main = draft.variants[0]!.key;
   const visible = draft.blocks.filter((b) => draftBlockVisible(draft, b) && b.content[main]);
   // A block with a speaker, or with a known speaker label, is spoken text:
@@ -258,28 +266,29 @@ export function firstDraftBatches(draft: ImportDraft): DecisionBatch[] {
         {
           block: b.id,
           text: `"${label}" → ${oneLine(text, 160)}`,
-          prefix: { label, end: label.length + 1, next: m[0].length },
+          prefix: { label },
         },
       ];
     }),
   };
   const batches = [role];
   if (prefix.items.length > 0) batches.push(prefix);
-  const other = draft.variants[1]?.key;
-  if (other) {
-    const pairs = visible.filter((b) => b.content[other]);
-    if (pairs.length > 0) {
-      batches.push({
-        kind: "pair",
-        variant: main,
-        question: "Is each pair the same passage in two languages?",
-        options: PAIR_OPTIONS,
-        items: pairs.map((b) => ({
-          block: b.id,
-          text: `${oneLine(draftBlockPlainText(draft, b, main), 120)} || ${oneLine(draftBlockPlainText(draft, b, other), 120)}`,
-        })),
-      });
-    }
+  const added = draft.variants.slice(1).filter((v) => !pairOnly || v.key === pairOnly);
+  for (const { key: other } of added) {
+    // A pair the user chose is not asked about.
+    const pairs = visible.filter((b) => b.content[other] && !b.origin.paired?.includes(other));
+    if (pairs.length === 0) continue;
+    batches.push({
+      kind: "pair",
+      variant: main,
+      pairWith: other,
+      question: "Is each pair the same passage in two languages?",
+      options: PAIR_OPTIONS,
+      items: pairs.map((b) => ({
+        block: b.id,
+        text: `${oneLine(draftBlockPlainText(draft, b, main), 120)} || ${oneLine(draftBlockPlainText(draft, b, other), 120)}`,
+      })),
+    });
   }
   return batches;
 }
@@ -289,7 +298,7 @@ function structureBlocks(draft: ImportDraft, main: string): DraftBlock[] {
   return draft.blocks.filter((b) => draftBlockVisible(draft, b) && b.content[main]);
 }
 
-const decidedByHuman = (b: DraftBlock) => b.origin.kind?.by === "human";
+
 
 /** The preset a printed speaker label names ("Priester" → priest), if known. */
 export function speakerForLabel(label: string): string | undefined {
@@ -394,7 +403,7 @@ export function pageBreakJoinOps(draft: ImportDraft): ImportOp[] {
     const upper = visible[i]!;
     const lower = visible[i + 1]!;
     if (Object.keys(upper.content).length > 1 || Object.keys(lower.content).length > 1) continue;
-    if (decidedByHuman(upper) || decidedByHuman(lower)) continue;
+    if (![upper, lower].every((b) => mayDecide(draft, b, { structure: true }))) continue;
     const a = edge(upper, true);
     const b = edge(lower, false);
     if (!a?.area || !b?.area || b.area.page !== a.area.page + 1) continue;
@@ -470,6 +479,7 @@ function lineSplitOps(draft: ImportDraft, v: string): ImportOp[] {
   const ops: ImportOp[] = [];
   for (const b of draft.blocks) {
     if (!draftBlockVisible(draft, b) || !b.content[v] || Object.keys(b.content).length > 1) continue;
+    if (!mayDecide(draft, b, { structure: true })) continue;
     const text = draftBlockPlainText(draft, b, v);
     // From the end, so earlier offsets stay valid in the upper part.
     for (const at of lineSplitOffsets(text).reverse()) {
@@ -481,6 +491,11 @@ function lineSplitOps(draft: ImportDraft, v: string): ImportOp[] {
 
 const GENRE =
   "(kondakion|kontakion|kondak|ikos|troparion|tropar|troparia|theotokion|theotokia|stavrotheotokion|irmos|heirmos|ode|stichera|stichiren|sticheron|prokimenon|prokeimenon|alleluia|halleluja|exapostilarion|svetilen|kathisma|kathismata|stasis|antiphon|psalm|psalmus|hymnus|hymn|canon|kanon|akathistos|akathist|ektenie|ektenia|litany|apolytikion|megalynarion|кондак|икос|тропарь|тропари|богородичен|ирмос|песнь|стихира|стихиры|прокимен|аллилуиа|светилен|кафизма|псалом|канон|акафист|ектения|κοντακιον|οικος|απολυτικιον|τροπαριον|θεοτοκιον|ειρμος|ωδη|ψαλμος|στιχηρα|προκειμενον|κανων|condac|icos|tropar|irmos|cântarea|psalmul)";
+/** A tone ("Ton 4") or how often a line is said ("(3x)"): no rule to learn from. */
+export function isToneOrRepeat(text: string): boolean {
+  return /(?<![\p{L}])(?:ton|tone|tonus|glas|glasul|глас|ηχος)\.?\s*(?:\d|[ivx]+\b)|\d+\s*(?:x|×|mal)(?![\p{L}])|(?:x|×)\s*\d+|(?<![\p{L}])(?:thrice|twice|dreimal|zweimal|трижды|дважды)(?![\p{L}])/iu.test(text);
+}
+
 const TONE = "(ton|tone|tonus|глас|ηχος|glas|glasul|plagal|πλ\\.?)";
 /** "2. Kondakion", "Ikos 3", "Troparion, 4. Ton", "Psalm 50", "Тропарь, глас 4", "ᾨδὴ α´": names what follows. */
 const GENRE_HEADING = new RegExp(
@@ -530,27 +545,31 @@ function labelAndNoteOps(draft: ImportDraft): ImportOp[] {
   // "Priester:" on its own, the words in the next block: the next block gets the speaker.
   const visible = draft.blocks.filter((b) => draftBlockVisible(draft, b) && b.content[v]);
   const carried = new Map<string, { speaker: string; label: string }>();
+  const labels: string[] = [];
   visible.forEach((b, i) => {
     const text = draftBlockPlainText(draft, b, v);
     const speaker = standaloneSpeakerLabel(text);
     const next = visible[i + 1];
     if (!speaker || !next || next.speaker !== undefined || standaloneSpeakerLabel(draftBlockPlainText(draft, next, v))) return;
+    if (!mayDecide(draft, b, { leaveOut: true }) || !mayDecide(draft, next, { kind: "verse", speaker: true })) return;
     carried.set(next.id, { speaker, label: text.trim().replace(/[:.]$/u, "").replace(/\s*[([][^)\]]*[)\]]\s*$/u, "").trim() });
-    const segs = (b.content[v] ?? []).flatMap((s) => ("seg" in s ? [s.seg] : []));
-    if (segs.length > 0) ops.push({ op: "setExcluded", segments: segs, excluded: true });
+    labels.push(b.id);
   });
+  ops.push(...leaveOutOps(draft, labels, true));
   let speakers = main.speakers;
   for (const b of draft.blocks) {
     if (!draftBlockVisible(draft, b) || !b.content[v]) continue;
     let text = draftBlockPlainText(draft, b, v);
-    const carry = carried.get(b.id);
+    // What the rules make of a label, where nothing someone decided is against it.
+    const spoken = mayDecide(draft, b, { kind: "verse", speaker: true });
+    const carry = spoken ? carried.get(b.id) : undefined;
     if (carry && !speakerLabelAt(text)) {
       if (b.kind !== "verse") ops.push({ op: "setKind", target: { block: b.id }, kind: "verse" });
       ops.push({ op: "setSpeaker", block: b.id, speaker: carry.speaker });
       if (!speakers?.[carry.speaker] && carry.label.length > 2) speakers = { ...speakers, [carry.speaker]: { name: carry.label } };
     }
-    const label = b.speaker === undefined && !carry ? speakerLabelAt(text) : null;
-    const rubric = b.speaker === undefined && !carry && !label ? speakerRubricAt(text) : null;
+    const label = spoken && b.speaker === undefined && !carry ? speakerLabelAt(text) : null;
+    const rubric = spoken && b.speaker === undefined && !carry && !label ? speakerRubricAt(text) : null;
     if (rubric) {
       // The rubric stays as an inline annotation; the words after it are the speaker's.
       if (b.kind !== "verse") ops.push({ op: "setKind", target: { block: b.id }, kind: "verse" });
@@ -572,12 +591,12 @@ function labelAndNoteOps(draft: ImportDraft): ImportOp[] {
       }
       text = text.slice(label.end);
     }
-    for (const r of inlineNoteRanges(text)) {
+    for (const r of mayDecide(draft, b, { note: true }) ? inlineNoteRanges(text) : []) {
       ops.push({ op: "setNote", block: b.id, variant: v, start: r.start, end: r.end, note: true });
     }
     // Genre headings and rubrics, unless someone already decided the kind.
-    const kind = !label && !rubric && !carry && b.origin.kind?.by !== "human" && b.origin.kind?.by !== "memory" ? readerKindOf(text) : undefined;
-    if (kind && b.kind !== kind) ops.push({ op: "setKind", target: { block: b.id }, kind });
+    const kind = !label && !rubric && !carry ? readerKindOf(text) : undefined;
+    if (kind && b.kind !== kind && mayDecide(draft, b, { kind })) ops.push({ op: "setKind", target: { block: b.id }, kind });
   }
   if (speakers !== main.speakers) ops.push({ op: "setVariantMeta", variant: v, patch: { speakers } });
   return ops;
@@ -677,8 +696,11 @@ export function decisionPrompts(batch: DecisionBatch, maxItems = 60): DecisionPr
   const letters = batch.options.map((_, i) => LETTERS[i]!);
   const options = batch.options.map((o, i) => `${letters[i]}) ${o.label}`).join("\n");
   const prompts: DecisionPrompt[] = [];
-  for (let first = 0; first < batch.items.length; first += maxItems) {
-    const items = batch.items.slice(first, first + maxItems);
+  // A pair is asked on its own: each answer is read by the next, and after a
+  // run of "different" the model calls matching pairs different too.
+  const per = batch.kind === "pair" ? 1 : maxItems;
+  for (let first = 0; first < batch.items.length; first += per) {
+    const items = batch.items.slice(first, first + per);
     const list = items.map((item, i) => `${i + 1}. ${item.text}`).join("\n");
     const letterOf = (id: string) => letters[batch.options.findIndex((o) => o.id === id)];
     const examples = batch.examples?.length
@@ -716,68 +738,86 @@ function slugId(label: string): string | null {
   return isValidSpeakerId(id) ? id : null;
 }
 
+/** Whether some of the first `end` characters are marked as a note. */
+function noteWithin(draft: ImportDraft, block: DraftBlock, variant: string, end: number): boolean {
+  const content = draftBlockContent(draft, block, variant);
+  const runs = !content ? [] : "lines" in content ? content.lines.flatMap(toRuns) : toRuns(content.text);
+  let at = 0;
+  return runs.some((r) => {
+    const starts = at;
+    at += r.v.length;
+    return r.t === "note" && starts < end;
+  });
+}
+
 /**
  * The step for one answer, against the draft as it is now. Null when the
- * answer changes nothing or the block went away. Blocks someone else has
- * decided since the reader (human, agent, memory) keep their decision.
+ * answer changes nothing or the block went away or was left out. What someone
+ * decided about the Block (human, agent, memory) stands: see `mayDecide`.
  */
 export function decisionStep(
   draft: ImportDraft,
   batch: DecisionBatch,
   item: DecisionItem,
   answer: DecisionAnswer,
+  best = answer.indexOf(Math.max(...answer)),
 ): DecisionStep | null {
   const block = draft.blocks.find((b) => b.id === item.block);
-  if (!block) return null;
-  let best = 0;
-  for (let i = 1; i < answer.length; i++) if (answer[i]! > answer[best]!) best = i;
+  // Only shown Blocks are asked about: one left out since is the user's.
+  if (!block || !draftBlockVisible(draft, block)) return null;
   const choice = batch.options[best]?.id;
   if (!choice) return null;
   const origin: ImportOrigin = { by: "model", confidence: Math.round(answer[best]! * 100) / 100 };
   const step = (ops: ImportOp[]): DecisionStep | null =>
     ops.length > 0 ? { block: block.id, kind: batch.kind, choice, ops, origin } : null;
-  const decidedBySomeoneElse = (o: ImportOrigin | undefined) =>
-    o !== undefined && o.by !== "reader" && o.by !== "model";
+  const may = (change: BlockChange) => mayDecide(draft, block, change);
   const v = batch.variant;
 
   if (batch.kind === "role") {
-    if (decidedBySomeoneElse(block.origin.kind)) return null;
-    if (choice === "exclude") {
-      const segs = (block.content[v] ?? []).flatMap((s) => ("seg" in s ? [s.seg] : []));
-      return step(segs.length > 0 ? [{ op: "setExcluded", segments: [...new Set(segs)], excluded: true }] : []);
-    }
+    // The Block, not its paragraph: a split shares one.
+    if (choice === "exclude") return may({ leaveOut: true }) ? step(leaveOutOps(draft, [block.id], true)) : null;
+    if (!may({ assign: true, kind: choice })) return null;
     return step([{ op: "setKind", target: { block: block.id }, kind: choice }]);
   }
 
   if (batch.kind === "pair") {
-    const other = draft.variants[1]?.key;
+    const other = batch.pairWith;
     if (choice !== "different" || !other || !block.content[other]) return null;
-    return step([{ op: "unpairVariant", block: block.id, variant: other }]);
+    // Asked alone, right pairs reach 0.84 here (docs/built-in-model.md).
+    if (answer[best]! < UNCERTAIN_BELOW) return null;
+    if (block.origin.paired?.includes(other)) return null;
+    // Never parted: one line too many reads as "different" all the way down.
+    return step([{ op: "doubtPair", block: block.id, variant: other }]);
   }
 
-  // prefix: the text must still start with the label.
+  // prefix: the label is found anew, as spaces may have changed since it was asked.
+  const found = PREFIX_RE.exec(draftBlockPlainText(draft, block, v));
   const p = item.prefix;
-  if (!p || !draftBlockPlainText(draft, block, v).startsWith(`${p.label}:`)) return null;
+  if (!p || !found || found[1] !== p.label) return null;
+  const [end, next] = [p.label.length + 1, found[0].length];
   if (choice === "text") return null;
   if (choice === "heading") {
-    if (decidedBySomeoneElse(block.origin.kind)) return null;
+    // Two Blocks of one: not where someone said what this one is.
+    if (!may({ structure: true })) return null;
     const lower = `b${draft.nextBlock}`;
     // "Troparion im 4. Ton: Dein Märtyrer…" → heading without the colon, then verse.
     return step([
-      { op: "removeText", block: block.id, variant: v, start: p.end - 1, end: p.next },
-      { op: "split", block: block.id, variant: v, at: p.end - 1 },
+      { op: "removeText", block: block.id, variant: v, start: end - 1, end: next },
+      { op: "split", block: block.id, variant: v, at: end - 1 },
       { op: "setKind", target: { block: block.id }, kind: "heading" },
       { op: "setKind", target: { block: lower }, kind: "verse" },
     ]);
   }
   if (choice === "note") {
+    if (!may({ kind: "verse", note: true })) return null;
     return step([
       ...(block.kind === "verse" ? [] : [{ op: "setKind" as const, target: { block: block.id }, kind: "verse" }]),
-      { op: "setNote", block: block.id, variant: v, start: 0, end: p.end, note: true },
+      { op: "setNote", block: block.id, variant: v, start: 0, end, note: true },
     ]);
   }
-  // "speaker" (a known label) or the follow-up's choice of speaker.
-  if (decidedBySomeoneElse(block.origin.speaker)) return null;
+  // "speaker" (a known label) or the follow-up's choice of speaker. A label
+  // someone marked as a note is not cut away.
+  if (!may({ kind: "verse", speaker: true, ...(noteWithin(draft, block, v, next) ? { note: true as const } : {}) })) return null;
   const id =
     batch.kind === "prefix"
       ? speakerForLabel(p.label)
@@ -789,7 +829,7 @@ export function decisionStep(
   const speakers = variant.speakers?.[id] ? variant.speakers : { ...variant.speakers, [id]: { name: p.label } };
   return step([
     ...(block.kind === "verse" ? [] : [{ op: "setKind" as const, target: { block: block.id }, kind: "verse" }]),
-    { op: "removeText", block: block.id, variant: v, start: 0, end: p.next },
+    { op: "removeText", block: block.id, variant: v, start: 0, end: next },
     { op: "setSpeaker", block: block.id, speaker: id },
     ...(speakers === variant.speakers ? [] : [{ op: "setVariantMeta" as const, variant: v, patch: { speakers } }]),
   ]);

@@ -1,0 +1,24 @@
+{
+  "name": "@orthodox-prayer-toolkit/agent",
+  "version": "0.4.2",
+  "private": true,
+  "description": "Agent access: the MCP protocol and tools over the running app (no UI, no Node or DOM APIs)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@orthodox-prayer-toolkit/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ajv": "^8.17.1",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}

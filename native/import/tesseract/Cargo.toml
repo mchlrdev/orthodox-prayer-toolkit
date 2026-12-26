@@ -1,0 +1,14 @@
+[package]
+name = "prayer-tesseract"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+links = "tesseract"
+
+[dependencies]
+
+[build-dependencies]
+cc = "1"
+cmake = "0.1"
+sha2 = "0.10"

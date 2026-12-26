@@ -7,26 +7,15 @@
  * left as it was.
  */
 import type { ChatAction, ChatView } from "./chatDecisions.js";
-import { chatActions, sectionNumbers } from "./chatDecisions.js";
+import { BLOCK_WORD, chatActions, sectionNumbers, readQuotes } from "./chatDecisions.js";
 import {
-  draftBlockContent,
-  draftBlockPlainText,
-  draftBlockVisible,
-  type DraftBlock,
   type ImportDraft,
-  type ImportOp,
 } from "./importDraft.js";
 import {
-  readerKindOf,
-  inlineNoteRanges,
-  labelPrefixEnd,
   speakerForLabel,
-  speakerLabelAt,
-  speakerNameOps,
 } from "./importDecisions.js";
-import { kindAllowsSpeaker } from "./kinds.js";
-import { kindDisplayLabel, KIND_PRESETS } from "./types.js";
-import { SPEAKER_PRESETS, speakerDisplayLabel } from "./speakers.js";
+import { KIND_PRESETS } from "./types.js";
+import { SPEAKER_PRESETS } from "./speakers.js";
 
 /** One earlier exchange in the chat, for follow-ups ("entferne das", "nochmal"). */
 export type ChatTurn = {
@@ -85,7 +74,6 @@ export type ChatPlan = {
 // ---------------------------------------------------------------------------
 // Rules on the wording
 
-const QUOTES = /[„“"»«‚‘]([^„“"»«‚‘’”]{1,200})[“”"«»‘’]/gu;
 const PAREN = /\([^()\n]{1,40}\)|\[[^[\]\n]{1,40}\]/u;
 const SAY_WORD = /(spricht|sprechen|gesprochen|sagt|sagen|liest|lesen|singt|singen|ruft|\bsays?\b|\breads?\b|\bsings?\b|spoken)/iu;
 const SPEAKER_NOUN = /(speaker|sprecher)/iu;
@@ -94,7 +82,7 @@ const REMOVE_WORD = /(entfern|lösch|streich|\bweg\b|wegmach|\braus\b|herausnehm
 const LABEL_WORD = /(label|präfix|prefix|bezeichnung|\bwort\b|wörter|\bwords?\b)/iu;
 const NOTE_WORD = /(anmerkung|annotation|rubrik|regieanweisung|anweisung|notiz|\bnote\b|instruction|rubric)/iu;
 const INLINE_WORD = /(inline|im (vers|text|absatz|satz)|innerhalb|mitten|markier|\bmark\b|teil de[sr]|within|inside|\bbit\b)/iu;
-const EXCLUDE_WORD = /(gehör\w* nicht|nicht dazu|nicht teil|kein teil|weglassen|auslassen|ausschließen|lass\b.*\bweg|raus damit|exclude|leave\b.*\bout|not part|doesn'?t belong|does not belong|skip|не часть|не относится|не нужн)/iu;
+const EXCLUDE_WORD = /(gehör\w* nicht|nicht dazu|nicht teil|kein teil|weglassen|auslassen|ausschließen|lass\b.*\bweg|raus damit|exclude|leave\b.*\bout|not part|do(es)?n['’]?t belong|do(es)? not belong|skip|не часть|не относится|не нужн)/iu;
 /** "… ist nicht das Gebet": leave out, unless the sentence names a kind ("an instruction, not the prayer itself"). */
 const EXCLUDE_WEAK = /((ist|sind) nicht (das|zum) gebet|not the prayer|nicht teil des gebets)/iu;
 const INCLUDE_WORD = /(wieder (rein|herein|aufnehmen|einschließen|dazu)|doch (wieder )?rein|zurückholen|einschließen|\binclude\b|take .* back|put .* back|bring .* back|restore)/iu;
@@ -102,6 +90,27 @@ const EDIT_WORD = /(tippfehler|typo|korrigier|\bcorrect\b|ersetz|replace|\bstatt
 const REPLACE_WORD = /(durch|\bmit\b|\bwith\b|\bby\b|\bzu\b|\bto\b|\bin\b)/iu;
 const MERGE_WORD = /(gehör\w* zusammen|zusammenfüg|zusammenführ|zusammenlegen|verbinde|vereinen|ein(en)? abschnitt (machen|draus)|\bmerge|\bjoin|belong together|combine)/iu;
 const TITLE_WORD = /\b(titel|title)\b/iu;
+/** A question, or a request for words to read (a translation, an explanation). */
+export function asksQuestion(instruction: string): boolean {
+  return QUESTION.test(withoutQuotes(instruction).trim());
+}
+
+/**
+ * The one quote names a Block: a word for a Block stands with it ("den Absatz
+ * „…“", "the „…“ paragraph"), and nothing says the words inside are meant.
+ */
+function namesBlock(instruction: string, outside: string): boolean {
+  const quotes = readQuotes(instruction).quotes;
+  if (quotes.length !== 1 || INLINE_WORD.test(outside) || LABEL_WORD.test(outside)) return false;
+  const at = instruction.indexOf(quotes[0]!);
+  const before = instruction.slice(0, at);
+  const after = instruction.slice(at + quotes[0]!.length);
+  return (
+    new RegExp(String.raw`(?<!\p{L})${BLOCK_WORD}(?:\s+(?:mit|with))?\s*[^\p{L}\p{N}\s]$`, "iu").test(before) ||
+    new RegExp(String.raw`^[^\p{L}\p{N}\s]\s*-?\s*${BLOCK_WORD}(?!\p{L}|\s*\d)`, "iu").test(after)
+  );
+}
+
 const UNDO = /^\s*((bitte\s+)?rückgängig|undo|zurück|mach(\s+(das|es))?\s+rückgängig|revert|undo that|(oops|hoppla|ups|oh)[,!.\s]+.*\b(wieder|zurück|back|undo|rückgängig))\s*[.!]*\s*$/iu;
 const AGAIN = /^\s*(nochmal|noch\s*mal|noch einmal|again|repeat|wiederhol\w*|do it again)\s*[.!]*\s*$/iu;
 const CORRECTION = /^\s*(nein|no|nope|ne|nee|falsch|wrong|ich meinte|i meant|nicht das|not that|doch nicht|нет|όχι)(?![\p{L}])/iu;
@@ -111,47 +120,118 @@ const QUESTION = /(\?\s*$|[;;]\s*$|^(was|wie|warum|wieso|weshalb|wer|wo|welche[r
 const REFERENCE =
   /\b(das|dies|diese[nmrs]?|dort|ebenso|auch|ebenfalls|genauso|gleiche[nm]?|dasselbe|it|this|that|these|those|there|them|same|also|too)\b/iu;
 /** A new selection is meant ("das hier", "this one"), not the previous answer's blocks. */
-const HERE = /\b(hier|this one|this here|dieser? hier|das hier)\b/iu;
-const ALL_WORD = /\b(alle[nms]? (abschnitte|zeilen|blöcke)|allen abschnitten|überall|bei allem|bei allen|everything|everywhere|all (the )?sections|every section|jede[nmrs]? (abschnitt|zeile))\b/iu;
-const TOP_WORD = /(\b(oben|ganz oben|am anfang|zu beginn|at the top|on top|first line|beginning|at the start|am start)\b|сверху|вверху)/iu;
+export const HERE = /\b(hier|this one|this here|dieser? hier|das hier)\b/iu;
+export const ALL_WORD = /\b(alle[nms]? (abschnitte|zeilen|blöcke)|allen abschnitten|überall|bei allem|bei allen|everything|everywhere|all (the )?sections|every section|jede[nmrs]? (abschnitt|zeile))\b/iu;
+export const TOP_WORD = /(\b(oben|ganz oben|am anfang|zu beginn|at the top|on top|first line|beginning|at the start|am start)\b|сверху|вверху)/iu;
 /** "Samstag und alles danach": from there to the end. */
-const REST = /\b(alles (danach|darunter|dahinter|weitere)|und den rest|everything (after|below)( it)?|and the rest|all the rest)\b/iu;
+export const REST = /\b(alles (danach|darunter|dahinter|weitere)|und den rest|everything (after|below)( it)?|and the rest|all the rest)\b/iu;
 /** Also the next section ("ode 1 und den vers darunter"). */
-const BELOW = /\b(darunter|danach|dahinter|below|after it|the next one|den nächsten|dem nächsten|the one under)\b/iu;
+export const BELOW = /\b(darunter|danach|dahinter|below|after it|the next one|den nächsten|dem nächsten|the one under)\b/iu;
+/** A reply that names where something is done: one text, or one per view where the way differs. */
+type Way = string | Record<ChatView, string>;
+const way = (text: Way, view: ChatView): string => (typeof text === "string" ? text : text[view]);
+
 /** Requests the chat cannot carry out, with where it is done instead. */
-const CANNOT: Array<[RegExp, string]> = [
-  [/(sprache hinzu|zweite sprache|weitere sprache|add (a |another |the )?(second )?language|übersetzung hinzu|add (the )?(greek|english|german|russian)|neben(an|dran)? setzen|next to it)/iu,
-    "I cannot add a language from the chat. Use Add language in the import (from another text or a column of the source)."],
+const CANNOT: Array<[RegExp, Way]> = [
+  [/(sprache hinzu|zweite sprache|weitere sprache|add (a |another |the )?(second )?language|übersetzung hinzu|add (the )?(greek|english|german|russian)|neben(an|dran)? setzen|next to it)/iu, {
+    import: "The chat cannot add a language; use “Add translation” at the top of the import.",
+    prayer: "The chat cannot add a language; use Add translation above the text.",
+    library: "The chat cannot add a language; open the prayer and use Add translation above the text.",
+  }],
   [/(schriftart|schrift größer|font|farbe|colou?r|fett|kursiv|bold|italic|größe der schrift)/iu,
-    "Fonts, sizes and colours are not part of the prayer; they belong to the kind styles in Library settings → Kinds."],
-  [/(vorlesen|abspielen|anhören|audio|play (this|it)|read (it )?aloud|sound)/iu, "I cannot play or read anything aloud."],
-  [/(pdf|speicher|exportier|save (it|this|as)|export|e-?mail|verschick|senden|send it|drucken|print)/iu,
-    "I cannot save, export, print or send. Save to library is the button above the editor; export is in the prayer's menu once it is saved."],
-  [/(ton auf|tone to|set the tone|töne als|glas auf)/iu, "I cannot set a tone from the chat; it is a field in Prayer settings after saving."],
+    "Fonts, sizes and colors are not part of the prayer; set them per kind in Kind styles (Library settings)."],
+  [/(vorlesen|abspielen|anhören|audio|play (this|it)|read (it )?aloud|sound)/iu, "The chat cannot play or read anything aloud."],
+  [/(pdf|speicher|exportier|save (it|this|as)|export|e-?mail|verschick|senden|send it|drucken|print)/iu, {
+    import: "The chat cannot save or send; use Save to library above the text, and export or print the saved prayer from its menu.",
+    prayer: "The chat cannot save or send; use Save above the text, and Export beside it.",
+    library: "The chat cannot save or send; open the prayer, then use Save or Export above the text.",
+  }],
+  [/(ton auf|tone to|set the tone|töne als|glas auf)/iu, {
+    import: "The chat cannot set a tone; it is a field in the Save to library dialog.",
+    prayer: "The chat cannot set a tone; it is a field in Prayer settings.",
+    library: "The chat cannot set a tone; open the prayer, it is a field in its Prayer settings.",
+  }],
   [/(ans ende setzen|hinzufügen|dazuschreiben|ergänz|add (an? )?(amen|line|verse)|insert|einfügen)/iu,
-    "I do not add liturgical text. Type it in the editor where it belongs."],
+    "The chat does not add liturgical text; type it into the text where it belongs."],
 ];
 
 const SPLIT_WORD = /(\b(teile|teilen|teil (das|den|die|es|ihn|abschnitt))\b|aufteilen|aufspalten|in zwei (abschnitte|teile)|\btrenn\w*|\bsplit|separate (it|them|this|the)|break .* into)/iu;
 /** "… ist eine eigene Überschrift", "a section of its own": a part becomes its own block. */
 const OWN_BLOCK = /(\beigene[rnms]?\s+(überschrift|abschnitt|zeile|block|titel)|\b(own|separate)\s+(heading|section|block|line|title)|\bof its own\b)/iu;
 /** "nicht teilen", "keine eigene Überschrift": no request to cut. */
-const NO_SPLIT = /\b(nicht (auf)?teilen|nicht trennen|don'?t split|do not split|keine eigene\w*)\b/iu;
+const NO_SPLIT = /\b(nicht (auf)?teilen|nicht trennen|don['’]?t split|do not split|keine eigene\w*)\b/iu;
 /** "in einzelne Zeilen": the lines of a verse, not two blocks. */
 const INTO_LINES = /\bin (einzelne|mehrere) zeilen\b|\binto (single |separate )?lines\b/iu;
 const AFTER_WORD = /(\bnach\b|\bhinter\b|\bafter\b|\bbehind\b)/iu;
-const SPLIT_ELSEWHERE =
-  "To split a section, put the cursor where the new one should start and press Enter in the editor.";
+const SPLIT_ELSEWHERE: Way = {
+  import: "To split a block, put the cursor where the new one should start and press Enter in the editor.",
+  prayer: "To split a block, put the cursor where the new one should start and press Enter in the editor.",
+  library: "To split a block, open the prayer, put the cursor where the new one should start and press Enter.",
+};
+
+const SPEAKER_ANY = "(?:sprecher|speaker|bischof|priester|diakon|leser|lektor|kantor|sänger|chor|volk|gemeinde|bishop|priest|deacon|reader|cantor|choir|people)\\w*";
+/** "Rename the Deacon", "der Diakon soll Priester heißen": a speaker's name, not which Blocks it has. */
+const RENAME_SPEAKER = new RegExp(
+  `\\b(?:rename|umbenenn\\w*)\\b.*\\b${SPEAKER_ANY}|\\b${SPEAKER_ANY}[^.,;!?]{0,60}?\\b(?:rename|umbenenn\\w*|heißen|genannt werden)(?!\\p{L})`,
+  "iu",
+);
+CANNOT.push([RENAME_SPEAKER, {
+  import: "The chat cannot rename a speaker; right-click a block and choose More speakers….",
+  prayer: "The chat cannot rename a speaker; right-click a block and choose More speakers….",
+  library: "The chat cannot rename a speaker; open a prayer, right-click a block and choose More speakers….",
+}]);
+
+/** "Sprecher Starez", "speaker: Elder"; lower case too after "new", "dem" and "to". */
+const NAMED_SPEAKER = [
+  /(?:[Ss]precher(?:in)?|[Ss]peaker)(?:\s+(?:namens|named|called))?[\s:]+[„“"«»'‚‘]?(\p{Lu}[\p{L}\p{M}'-]+)/gu,
+  /(?:neue[mnrs]?|new|dem|to(?:\s+the)?)\s+(?:sprecher(?:in)?|speaker)(?:\s+(?:namens|named|called))?[\s:]+[„“"«»'‚‘]?([\p{L}\p{M}'-]+)/giu,
+  /^\s*[„"]?(\p{Lu}[\p{L}\p{M}'-]+)[“"]?\s+(?:sagt|singt|spricht|liest|says|sings|reads)(?!\p{L})/gu,
+];
+const NOT_A_NAME = new Set(
+  "für for of to from in on bei zu von and und er sie es wer man he she it who this that weg bitte ändern change".split(" "),
+);
+
+/**
+ * The speaker an instruction names that there is none of. The chat can only
+ * give the speakers that exist, so it says so instead of picking one.
+ */
+export function unknownSpeakerName(
+  instruction: string,
+  custom: readonly string[] = [],
+  names: Readonly<Record<string, string>> = {},
+): string | undefined {
+  const known = (word: string) =>
+    [word, word.replace(/(en|es|s|n)$/u, "")].some((w) => SPEAKER_NOUNS[w] || custom.includes(w) || names[w]);
+  for (const pattern of NAMED_SPEAKER) {
+    for (const match of instruction.matchAll(pattern)) {
+      const word = match[1]!.toLowerCase();
+      if (!STOP.has(word) && !NOT_A_NAME.has(word) && !known(word)) return match[1];
+    }
+  }
+  return undefined;
+}
+
+/** The wording only corrects or repeats ("nein, …", "nochmal"): it has no Blocks of its own. */
+export function correctsOrRepeats(instruction: string): boolean {
+  return AGAIN.test(instruction) || CORRECTION.test(withoutQuotes(instruction));
+}
+
+/** The wording points at what was said before ("nein, …", "nochmal", "das auch"). */
+export function refersBack(instruction: string): boolean {
+  const outside = withoutQuotes(instruction);
+  return AGAIN.test(instruction) || CORRECTION.test(outside) || REFERENCE.test(outside) || ALSO.test(outside);
+}
 
 /** What the chat cannot do, as the honest reply; undefined when it can. */
-export function cannotDo(instruction: string): string | undefined {
-  return CANNOT.find(([re]) => re.test(instruction))?.[1];
+export function cannotDo(instruction: string, view: ChatView = "import"): string | undefined {
+  const found = CANNOT.find(([re]) => re.test(instruction))?.[1];
+  return found && way(found, view);
 }
 
 /** "Kondakion auch", "After the Meal too": the previous change, on what this names. */
 const ALSO = /\b(auch|too|genauso|ebenso|ebenfalls|also|as well|gleich|тоже|также)(?![\p{L}])/iu;
 const ALSO_ALL = new RegExp(ALSO.source, "giu");
-const END_WORD = /(\b(am ende|ganz unten|unten|am schluss|at the end|at the bottom|footer|fußzeile)\b|внизу)/iu;
+export const END_WORD = /(\b(am ende|ganz unten|unten|am schluss|at the end|at the bottom|footer|fußzeile)\b|внизу)/iu;
 /** "… wait no …" inside one message: what comes after counts. */
 const SELF_CORRECTION = /\b(wait,? no|no wait|nein doch|ne,? doch|nee,? doch|doch nicht|oder doch|eigentlich|actually|ich meine|i mean|sorry|warte,? ne|warte,? nein|ne,? warte|nein,? warte|nee,? warte)\b/giu;
 /** "…, ne doch nicht, lass se getrennt": the request is taken back in the same message. */
@@ -187,22 +267,34 @@ const STOP = new Set(
   annotation rubrik weglassen lassen leave this that these those with without from have mercy`.split(/\s+/u),
 );
 
-function quotesOf(instruction: string): string[] {
-  return [...instruction.matchAll(QUOTES)].map((m) => m[1]!.trim()).filter(Boolean);
+export const withoutQuotes = (instruction: string): string => readQuotes(instruction).outside;
+
+/** What the instruction names as words of the text: its quotes, else brackets that are no side remark to "this" or to a number. */
+/** A quote without a "…" or ":" that only trails it; one made of nothing else stays. */
+export function bare(quote: string): string {
+  return quote.replace(/\s*(…|\.\.\.)\s*$/u, "").replace(/(?<=\p{L}):$/u, "").trim() || quote.trim();
 }
 
-function withoutQuotes(instruction: string): string {
-  return instruction.replace(QUOTES, " ");
+export function namedText(instruction: string): string[] {
+  const quotes = readQuotes(instruction).quotes;
+  const outside = withoutQuotes(instruction);
+  const paren = quotes.length === 0 ? PAREN.exec(outside)?.[0] : undefined;
+  const aside = !paren || REFERENCE.test(outside.replace(PAREN, " ")) || sectionNumbers(instruction).length > 0 || bareNumbers(instruction).length > 0;
+  return aside ? quotes : [paren];
 }
 
 /** A speaker named outside quotes; "all" only next to "Speaker" or a say-word ("sagen alle"). */
-function speakerInWords(text: string, custom: readonly string[]): string | undefined {
+function speakerInWords(
+  text: string,
+  custom: readonly string[],
+  names: Readonly<Record<string, string>> = {},
+): string | undefined {
   const words = text.toLowerCase().split(/[^\p{L}\d_-]+/u).filter(Boolean);
   let found: string | undefined;
   for (let i = 0; i < words.length; i++) {
     const word = words[i]!;
-    if (custom.includes(word) && !SPEAKER_NOUNS[word]) {
-      found = word;
+    if ((custom.includes(word) || names[word]) && !SPEAKER_NOUNS[word]) {
+      found = names[word] ?? word;
       continue;
     }
     for (const form of [word, word.replace(/(en|es|s|n)$/u, "")]) {
@@ -222,7 +314,7 @@ function speakerInWords(text: string, custom: readonly string[]): string | undef
 }
 
 /** The kind the wording asks for: the last one named, a negated one turned around ("kein Titel" → verse). */
-function kindInWords(raw: string): string | undefined {
+export function kindInWords(raw: string): string | undefined {
   // "im Vers" says where, "steht als Vers" says how it is now: neither is the kind wanted.
   const text = raw.replace(/\b(im|in the|inside the|innerhalb des|within the) (vers|verse|text)\b/giu, " ").replace(CURRENT, " ");
   const negated = new Set<string>();
@@ -278,28 +370,38 @@ function contentWords(text: string): string[] {
 export function ruleChatPlan(
   instruction: string,
   view: ChatView,
-  options: { previous?: ChatTurn; customSpeakers?: readonly string[]; lastChange?: ChatTurn } = {},
+  options: {
+    previous?: ChatTurn;
+    customSpeakers?: readonly string[];
+    /** The draft's own speaker names (lower case) → ids: "Elder" for "starez". */
+    speakerNames?: Readonly<Record<string, string>>;
+    lastChange?: ChatTurn;
+  } = {},
 ): ChatPlan {
   const plan: ChatPlan = {};
   const allowed = chatActions(view);
   const offer = (a: ChatAction) => (allowed.includes(a) ? a : undefined);
   const previous = options.previous;
-  const quotes = quotesOf(instruction);
+  const quotes = readQuotes(instruction).quotes;
   const paren = PAREN.exec(withoutQuotes(instruction))?.[0];
   const raw = quotes[0] ?? paren;
-  const quote = raw ? raw.replace(/\s*(…|\.\.\.)\s*$/u, "").replace(/(?<=\p{L}):$/u, "").trim() || undefined : undefined;
+  const quote = raw ? bare(raw) : undefined;
   if (quote) plan.quote = quote;
   const outside = withoutQuotes(instruction);
   // "make it a heading? wait no, a verse": the part after the last self-correction decides.
   const marks = [...outside.matchAll(SELF_CORRECTION)];
   const decisive = marks.length > 0 ? outside.slice(marks.at(-1)!.index! + marks.at(-1)![0].length) : outside;
   const custom = options.customSpeakers ?? [];
+  const names = options.speakerNames ?? {};
   plan.words = contentWords(outside);
   const subject = subjectOf(outside);
 
-  if (UNDO.test(instruction) && offer("undo")) return { action: "undo" };
+  // Understood in every view: the app answers it, the model never does.
+  if (UNDO.test(instruction)) return { action: "undo" };
+  // Guessing where a quotation ends could change the wrong words.
+  if (readQuotes(instruction).unmatched) return { action: "answer", cannot: "A quotation mark has no partner, so nothing was changed." };
   // "Audio und Kommentare gehören nicht dazu" leaves things out; only a request to do it is refused.
-  const cannot = cannotDo(withoutQuotes(instruction));
+  const cannot = cannotDo(withoutQuotes(instruction), view);
   if (cannot && !(quotes.length >= 2) && !EXCLUDE_WORD.test(outside) && !REMOVE_WORD.test(outside)) return { action: "answer", cannot };
   if (marks.length > 0 && (CANCEL.test(decisive) || /^\s*(lass|keep|leave)\b/iu.test(decisive)) && !kindInWords(decisive)) {
     return { action: "answer", cancel: true };
@@ -315,9 +417,9 @@ export function ruleChatPlan(
 
   // A speaker word inside the passage the user names ("Der Chor singt dreimal: das ist eine Anweisung") is not the speaker.
   const named = subject && KIND_WORDS.some(([re]) => re.test(outside.slice(subject.length))) ? outside.slice(subject.length) : null;
-  const speaker = named !== null ? speakerInWords(named, custom) :
-    speakerInWords(decisive, custom) ??
-    speakerInWords(outside, custom) ??
+  const speaker = named !== null ? speakerInWords(named, custom, names) :
+    speakerInWords(decisive, custom, names) ??
+    speakerInWords(outside, custom, names) ??
     (quote ? (speakerForLabel(quote.replace(/:$/u, "")) ?? (custom.includes(quote.toLowerCase()) ? quote.toLowerCase() : undefined)) : undefined);
   const kind = kindInWords(decisive) ?? kindInWords(named ?? outside);
   const removes = REMOVE_WORD.test(outside);
@@ -336,9 +438,9 @@ export function ruleChatPlan(
   // "the prayer itself should be verses" names a kind, not new wording.
   const kindNamed = shouldBe ? KIND_WORDS.some(([re]) => re.test(shouldBe[2]!)) : false;
   if (NO_SPLIT.test(outside)) return { action: "answer", cancel: true };
-  if (INTO_LINES.test(outside)) return { action: "answer", cannot: SPLIT_ELSEWHERE };
+  if (INTO_LINES.test(outside)) return { action: "answer", cannot: way(SPLIT_ELSEWHERE, view) };
   if ((SPLIT_WORD.test(outside) || OWN_BLOCK.test(outside)) && !EXCLUDE_WORD.test(outside) && !removes) {
-    if (!offer("split")) return { action: "answer", cannot: SPLIT_ELSEWHERE };
+    if (!offer("split")) return { action: "answer", cannot: way(SPLIT_ELSEWHERE, view) };
     plan.action = "split";
     if (kind) plan.kind = kind;
     if (AFTER_WORD.test(outside)) plan.splitAfter = true;
@@ -381,7 +483,7 @@ export function ruleChatPlan(
     if (first && first !== "all") plan.onlySpeaker = first;
   } else if (INCLUDE_WORD.test(outside)) {
     plan.action = offer("include");
-  } else if (removes && (quote || LABEL_WORD.test(outside)) && offer("removeText")) {
+  } else if (removes && (quote || LABEL_WORD.test(outside)) && !namesBlock(instruction, outside) && offer("removeText")) {
     plan.action = "removeText";
   } else if (EXCLUDE_WORD.test(outside) || (EXCLUDE_WEAK.test(outside) && !kind) || (removes && !asks)) {
     plan.action = offer("exclude");
@@ -438,7 +540,7 @@ export function ruleChatPlan(
 }
 
 /** The passage an instruction is about, when typed out: the text before "ist" / "is" / "sagt", or after "mach … zur". */
-function subjectOf(outside: string): string | undefined {
+export function subjectOf(outside: string): string | undefined {
   const t = outside.trim();
   const made = /^(?:kannst du\s+|can you\s+|bitte\s+|please\s+)?(?:mach|mache|make|set|setze?|turn)\s+(.+?)\s+(?:zur|zum|zu einer|zu einem|zu|into|to|a|an|as|als)\s/iu.exec(t)?.[1];
   const said =
@@ -458,7 +560,7 @@ function subjectOf(outside: string): string | undefined {
 }
 
 /** What is left of a short instruction without command words ("troparion 2. ton kleinere überschrift" → "troparion 2. ton"). */
-function residualOf(outside: string): string | undefined {
+export function residualOf(outside: string): string | undefined {
   let t = outside;
   for (const [re] of KIND_WORDS) t = t.replace(new RegExp(re.source, "giu"), " ");
   t = t
@@ -475,12 +577,12 @@ export function meansAll(instruction: string): boolean {
   return REST.test(instruction) || ALL_WORD.test(withoutQuotes(instruction));
 }
 
-/** Numbers standing alone in a short message ("und 15 auch weg", "bei 3"), not counts ("40 mal"). */
+/** Numbers standing alone in a short message ("und 15 auch weg", "1, 2 und 3"), not counts ("40 mal"), decimals or ordinals ("4. Ton"). */
 export function bareNumbers(instruction: string): number[] {
   const text = withoutQuotes(instruction).replace(PAREN, " ");
   if (text.trim().split(/\s+/u).length > 12) return [];
   const out: number[] = [];
-  for (const m of text.matchAll(/(?<![\d.,])(\d{1,3})(?![\d.,])(?!\s*(?:mal\b|x\b|×|times|\.|-?\s*ton|tone|ode|раз|ori\b|fois|veces|φορές))/giu)) {
+  for (const m of text.matchAll(/(?<!\d|\d[.,])(\d{1,3})(?!\d|[.,]\d)(?!\s*(?:mal\b|x\b|×|times|\.(?!\s*$)|-?\s*ton|tone|ode|раз|ori\b|fois|veces|φορές))/giu)) {
     // "Ode 1", "Psalm 50", "Ton 4" name a hymn, not a section.
     if (/(ode|psalm|ps|ton|tone|kontakion|ikos|kathisma|stasis|stichos|ψαλμ\S*|глас|псалом)\s*$/iu.test(text.slice(0, m.index))) continue;
     // "Datum 24 August", "um 15 Uhr": a date or a time.
@@ -489,113 +591,6 @@ export function bareNumbers(instruction: string): number[] {
     out.push(Number(m[1]));
   }
   return out;
-}
-
-/** A section as the rules see it. */
-export type ChatSection = { block: string; n: number; ns?: number[]; text: string; visible: boolean; speaker?: string; kind?: string };
-
-/** Letters and digits only, for matching typed text against a section ("Troparion, 4.Ton" = "Troparion, 4. Ton"). */
-const squash = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\d]+/gu, "");
-
-/**
- * The sections the wording names, without the model: numbers, chips, "bei
- * allem", only blocks of a named speaker, "oben"/"am Ende", the previous
- * answer's blocks for a follow-up, quoted words, the text before "ist"
- * ("Troparion, 4. Ton ist Überschrift"), a distinctive word ("die
- * Kommentare weg"). Null when only the model can tell.
- */
-export function ruleTargets(
-  instruction: string,
-  plan: ChatPlan,
-  sections: readonly ChatSection[],
-  options: { chips?: readonly string[]; previous?: ChatTurn } = {},
-): string[] | null {
-  const visible = sections.filter((s) => s.visible);
-  // Leaving out / taking back in also finds sections that are left out ("already left out").
-  const pool = plan.action === "include" || plan.action === "exclude" ? sections : visible;
-  const withNext = (ids: string[]) => {
-    if (REST.test(instruction) && ids.length >= 1) {
-      const at = visible.findIndex((s) => s.block === ids[0]);
-      if (at >= 0) return visible.slice(at).map((s) => s.block);
-    }
-    if (!BELOW.test(instruction) || ids.length !== 1) return ids;
-    const at = visible.findIndex((s) => s.block === ids[0]);
-    return at >= 0 && visible[at + 1] ? [ids[0]!, visible[at + 1]!.block] : ids;
-  };
-  const last = Math.max(0, ...sections.map((s) => s.n)) || undefined;
-  const numbers = [...new Set([...sectionNumbers(instruction, last), ...bareNumbers(instruction)])];
-  if (numbers.length > 0) {
-    const hits = sections.filter((s) => numbers.includes(s.n) || s.ns?.some((n) => numbers.includes(n)));
-    // "and 8 too" after merging 6 and 7: 6 (now holding 7) and 8.
-    const extra = plan.extend && options.previous ? options.previous.blocks.filter((b) => sections.some((s) => s.block === b)) : [];
-    if (hits.length > 0) return withNext([...new Set([...extra, ...hits.map((s) => s.block)])]);
-  }
-  if (options.chips && options.chips.length > 0) return withNext([...options.chips]);
-  // "das hier" without a selection: the user has to point at it.
-  if (HERE.test(instruction)) return [];
-  const outside = withoutQuotes(instruction);
-  if (plan.onlySpeaker) return visible.filter((s) => s.speaker === plan.onlySpeaker).map((s) => s.block);
-  if (ALL_WORD.test(outside) && !plan.quote) return visible.map((s) => s.block);
-  // Several sections start the same ("Kondakion, 4. Ton" on every day): the next one after the previous answer, else the first.
-  const order = sections.map((s) => s.block);
-  const after = options.previous?.blocks.length ? Math.max(...options.previous.blocks.map((b) => order.indexOf(b))) : -1;
-  const nearest = (hits: ChatSection[]) => [(hits.find((h) => order.indexOf(h.block) > after) ?? hits[0]!).block];
-  const match = (text: string, max = 5): string[] | null => {
-    const q = squash(text);
-    if (q.length < 2) return null;
-    const exact = pool.filter((s) => squash(s.text) === q);
-    if (exact.length > 0) return exact.length > 1 && !ALL_WORD.test(instruction) && max < 99 && plan.subject ? nearest(exact) : exact.map((s) => s.block);
-    const starts = q.length >= 3 ? pool.filter((s) => squash(s.text).startsWith(q)) : [];
-    if (starts.length > 1 && max < 99 && !ALL_WORD.test(instruction)) return nearest(starts);
-    if (starts.length > 0 && starts.length <= max) return starts.map((s) => s.block);
-    const within = q.length >= 4 || (q.length === 3 && /\d/u.test(q)) ? pool.filter((s) => squash(s.text).includes(q)) : [];
-    if (within.length > 0 && within.length <= max) return within.map((s) => s.block);
-    return null;
-  };
-  if (plan.quote) {
-    const q = squash(plan.quote);
-    const hits = q.length >= 2 ? pool.filter((s) => squash(s.text).includes(q)) : [];
-    if (hits.length > 0) {
-      const exact = hits.filter((s) => squash(s.text) === q);
-      // A follow-up keeps to the previous blocks when the quote is there.
-      const prev = options.previous?.blocks ?? [];
-      const inPrev = hits.filter((s) => prev.includes(s.block));
-      return withNext((exact.length > 0 ? exact : plan.followUp && inPrev.length > 0 ? inPrev : hits).map((s) => s.block));
-    }
-  }
-  let subject = plan.subject ?? subjectOf(outside) ?? residualOf(outside);
-  // "der letzte Amen", "the first Amen": one of several.
-  const pickOne = subject ? /^(?:der |die |das |the )?(letzte[nrs]?|last|erste[nrs]?|first)\s+/iu.exec(subject) : null;
-  if (pickOne) subject = subject!.slice(pickOne[0].length);
-  if (subject) {
-    const hits = match(subject, pickOne ? 99 : 5);
-    if (hits) return withNext(pickOne ? (/^(letzt|last)/iu.test(pickOne[1]!) ? hits.slice(-1) : hits.slice(0, 1)) : hits);
-  }
-  for (const word of plan.words ?? []) {
-    const hits = pool.filter((s) => s.text.toLowerCase().includes(word));
-    if (hits.length > 0 && hits.length <= 3) return withNext(hits.map((s) => s.block));
-  }
-  // Leaving out "oben"/"am Ende" looks at every section: chrome there may already be left out.
-  if (TOP_WORD.test(outside)) return (plan.action === "exclude" ? sections : visible).slice(0, 1).map((s) => s.block);
-  if (END_WORD.test(outside) && plan.action === "exclude") {
-    const tail: string[] = [];
-    for (let i = sections.length - 1; i >= 0 && (!sections[i]!.visible || sections[i]!.kind !== "verse"); i--) tail.unshift(sections[i]!.block);
-    return tail;
-  }
-  if (END_WORD.test(outside)) {
-    // The stuff at the end: the trailing sections that are not spoken text (menus, footers); never the prayer's last words.
-    const tail: string[] = [];
-    for (let i = visible.length - 1; i >= 0 && visible[i]!.kind !== "verse"; i--) tail.unshift(visible[i]!.block);
-    if (plan.action !== "exclude") return visible.slice(-1).map((s) => s.block);
-    // Nothing after the prayer looks like site chrome: never guess into the prayer.
-    return tail;
-  }
-  for (const word of plan.words ?? []) {
-    const hits = pool.filter((s) => s.text.toLowerCase().includes(word));
-    if (hits.length > 0 && hits.length <= 3) return withNext(hits.map((s) => s.block));
-  }
-  if (plan.followUp && options.previous && options.previous.blocks.length > 0) return [...options.previous.blocks];
-  return null;
 }
 
 /** Section numbers as ranges: [3,4,5,9] → "3–5, 9". */
@@ -616,7 +611,7 @@ export function groupSkips(skips: ReadonlyArray<{ n: number; reason: string }>):
   const by = new Map<string, number[]>();
   for (const s of skips) by.set(s.reason, [...(by.get(s.reason) ?? []), s.n]);
   return [...by]
-    .map(([reason, ns]) => (ns.length === 1 && ns[0] === 0 ? reason : ns.length === 1 ? `section ${ns[0]} ${reason}` : `sections ${numberRanges(ns)} ${reason.replace(/^is /u, "are ").replace(/^has /u, "have ")}`))
+    .map(([reason, ns]) => (ns.length === 1 && ns[0] === 0 ? reason : ns.length === 1 ? `block ${ns[0]} ${reason}` : `blocks ${numberRanges(ns)} ${reason.replace(/^is /u, "are ").replace(/^has /u, "have ").replace(/^already has /u, "already have ")}`))
     .join("; ");
 }
 
@@ -736,365 +731,4 @@ export function chatPlanOptions(draft: ImportDraft | null): { kinds: string[]; s
     kinds: [...new Set(kinds)],
     speakers: [...new Set([...SPEAKER_PRESETS, ...custom])],
   };
-}
-
-// ---------------------------------------------------------------------------
-// Changes for a plan on the Import draft
-
-export type ChatSkip = { block: string; reason: string };
-
-function find(text: string, quote: string): { start: number; end: number } | null {
-  const at = text.toLowerCase().indexOf(quote.toLowerCase());
-  if (at >= 0) return { start: at, end: at + quote.length };
-  // Same words with other spacing or line breaks.
-  const words = quote.trim().split(/\s+/u).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (words.length === 0) return null;
-  const m = new RegExp(words.join("\\s+"), "iu").exec(text);
-  return m ? { start: m.index, end: m.index + m[0].length } : null;
-}
-
-/** The inline annotations of a block, lower case. */
-function noteTexts(draft: ImportDraft, block: DraftBlock, key: string): string[] {
-  const content = draftBlockContent(draft, block, key);
-  if (!content) return [];
-  const lines = "lines" in content ? content.lines : [content.text];
-  return lines.flatMap((l) => (typeof l === "string" ? [] : l.filter((r) => r.t === "note").map((r) => r.v.toLowerCase())));
-}
-
-function plainOf(draft: ImportDraft, block: DraftBlock, key: string): string {
-  return draftBlockPlainText(draft, block, key);
-}
-
-/** A printed speaker name for `speaker` ("Leser" in "Leser: …") per Variant. */
-function labelCuts(draft: ImportDraft, block: DraftBlock, speaker: string | null) {
-  const cuts: Array<{ variant: string; end: number; label: string; names: boolean }> = [];
-  for (const key of Object.keys(block.content)) {
-    const label = speakerLabelAt(plainOf(draft, block, key));
-    if (label) cuts.push({ variant: key, end: label.end, label: label.label, names: label.speaker === speaker });
-  }
-  return cuts;
-}
-
-/**
- * The Import operations for a plan on its blocks, and why blocks were left
- * as they were ("already Reader", "„(dreimal)“ is not in this section").
- * `editText` without a replacement needs the model's wording and is not
- * built here (see {@link editTextOps}).
- */
-export function chatImportOps(
-  draft: ImportDraft,
-  plan: ChatPlan,
-  blocks: readonly string[],
-  speakerName: (id: string) => string = speakerDisplayLabel,
-): { ops: ImportOp[]; skipped: ChatSkip[] } {
-  const ops: ImportOp[] = [];
-  const skipped: ChatSkip[] = [];
-  const main = draft.variants[0]!.key;
-  const targets = blocks.map((id) => draft.blocks.find((b) => b.id === id)).filter((b): b is DraftBlock => Boolean(b));
-  const skip = (block: string, reason: string) => skipped.push({ block, reason });
-  const segsOf = (b: DraftBlock) => [...new Set(Object.values(b.content).flat().flatMap((s) => ("seg" in s ? [s.seg] : [])))];
-
-  // Naming a left-out section to change its kind or speaker brings it back in.
-  if (plan.action === "setKind" || plan.action === "setSpeaker" || plan.action === "note") {
-    const hidden = targets.filter((b) => !draftBlockVisible(draft, b)).flatMap((b) => segsOf(b));
-    if (hidden.length > 0) ops.push({ op: "setExcluded", segments: [...new Set(hidden)], excluded: false });
-  }
-  switch (plan.action) {
-    case "setTitle": {
-      const first = targets[0];
-      const title = (plan.title ?? (first ? plainOf(draft, first, main) : "")).replace(/\s+/g, " ").trim();
-      if (!title) break;
-      if (draft.variants[0]!.title === title) skip(plan.title ? "" : (first?.id ?? ""), plan.title ? `the title is already „${title}“` : "is already the title");
-      else ops.push({ op: "setVariantMeta", variant: main, patch: { title } });
-      // The title's own line is a heading.
-      if (first && !plan.title && first.kind !== "heading") ops.push({ op: "setKind", target: { block: first.id }, kind: "heading" });
-      break;
-    }
-    case "merge": {
-      const order = draft.blocks.map((b) => b.id);
-      const sorted = [...targets].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-      if (sorted.length < 2) {
-        if (sorted[0]) skip(sorted[0].id, "needs a second section to merge with (name both, e.g. “5 und 6”)");
-        break;
-      }
-      // A heading names what follows: it stays its own section.
-      // A genre label ("Troparion, 4. Ton") names the hymn below it: it is never merged into it.
-      const genre = sorted.filter((b) => readerKindOf(plainOf(draft, b, main)) === "heading");
-      if (genre.length > 0 && genre.length < sorted.length) {
-        for (const b of genre) skip(b.id, "is a heading naming the hymn below; it stays a section of its own");
-        break;
-      }
-      const visible = draft.blocks.filter((b) => draftBlockVisible(draft, b)).map((b) => b.id);
-      const adjacent = sorted.every((b, i) => i === 0 || visible.indexOf(b.id) === visible.indexOf(sorted[i - 1]!.id) + 1);
-      if (!adjacent) {
-        for (const b of sorted) skip(b.id, "is not next to the others; only neighbouring sections can be merged");
-        break;
-      }
-      for (let i = 1; i < sorted.length; i++) ops.push({ op: "merge", block: sorted[0]!.id });
-      break;
-    }
-    case "split": {
-      let next = draft.nextBlock;
-      for (const b of targets) {
-        if (Object.keys(b.content).length > 1) {
-          skip(b.id, "has a second language; split it with Enter in the editor");
-          continue;
-        }
-        const text = plainOf(draft, b, main);
-        const size = text.trimEnd().length;
-        // Where the wanted part starts and ends; only an own block ("eigene Überschrift") has both.
-        let cuts: number[];
-        let own: "whole" | "first" | "cut" = "first";
-        if (plan.quote) {
-          const at = text.toLowerCase().indexOf(plan.quote.toLowerCase());
-          if (at === -1) {
-            skip(b.id, `„${plan.quote}“ is not in this section`);
-            continue;
-          }
-          const end = at + plan.quote.length;
-          if (plan.kind) {
-            cuts = [at, end];
-            own = at > 0 ? "cut" : "first";
-          } else cuts = plan.splitAfter || at === 0 ? [end] : [at];
-        } else {
-          const line = text.indexOf("\n");
-          if (line === -1) {
-            if (plan.kind) own = "whole";
-            else {
-              skip(b.id, "has one line; name the words where it should be cut (“vor „Herr““)");
-              continue;
-            }
-            cuts = [];
-          } else cuts = [line + 1];
-        }
-        cuts = cuts.filter((c) => text.slice(0, c).trim() && text.slice(c, size).trim());
-        if (own !== "whole" && cuts.length === 0 && !plan.kind) {
-          skip(b.id, "cannot be cut there: it needs text on both sides");
-          continue;
-        }
-        // From the end, so the earlier offset stays valid; each cut makes the next new block.
-        let lastNew: string | null = null;
-        for (const at of [...cuts].reverse()) {
-          ops.push({ op: "split", block: b.id, variant: main, at });
-          lastNew = `b${next++}`;
-        }
-        // "Wir: Amen." split off: the label gives the new block its speaker, like on import.
-        const label = !plan.kind && cuts.length === 1 && lastNew ? speakerLabelAt(text.slice(cuts[0]!)) : null;
-        if (label && lastNew) {
-          ops.push({ op: "removeText", block: lastNew, variant: main, start: 0, end: label.end });
-          ops.push({ op: "setSpeaker", block: lastNew, speaker: label.speaker });
-          ops.push(...speakerNameOps(draft, label.speaker, { [main]: label.label }));
-        }
-        if (plan.kind) {
-          const block = own === "cut" && lastNew ? lastNew : b.id;
-          ops.push({ op: "setKind", target: { block }, kind: plan.kind });
-        }
-      }
-      break;
-    }
-    case "setKind": {
-      const kind = plan.kind;
-      if (!kind) break;
-      for (const b of targets) {
-        // "die Zeile mit dreimal ist eine Anweisung": the bracketed instruction inside a verse, not the verse.
-        if (kind === "annotation" && !plan.quote && b.kind === "verse") {
-          const marked = noteTexts(draft, b, main);
-          if ((plan.words ?? []).some((w) => marked.some((n) => n.includes(w)))) {
-            skip(b.id, `already has „${marked.find((n) => (plan.words ?? []).some((w) => n.includes(w)))}“ marked as an instruction`);
-            continue;
-          }
-          const text = plainOf(draft, b, main);
-          const ranges = inlineNoteRanges(text).filter((r) =>
-            (plan.words ?? []).some((w) => text.slice(r.start, r.end).toLowerCase().includes(w)),
-          );
-          if (ranges.length > 0) {
-            for (const r of ranges) ops.push({ op: "setNote", block: b.id, variant: main, start: r.start, end: r.end, note: true });
-            continue;
-          }
-        }
-        // "„(dreimal)“ ist eine Anmerkung" about part of a verse: inline.
-        if (kind === "annotation" && plan.quote) {
-          const text = plainOf(draft, b, main);
-          const hit = find(text, plan.quote);
-          if (hit && text.slice(0, hit.start).trim() + text.slice(hit.end).trim() !== "") {
-            ops.push({ op: "setNote", block: b.id, variant: main, start: hit.start, end: hit.end, note: true });
-            continue;
-          }
-        }
-        if (b.kind === kind) skip(b.id, `already ${kindDisplayLabel(kind)}`);
-        else ops.push({ op: "setKind", target: { block: b.id }, kind });
-      }
-      break;
-    }
-    case "setSpeaker": {
-      const speaker = plan.speaker;
-      if (!speaker) break;
-      const named: Record<string, string> = {};
-      for (const b of targets) {
-        // A heading among several targets is not spoken: keep it a heading.
-        if (targets.length > 1 && (b.kind === "heading" || b.kind === "subheading")) {
-          skip(b.id, "is a heading; headings have no speaker");
-          continue;
-        }
-        if (!kindAllowsSpeaker(b.kind, draft)) ops.push({ op: "setKind", target: { block: b.id }, kind: "verse" });
-        const cuts = labelCuts(draft, b, speaker);
-        for (const cut of cuts) {
-          ops.push({ op: "removeText", block: b.id, variant: cut.variant, start: 0, end: cut.end });
-          if (cut.names && !named[cut.variant]) named[cut.variant] = cut.label;
-        }
-        if (b.speaker === speaker) {
-          if (cuts.length === 0) skip(b.id, `already has the speaker ${speakerName(speaker)}`);
-          continue;
-        }
-        ops.push({ op: "setSpeaker", block: b.id, speaker });
-      }
-      if (ops.length > 0) ops.push(...speakerNameOps(draft, speaker, named));
-      break;
-    }
-    case "removeSpeaker":
-      for (const b of targets) {
-        if (plan.onlySpeaker && b.speaker !== plan.onlySpeaker) continue;
-        if (b.speaker === undefined) skip(b.id, "has no speaker");
-        else ops.push({ op: "setSpeaker", block: b.id, speaker: null });
-      }
-      break;
-    case "exclude":
-    case "include": {
-      const leave = plan.action === "exclude";
-      const segs: string[] = [];
-      for (const b of targets) {
-        // Described, not named: spoken text is never left out on a guess.
-        const text = plainOf(draft, b, main).trim();
-        if (leave && !plan.explicit && draftBlockVisible(draft, b) && b.kind === "verse" && text.length > 30 && /[.!?;:…»”"]$/u.test(text)) {
-          skip(b.id, "looks like prayer text; name its number to leave it out");
-          continue;
-        }
-        if (draftBlockVisible(draft, b) === leave) segs.push(...segsOf(b));
-        else skip(b.id, leave ? "is already left out" : "is already in");
-      }
-      if (segs.length > 0) ops.push({ op: "setExcluded", segments: [...new Set(segs)], excluded: leave });
-      break;
-    }
-    case "note":
-      for (const b of targets) {
-        const text = plainOf(draft, b, main);
-        if (plan.quote) {
-          const hit = find(text, plan.quote);
-          if (!hit) {
-            skip(b.id, `„${plan.quote}“ is not in this section`);
-          } else if (text.slice(0, hit.start).trim() + text.slice(hit.end).trim() === "") {
-            // The whole section: it is an annotation block.
-            if (b.kind === "annotation") skip(b.id, "already Annotation");
-            else ops.push({ op: "setKind", target: { block: b.id }, kind: "annotation" });
-          } else {
-            ops.push({ op: "setNote", block: b.id, variant: main, start: hit.start, end: hit.end, note: true });
-          }
-        } else {
-          const ranges = inlineNoteRanges(text);
-          if (ranges.length === 0) skip(b.id, "no bracketed instruction found; put the words in quotes");
-          for (const r of ranges) ops.push({ op: "setNote", block: b.id, variant: main, start: r.start, end: r.end, note: true });
-        }
-      }
-      break;
-    case "removeText":
-      for (const b of targets) {
-        let any = false;
-        for (const key of Object.keys(b.content)) {
-          const text = plainOf(draft, b, key);
-          if (plan.quote) {
-            const hit = find(text, plan.quote);
-            if (!hit) continue;
-            // "Leser" at the start also takes its colon and the space after it.
-            let end = hit.end;
-            const rest = /^:?\s*/u.exec(text.slice(end))![0];
-            if (hit.start === 0 || rest.startsWith(":")) end += rest.length;
-            ops.push({ op: "removeText", block: b.id, variant: key, start: hit.start, end });
-            any = true;
-          } else {
-            const end = labelPrefixEnd(text);
-            if (end === 0) continue;
-            ops.push({ op: "removeText", block: b.id, variant: key, start: 0, end });
-            any = true;
-          }
-        }
-        if (!any) {
-          const label = plan.quote ? speakerForLabel(plan.quote) : undefined;
-          skip(
-            b.id,
-            label && b.speaker
-              ? `has no „${plan.quote}:“ any more; it became the speaker ${speakerName(b.speaker)}`
-              : plan.quote
-                ? `„${plan.quote}“ is not in this section`
-                : "has no label at the start",
-          );
-        }
-        // A printed speaker label that goes still names the speaker.
-        const label = speakerLabelAt(plainOf(draft, b, main));
-        if (any && label && b.speaker === undefined && (!plan.quote || find(label.label, plan.quote.replace(/:$/u, "")))) {
-          if (!kindAllowsSpeaker(b.kind, draft)) ops.push({ op: "setKind", target: { block: b.id }, kind: "verse" });
-          ops.push({ op: "setSpeaker", block: b.id, speaker: label.speaker });
-          ops.push(...speakerNameOps(draft, label.speaker, { [main]: label.label }));
-        }
-      }
-      break;
-    case "editText":
-      if (plan.quote && plan.replacement !== undefined) {
-        for (const b of targets) {
-          let any = false;
-          for (const key of Object.keys(b.content)) {
-            const text = plainOf(draft, b, key);
-            const hit = find(text, plan.quote);
-            if (!hit) continue;
-            ops.push(...editTextOps(draft, b.id, key, text.slice(0, hit.start) + plan.replacement + text.slice(hit.end)));
-            any = true;
-          }
-          if (!any) skip(b.id, `„${plan.quote}“ is not in this section`);
-        }
-      }
-      break;
-    default:
-      break;
-  }
-  return { ops, skipped };
-}
-
-/** New wording for a block in one Variant (lines for verse). */
-export function editTextOps(draft: ImportDraft, block: string, variant: string, text: string): ImportOp[] {
-  const b = draft.blocks.find((x) => x.id === block);
-  if (!b || text === plainOf(draft, b, variant)) return [];
-  return [{ op: "setText", block, variant, content: b.kind === "verse" ? text.split("\n") : text }];
-}
-
-/** The plan in one line for the user: "Speaker Reader for 12", "Inline annotation „(dreimal)“ in 3". */
-export function chatPlanSummary(plan: ChatPlan, sections: readonly number[], speakerName: (id: string) => string): string {
-  const where = sections.length === 0 ? "" : sections.length === 1 ? ` in section ${sections[0]}` : ` in sections ${numberRanges(sections)}`;
-  const q = plan.quote ? ` „${plan.quote}“` : "";
-  switch (plan.action) {
-    case "setKind":
-      return `Kind ${plan.kind ? kindDisplayLabel(plan.kind) : "?"}${where}`;
-    case "setSpeaker":
-      return `Speaker ${plan.speaker ? speakerName(plan.speaker) : "?"}${where}`;
-    case "removeSpeaker":
-      return `No speaker${plan.onlySpeaker ? ` ${speakerName(plan.onlySpeaker)}` : ""}${where}`;
-    case "exclude":
-      return `Leave out${where.replace(" in ", " ")}`;
-    case "include":
-      return `Take back in${where.replace(" in ", " ")}`;
-    case "note":
-      return plan.quote ? `Inline annotation${q}${where}` : `Bracketed instructions as inline annotations${where}`;
-    case "removeText":
-      return plan.quote ? `Remove${q}${where.replace(" in ", " from ")}` : `Remove the printed label${where.replace(" in ", " from ")}`;
-    case "setTitle":
-      return plan.title ? `Title „${plan.title}“` : `Title from${where.replace(" in ", " ")}`;
-    case "merge":
-      return `Merge${where.replace(" in ", " ")}`;
-    case "split":
-      return plan.kind ? `${kindDisplayLabel(plan.kind)} of its own${q}${where.replace(" in ", " from ")}` : `Split${where.replace(" in ", " ")}${plan.quote ? ` ${plan.splitAfter ? "after" : "before"}${q}` : ""}`;
-    case "undo":
-      return "Undo the last change";
-    case "editText":
-      return plan.replacement !== undefined ? `Replace${q} with „${plan.replacement}“${where}` : `Change the wording${where}`;
-    default:
-      return "Answer";
-  }
 }

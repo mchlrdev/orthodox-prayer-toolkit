@@ -1,0 +1,73 @@
+{
+  "name": "Orthodox Prayer Toolkit",
+  "id": "org.orthodox.prayer-toolkit.native",
+  "version": "0.4.2",
+  "icon": "assets/icon.png",
+  "updater": {
+    "github": "mchlrdev/orthodox-prayer-toolkit",
+    "publicKey": "Oqyw8arVaGrFn46Wz+8Evb2xPe2/V1MP3QRvddjqHtw="
+  },
+  "build": 1,
+  "dependencies": {
+    "agent-server": {
+      "path": "ext/agent-server"
+    },
+    "toolkit-import": {
+      "path": "ext/toolkit-import"
+    },
+    "toolkit-native": {
+      "path": "ext/toolkit-native"
+    },
+    "prayer-editor": {
+      "path": "ext/prayer-editor"
+    }
+  },
+  "resolve": {
+    "alias": {
+      "@orthodox-prayer-toolkit/core": "../../packages/core/src/index.ts",
+      "react": "./src/platform/react.ts"
+    }
+  },
+  "application": {
+    "quitMode": "platform"
+  },
+  "theme": "theme.json",
+  "capabilities": {
+    "fs": {
+      "read": [
+        "/"
+      ],
+      "write": [
+        "/"
+      ]
+    },
+    "application": true,
+    "process": {
+      "env": [
+        "PRAYER_EDITOR_TIMING",
+        "PERF_PRAYER",
+        "PRAYER_TOOLKIT_LIBRARY",
+        "PRAYER_TOOLKIT_REAL_INPUT"
+      ]
+    },
+    "clipboard": true,
+    "windows": true,
+    "picker": true,
+    "openUrl": {
+      "schemes": [
+        "https"
+      ]
+    }
+  },
+  "window": {
+    "title": "Orthodox Prayer Toolkit",
+    "defaultSize": {
+      "width": 1280,
+      "height": 840
+    },
+    "minSize": {
+      "width": 400,
+      "height": 400
+    }
+  }
+}

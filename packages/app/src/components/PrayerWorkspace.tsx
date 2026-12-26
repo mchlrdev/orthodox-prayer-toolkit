@@ -31,7 +31,7 @@ import {
   type ValidationError,
   type VariantMeta,
 } from "@orthodox-prayer-toolkit/core";
-import type { PrayerLayoutState } from "../usePrayerLayout";
+import type { PrayerLayoutState } from "@orthodox-prayer-toolkit/editor/usePrayerLayout";
 import {
   InlineEditor,
   type BlockIssues,
@@ -42,8 +42,8 @@ import {
   hasUncommittedEdits,
   shortcutLabel,
   UNCOMMITTED_CHANGE_EVENT,
-} from "../appCommands";
-import type { DiskConflict } from "../session";
+} from "@orthodox-prayer-toolkit/editor/appCommands";
+import type { DiskConflict } from "@orthodox-prayer-toolkit/editor/session";
 import { FindReplacePanel } from "./FindReplacePanel";
 import { PrintView } from "./PrintView";
 import { getToolkitApi } from "../api";
@@ -56,14 +56,14 @@ function warmPrintEngine(): void {
 }
 import { ConfirmDialog } from "./ConfirmDialog";
 import { usePrayerScroll } from "../prayerScroll";
-import { useFindReplace } from "../findReplace/useFindReplace";
+import { useFindReplace } from "@orthodox-prayer-toolkit/editor/findReplace/useFindReplace";
 import {
   parseVariantKey,
   sameVariant,
   variantKey,
   variantLabel,
   type ActiveVariant,
-} from "../variant";
+} from "@orthodox-prayer-toolkit/editor/variant";
 
 type StyleEditing = {
   resolved: StyleMap;
@@ -88,10 +88,19 @@ type Props = {
   /** Non-blocking findings shown below the errors in the header popover. */
   warnings?: ValidationError[];
   diskConflict: DiskConflict | null;
+  /** The print layout file changed outside under unsaved layout edits. */
+  layoutConflict: boolean;
+  /** What the text's file holds while it waits for a choice. */
+  textFile: "readable" | "gone" | "damaged" | "newer" | null;
+  /** The choices that work (editor session/choices.ts). */
+  canSaveMine: boolean;
+  canUseFile: boolean;
+  /** Using the file cannot be undone. */
+  useForGood: boolean;
   editorRef?: Ref<InlineEditorHandle>;
   scrollRootRef?: Ref<HTMLDivElement | null>;
   onChange: (prayer: Prayer, options?: { coalesceKey?: string }) => void;
-  onKeepLocal: () => void;
+  onSaveMine: () => void;
   onReloadFromDisk: () => void;
   onVisibleVariantsChange: (cols: ActiveVariant[]) => void;
   onSave: () => void;
@@ -197,10 +206,15 @@ export function PrayerWorkspace({
   errors,
   warnings = [],
   diskConflict,
+  layoutConflict,
+  textFile,
+  canSaveMine,
+  canUseFile,
+  useForGood,
   editorRef,
   scrollRootRef,
   onChange,
-  onKeepLocal,
+  onSaveMine,
   onReloadFromDisk,
   onVisibleVariantsChange,
   onSave,
@@ -343,7 +357,7 @@ export function PrayerWorkspace({
                       variant="filled"
                       className="workspace-issues-badge"
                       leftSection={<IconAlertTriangle size={11} stroke={2.2} />}
-                      aria-label={`${errors.length} validation problem${errors.length === 1 ? "" : "s"}${warnings.length > 0 ? `, ${warnings.length} warning${warnings.length === 1 ? "" : "s"}` : ""}`}
+                      aria-label={`${errors.length} issue${errors.length === 1 ? "" : "s"}${warnings.length > 0 ? `, ${warnings.length} warning${warnings.length === 1 ? "" : "s"}` : ""}`}
                     >
                       {errors.length} {errors.length === 1 ? "issue" : "issues"}
                     </Badge>
@@ -435,12 +449,12 @@ export function PrayerWorkspace({
                 <IconSearch size={16} />
               </ActionIcon>
             </Tooltip>
-            <Tooltip label={printView ? "Back to the editor view" : "Print view"} withArrow openDelay={300}>
+            <Tooltip label={printView ? "Back to the text" : "Pages"} withArrow openDelay={300}>
               <ActionIcon
                 size="sm"
                 variant={printView ? "light" : "subtle"}
                 color={printView ? "accent" : "gray"}
-                aria-label="Print view"
+                aria-label="Pages"
                 aria-pressed={printView}
                 // Pointing at Print starts the engine, so the pages come sooner.
                 onMouseEnter={printView ? undefined : warmPrintEngine}
@@ -480,14 +494,14 @@ export function PrayerWorkspace({
               color="accent"
               loading={busy}
               onClick={onSave}
-              disabled={!dirty && !hasUncommitted}
+              disabled={!!diskConflict || layoutConflict || (!dirty && !hasUncommitted)}
             >
               Save
             </Button>
           </Group>
         </div>
 
-        {diskConflict ? (
+        {diskConflict || layoutConflict ? (
           <Alert
             className="workspace-disk-conflict"
             color="accent"
@@ -495,28 +509,30 @@ export function PrayerWorkspace({
             p="xs"
             icon={<IconAlertTriangle size={16} />}
             title={
-              diskConflict === "deleted" ? "Deleted on disk" : "Changed on disk"
+              diskConflict === "deleted"
+                ? "Deleted outside the app"
+                : textFile === "damaged"
+                  ? "The file is damaged"
+                  : textFile === "newer"
+                    ? "The file is from a newer version of the app"
+                : diskConflict
+                  ? "Changed outside the app"
+                  : "Print layout changed outside the app"
             }
           >
-            <Group justify="space-between" gap="xs" wrap="wrap">
-              <Text size="sm">
-                {diskConflict === "deleted"
-                  ? "The file was deleted outside the app. Saving recreates it."
-                  : "The file was changed outside the app. Saving overwrites those changes."}
-              </Text>
-              <Group gap={6} wrap="nowrap">
-                <Button size="compact-xs" variant="default" onClick={onKeepLocal}>
-                  Keep my version
+            <Group gap={6} justify="flex-end" wrap="nowrap">
+              {canSaveMine ? (
+                <Button size="compact-xs" variant="default" loading={busy} onClick={onSaveMine}>
+                  Save my version
                 </Button>
-                <Button
-                  size="compact-xs"
-                  color="accent"
-                  variant="light"
-                  onClick={onReloadFromDisk}
-                >
-                  {diskConflict === "deleted" ? "Close prayer" : "Load from disk"}
+              ) : null}
+              {!canUseFile ? null : diskConflict === "deleted" || useForGood ? (
+                <DiscardMine onDiscard={onReloadFromDisk} />
+              ) : (
+                <Button size="compact-xs" color="accent" variant="light" onClick={onReloadFromDisk}>
+                  Use the other version
                 </Button>
-              </Group>
+              )}
             </Group>
           </Alert>
         ) : null}
@@ -688,5 +704,21 @@ export function PrayerWorkspace({
         confirmLabel="Replace all"
       />
     </div>
+  );
+}
+
+/** The only copy there is goes on the second press. */
+function DiscardMine({ onDiscard }: { onDiscard: () => void }) {
+  const [armed, setArmed] = useState(false);
+  return (
+    <Button
+      size="compact-xs"
+      color="accent"
+      variant={armed ? "filled" : "light"}
+      onBlur={() => setArmed(false)}
+      onClick={() => (armed ? onDiscard() : setArmed(true))}
+    >
+      {armed ? "Discard for good" : "Discard my version"}
+    </Button>
   );
 }

@@ -1,0 +1,20 @@
+[package]
+name = "prayer-store"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Downloads and keeps the Built-in model and the OCR language packs"
+
+[dependencies]
+fs4 = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+ureq = { version = "3", default-features = false, features = ["gzip", "platform-verifier", "rustls-no-provider"] }
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"
+sha2 = "0.10"

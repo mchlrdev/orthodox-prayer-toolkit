@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PrayerLayoutState } from "../src/usePrayerLayout";
+import type { PrayerLayoutState } from "@orthodox-prayer-toolkit/editor/usePrayerLayout";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -37,14 +37,18 @@ describe("usePrayerLayout", () => {
   let renders: PrayerLayoutState[] = [];
   let paths: (string | null)[] = [];
   let toolkit: ReturnType<typeof slowToolkit>;
-  let usePrayerLayout: typeof import("../src/usePrayerLayout").usePrayerLayout;
+  let usePrayerLayout: typeof import("@orthodox-prayer-toolkit/editor/usePrayerLayout").usePrayerLayout;
 
   beforeEach(async () => {
     vi.resetModules();
     toolkit = slowToolkit();
-    vi.doMock("../src/api", () => ({ getToolkitApi: () => toolkit.api, isBrowserDev: () => true }));
-    vi.doMock("../src/appCommands", () => ({ notifyUncommittedChange: () => undefined }));
-    ({ usePrayerLayout } = await import("../src/usePrayerLayout"));
+    vi.doMock("@orthodox-prayer-toolkit/editor/host", () => ({
+      getToolkitApi: () => toolkit.api,
+      isBrowserDev: () => true,
+      setPreviewHost: () => undefined,
+    }));
+    vi.doMock("@orthodox-prayer-toolkit/editor/appCommands", () => ({ notifyUncommittedChange: () => undefined }));
+    ({ usePrayerLayout } = await import("@orthodox-prayer-toolkit/editor/usePrayerLayout"));
     renders = [];
     paths = [];
     vi.spyOn(console, "error").mockImplementation(() => undefined);

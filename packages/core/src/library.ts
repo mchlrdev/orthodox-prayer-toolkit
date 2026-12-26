@@ -1,11 +1,26 @@
 import type { IdCollision, LibraryManifest } from "./types.js";
 import { isValidStylePrefixStem } from "./stylePrefix.js";
 
-const NON_PRAYER_BASENAMES = new Set([
-  "manifest.json",
-  "styles.json",
-  "templates.json",
-]);
+/**
+ * The names of the app's own files: no Prayer takes one, and a file of one is
+ * left out of the Prayers, in any folder and any case (macOS and Windows see one
+ * file in `Manifest.json` and `manifest.json`).
+ */
+const OWN_FILE_NAMES = new Set(["manifest", "styles", "templates"]);
+
+/** What every read and write says while the Library's folder is not there. */
+export const LIBRARY_GONE_MESSAGE = "The Library folder is not there";
+
+const SYSTEM_NAMES = new Set(["node_modules", "system volume information", "$recycle.bin"]);
+
+/**
+ * A file or folder name that is a system's or a tool's, never the Library's:
+ * what starts with "." (but the toolkit's own folder) and the folders above.
+ * Listings and watchers leave it out; toolkit-native's `left_out` is its twin.
+ */
+export function isSystemName(name: string): boolean {
+  return (name.startsWith(".") && name !== ".orthodox-prayer-toolkit") || SYSTEM_NAMES.has(name.toLowerCase());
+}
 
 /**
  * True if a relative path points at a prayer JSON file
@@ -13,11 +28,13 @@ const NON_PRAYER_BASENAMES = new Set([
  */
 export function isPrayerFilename(relativePath: string): boolean {
   const normalized = relativePath.replace(/\\/g, "/");
-  const base = normalized.split("/").pop() ?? normalized;
+  const parts = normalized.split("/");
+  if (parts.some(isSystemName)) return false;
+  const base = parts[parts.length - 1]!;
   if (!base.endsWith(".json")) return false;
   // `{id}.layout.json`: the Prayer's print layout (ids cannot hold a dot).
   if (base.toLowerCase().endsWith(".layout.json")) return false;
-  if (NON_PRAYER_BASENAMES.has(base)) return false;
+  if (OWN_FILE_NAMES.has(base.slice(0, -".json".length).toLowerCase())) return false;
   if (normalized.includes("/.orthodox-prayer-toolkit/")) return false;
   if (normalized.startsWith(".orthodox-prayer-toolkit/")) return false;
   return true;
@@ -48,6 +65,7 @@ export function prayerIdProblem(id: string): string | null {
     return "Letters, digits, spaces, _ and - only; start and end with a letter or digit.";
   }
   if (RESERVED_FILE_NAMES.test(id)) return `“${id}” is reserved by Windows.`;
+  if (OWN_FILE_NAMES.has(id.toLowerCase())) return `“${id}” is a name the app uses for its own files.`;
   return null;
 }
 
@@ -127,6 +145,8 @@ export function isLibraryManifest(data: unknown): data is LibraryManifest {
     return false;
   }
   const obj = data as Record<string, unknown>;
+  // A Prayer under the manifest's name: writing the manifest would lose it.
+  if ("structure" in obj || "variants" in obj) return false;
   if (obj.description !== undefined && typeof obj.description !== "string") {
     return false;
   }

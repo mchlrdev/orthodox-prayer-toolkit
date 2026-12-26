@@ -1,4 +1,4 @@
-import type { ColorSchemePreference } from "./appearancePrefs";
+import type { ColorSchemePreference } from "@orthodox-prayer-toolkit/editor/appearancePrefs";
 
 /** Map our preference to Mantine's color scheme API (`auto` = system). */
 export function toMantineColorScheme(

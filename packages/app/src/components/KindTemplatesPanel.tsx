@@ -28,7 +28,7 @@ import {
   type KindTemplate,
   type ValidationError,
 } from "@orthodox-prayer-toolkit/core";
-import type { TemplateEdit } from "../session";
+import type { TemplateEdit } from "@orthodox-prayer-toolkit/editor/session";
 import { AddKindForm } from "./AddKindForm";
 import { ConfirmDialog } from "./ConfirmDialog";
 

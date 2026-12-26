@@ -97,6 +97,64 @@ export function scopeBatch(instruction: string): DecisionBatch {
   );
 }
 
+/** A sign that opens a quotation, with the signs that close it. */
+const CLOSERS: Record<string, string> = {
+  "„": "“”\"",
+  "“": "”\"„",
+  '"': '"”',
+  "”": "”",
+  "«": "»",
+  "»": "«",
+  "‹": "›",
+  "›": "‹",
+  "‚": "‘’'",
+  "‘": "’‘'",
+  "'": "'’",
+  "’": "’'",
+};
+/** These are apostrophes too. */
+const APOSTROPHE = /['’]/u;
+const LETTER = /[\p{L}\p{M}\d]/u;
+/** A word that begins with one ("’tis"), as against a quoted letter ("’s’"). */
+const ELIDED = /^(tis|twas|twill|em|n|s|t)(?=[\s,.]|$)/iu;
+
+/**
+ * The quotations of an instruction, the words outside them, and whether a
+ * quote sign has no partner. An apostrophe within a word ("Lord's", "d’un"),
+ * after one ("Jesus'") or before an elided one ("’tis") is no quote sign.
+ */
+export function readQuotes(instruction: string): { quotes: string[]; outside: string; unmatched: boolean } {
+  const quotes: string[] = [];
+  let outside = "";
+  let unmatched = false;
+  const letter = (i: number) => LETTER.test(instruction[i] ?? "");
+  const apostrophe = (i: number) => APOSTROPHE.test(instruction[i]!);
+  for (let i = 0; i < instruction.length; i++) {
+    const sign = instruction[i]!;
+    const closers = CLOSERS[sign];
+    if (!closers || (apostrophe(i) && (letter(i - 1) || ELIDED.test(instruction.slice(i + 1))))) {
+      // In, after or before a word; a closing sign of its own is met below.
+      outside += sign;
+      continue;
+    }
+    let end = -1;
+    for (let j = i + 2; j < instruction.length && j <= i + 201 && end < 0; j++) {
+      // Within a word it does not close: 'Lord's mercy'.
+      if (closers.includes(instruction[j]!) && !(apostrophe(j) && letter(j + 1))) end = j;
+    }
+    if (end > 0) {
+      const quoted = instruction.slice(i + 1, end).trim();
+      if (quoted) quotes.push(quoted);
+      outside += " ";
+      i = end;
+      continue;
+    }
+    outside += sign;
+    unmatched = true;
+  }
+  return { quotes, outside, unmatched };
+}
+
 /**
  * The action when the wording leaves no doubt: "speaker"/"Sprecher" with a
  * known speaker sets it, with "remove"/"entfernen"/"ohne" removes it. Else
@@ -105,7 +163,7 @@ export function scopeBatch(instruction: string): DecisionBatch {
 export function plainAction(instruction: string): ChatAction | undefined {
   if (!/(speaker|sprecher)/iu.test(instruction)) return undefined;
   if (/(remove|entfern|ohne|kein|löschen|delete)/iu.test(instruction)) return "removeSpeaker";
-  return speakerNamedIn(instruction.replace(/[„“"»«‚'][^„“"»«‚']*[“”"«»‘']/gu, "")) ? "setSpeaker" : undefined;
+  return speakerNamedIn(readQuotes(instruction).outside) ? "setSpeaker" : undefined;
 }
 
 /** "library" when the wording plainly means every prayer ("in allen Gebeten"), else undefined. */
@@ -129,15 +187,10 @@ export function targetBatch(instruction: string, blocks: Array<{ block: string; 
   };
 }
 
-/** A quoted passage in the instruction ("„Ehre sei dem Vater …“"), without a trailing ellipsis. */
-export function quotedText(instruction: string): string | null {
-  const m = /[„“"»«‚']([^„“"»«‚']{3,})[“”"«»‘']/u.exec(instruction);
-  if (!m) return null;
-  const text = m[1]!.replace(/\s*(…|\.\.\.)\s*$/u, "").replace(/:$/, "").trim();
-  return text.length >= 3 ? text : null;
-}
-
-const UNIT = String.raw`(?:abschn\p{L}*|abs\.|absatz|absätze[n]?|zeilen?|nr\.?|nummern?|section|sections|paragraphs?|lines?|numbers?|no\.|blöcke|blocks?|#)`;
+/** Words for a Block. */
+export const BLOCK_WORD = String.raw`(?:abschn\p{L}*|abs\.|absatz|absätze[n]?|zeilen?|section|sections|paragraphs?|lines?|blöcke|blocks?)`;
+/** And what else may stand before its number. */
+const UNIT = String.raw`(?:${BLOCK_WORD}|nr\.?|nummern?|numbers?|no\.|#)`;
 const LIST = String.raw`(\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|und|and|&|bis|to)\s*#?\s*\d+(?:\s*[-–]\s*\d+)?)*)`;
 
 function listNumbers(list: string): number[] {
@@ -161,7 +214,7 @@ function listNumbers(list: string): number[] {
  * ignored.
  */
 export function sectionNumbers(instruction: string, last?: number): number[] {
-  const text = instruction.replace(/[„“"»«‚'][^„“"»«‚']*[“”"«»‘']/gu, " ");
+  const text = readQuotes(instruction).outside;
   const out: number[] = [];
   const named = new RegExp(String.raw`(?:^|[^\p{L}])${UNIT}\s*${LIST}`, "giu");
   for (const m of text.matchAll(named)) out.push(...listNumbers(m[1]!));

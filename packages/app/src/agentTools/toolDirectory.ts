@@ -1,4 +1,5 @@
 import {
+  hintCase,
   applyImportOps,
   draftBlockPlainText,
   draftBlockVisible,
@@ -6,6 +7,7 @@ import {
   importDraftToPrayer,
   KIND_PRESETS,
   validate,
+  validateForWrite,
   validateImportDraft,
   type DraftPrayerMeta,
   type DraftVariant,
@@ -16,9 +18,10 @@ import {
   type Prayer,
   type Source,
 } from "@orthodox-prayer-toolkit/core";
-import { addColumnOps, addLanguageOps } from "../importDraft/editorOps";
-import { applyBlockEdits, type BlockEdit } from "../prayerEdit/blockEdits";
-import { groupLetters, segmentIndex } from "../importDraft/sourceView";
+import type { ConfirmRequest, ToolAnswer } from "@orthodox-prayer-toolkit/import/builtInModel/chatHost";
+import { applyImportStep, editLibraryPrayers, type PrayerEditRequest } from "@orthodox-prayer-toolkit/import/builtInModel/chatTools";
+import { addColumnOps, addLanguageOps } from "@orthodox-prayer-toolkit/import/importDraft/editorOps";
+import { groupLetters, segmentIndex } from "@orthodox-prayer-toolkit/import/importDraft/sourceView";
 import { checkArgs, type ParamSchema } from "./schema";
 
 /**
@@ -53,11 +56,12 @@ export type ToolHost = {
   confirm(request: ConfirmRequest): Promise<boolean>;
   /** The prayer open in the editor, or null (none, or the import view). */
   selectedPrayer(): Prayer | null;
+  selectedPath?(): string | null;
   /**
    * Apply block edits to prayers of the Library as unsaved changes (each
    * prayer's own undo); resolves to the number of prayers changed.
    */
-  editPrayers(edits: Array<{ prayer: string; edits: BlockEdit[] }>): Promise<number>;
+  editPrayers(changes: Array<{ prayer: string; apply: (prayer: Prayer) => Prayer }>): Promise<number>;
   /** Write a new prayer file (never overwrites); false when refused. */
   createPrayer(prayer: Prayer, variant: ActiveVariantRef): Promise<boolean>;
   /** Close the Import draft after it was saved. */
@@ -70,13 +74,7 @@ export type ToolHost = {
   runFirstDraft(): Promise<void>;
 };
 
-export type ConfirmRequest = {
-  title: string;
-  message: string;
-  confirmLabel: string;
-  /** What is affected, e.g. prayers with their number of blocks. */
-  items?: Array<{ label: string; count: number }>;
-};
+export type { ConfirmRequest };
 
 export class ToolError extends Error {}
 
@@ -215,7 +213,7 @@ const TOOLS: Tool[] = [
       const memory = host.memory();
       if (!memory) throw new ToolError("No Library is open in the app");
       return {
-        hints: memory.hints.map((h) => h.text),
+        hints: memory.hints.map((h) => (h.origin === undefined ? h.text : `${h.text} (${hintCase(h)})`)),
         corrections: memory.examples.slice(-50).map(({ text, look, origin, wrong, right }) => ({
           text,
           look,
@@ -273,7 +271,7 @@ const TOOLS: Tool[] = [
   {
     name: "import.apply",
     purpose:
-      'Apply Import operations to the open draft as one step (the user can undo it). Operations: setKind {target:{block}|{group}, kind}, split {block, variant, at}, merge {block, keep?}, deleteBlock {block}, setNote {block, variant, start, end, note}, setSpeaker {block, speaker|null}, removeText {block, variant, start, end}, setText {block, variant, content}, setExcluded {segments, excluded}, pairVariant {block, variant, from}, unpairVariant {block, variant}, moveBlock {block, to}, declareKind {kind:{id, speaker?}}, setPrayerMeta {patch}, setVariantMeta {variant, patch}. "variant" is a Variant key from import.read; offsets are in the block\'s plain text.',
+      'Apply Import operations to the open draft as one step (the user can undo it). Operations: setKind {target:{block}|{group}, kind}, split {block, variant, at}, merge {block, keep?}, deleteBlock {block}, setNote {block, variant, start, end, note}, setSpeaker {block, speaker|null}, removeText {block, variant, start, end}, setText {block, variant, content}, setExcluded {segments, excluded}, pairVariant {block, variant, from}, unpairVariant {block, variant}, moveBlock {block, to}, declareKind {kind:{id, speaker?}}, renameKind {from, to}, removeKind {kind}, setPrayerMeta {patch}, setVariantMeta {variant, patch}. "variant" is a Variant key from import.read; offsets are in the block\'s plain text.',
     params: {
       type: "object",
       properties: {
@@ -288,11 +286,7 @@ const TOOLS: Tool[] = [
       ],
     },
     run: async (host, args) => {
-      const ops = args.ops as ImportOp[];
-      if (ops.length === 0) throw new ToolError("ops is empty");
-      const result = applyImportOps(needDraft(host), ops, AGENT);
-      if (!result.ok) throw new ToolError(result.error);
-      if (!host.applyImportOps(ops)) throw new ToolError("The draft changed meanwhile; read it again");
+      applyImportStep(host, args.ops as ImportOp[], AGENT);
       return draftView(needDraft(host));
     },
   },
@@ -364,43 +358,7 @@ const TOOLS: Tool[] = [
       required: ["edits"],
     },
     example: { edits: [{ prayer: "ostergebete", block: "b3", speaker: "priest" }] },
-    run: async (host, args) => {
-      const raw = args.edits as Array<{ prayer: string; block: string; kind?: string; speaker?: string; removeSpeaker?: boolean }>;
-      if (raw.length === 0) throw new ToolError("edits is empty");
-      const byPrayer = new Map<string, BlockEdit[]>();
-      for (const e of raw) {
-        const edit: BlockEdit = { block: e.block };
-        if (e.kind !== undefined) edit.kind = e.kind;
-        if (e.removeSpeaker) edit.speaker = null;
-        else if (e.speaker !== undefined) edit.speaker = e.speaker;
-        byPrayer.set(e.prayer, [...(byPrayer.get(e.prayer) ?? []), edit]);
-      }
-      // Check every edit before anything changes or the user is asked.
-      const titles = new Map<string, string>();
-      for (const [id, edits] of byPrayer) {
-        const prayer = await host.readPrayer(id);
-        if (!prayer) throw new ToolError(`No prayer "${id}" in the Library`);
-        try {
-          applyBlockEdits(prayer, edits);
-        } catch (error) {
-          throw new ToolError(error instanceof Error ? error.message : String(error));
-        }
-        titles.set(id, prayer.variants[0]?.title || id);
-      }
-      const open = host.selectedPrayer()?.id;
-      if (byPrayer.size > 1 || !byPrayer.has(open ?? "\u0000")) {
-        const blocks = raw.length;
-        const ok = await host.confirm({
-          title: `Change ${blocks} ${blocks === 1 ? "block" : "blocks"} in ${byPrayer.size} ${byPrayer.size === 1 ? "prayer" : "prayers"}?`,
-          message: "Text stays unchanged. The prayers stay unsaved until you save them, and each can be undone.",
-          confirmLabel: "Change",
-          items: [...byPrayer].map(([id, edits]) => ({ label: titles.get(id)!, count: edits.length })),
-        });
-        if (!ok) throw new ToolError("The user declined the change");
-      }
-      const changed = await host.editPrayers([...byPrayer].map(([prayer, edits]) => ({ prayer, edits })));
-      return { changed, blocks: raw.length };
-    },
+    run: (host, args) => editLibraryPrayers(host, args.edits as PrayerEditRequest[]),
   },
   {
     name: "import.save",
@@ -442,7 +400,7 @@ const TOOLS: Tool[] = [
       const result = applyImportOps(draft, ops, AGENT);
       if (!result.ok) throw new ToolError(result.error);
       const prayer = importDraftToPrayer(result.draft);
-      const checked = validate(prayer);
+      const checked = validateForWrite(prayer);
       if (!checked.ok) {
         throw new ToolError(`Not a valid prayer yet: ${checked.errors.map((e) => e.message).join(" · ")}`);
       }
@@ -476,7 +434,7 @@ export function describeTools(appVersion: string) {
   };
 }
 
-export type ToolAnswer = { ok: true; result: unknown } | { ok: false; error: string };
+export type { ToolAnswer };
 
 /** Call one Tool by name. Errors a caller can fix come back as `{ ok: false }`. */
 export async function callTool(host: ToolHost, name: string, args: unknown): Promise<ToolAnswer> {

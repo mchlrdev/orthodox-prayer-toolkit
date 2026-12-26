@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "react";
-import { ActionIcon, Button, Menu, Tooltip } from "@mantine/core";
+import { ActionIcon, Button, Menu, Modal, Tooltip } from "@mantine/core";
 import {
   IconAlertTriangle,
   IconArrowBackUp,
@@ -22,20 +22,29 @@ import {
   type DraftBlock,
   type ImportDraft,
   type ImportOp,
+  type KindTemplate,
   type Prayer,
   type StyleMap,
+  leaveOutOps,
 } from "@orthodox-prayer-toolkit/core";
 import {
   InlineEditor,
   type BlockIssues,
-  type EditorEdits,
   type InlineEditorHandle,
 } from "./InlineEditor";
+import type { EditorEdits } from "@orthodox-prayer-toolkit/editor/prayerEdit/editorEdits";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { SpeakersPanel } from "./SpeakersPanel";
+import { PrayerKindsPanel } from "./PrayerKindsPanel";
+import {
+  addKindOps,
+  applyTemplateOps,
+  speakerOps,
+} from "@orthodox-prayer-toolkit/import/importDraft/settingsOps";
 import { PdfSourcePane } from "./PdfSourcePane";
 import { useUncertainWords } from "../importDraft/useUncertainWords";
-import { shortcutLabel } from "../appCommands";
-import { importContentErrors } from "../importDraft/contentErrors";
+import { shortcutLabel } from "@orthodox-prayer-toolkit/editor/appCommands";
+import { importContentErrors } from "@orthodox-prayer-toolkit/import/importDraft/contentErrors";
 import {
   segmentIndex,
   markedPieces,
@@ -43,12 +52,14 @@ import {
   sourceParts,
   type SourcePart,
   type SegmentInfo,
-} from "../importDraft/sourceView";
-import { variantKey, type ActiveVariant } from "../variant";
-import { languageName, variantName } from "../languageName";
-import { modelDeviceShort } from "../builtInModel/modelStatusText";
-import { useModelDevice } from "../builtInModel/useBuiltInModel";
-import type { FirstDraft } from "../builtInModel/useFirstDraft";
+  segmentsAbove,
+} from "@orthodox-prayer-toolkit/import/importDraft/sourceView";
+import { freePair, pairOps } from "@orthodox-prayer-toolkit/import/importDraft/editorOps";
+import { variantKey, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
+import { languageName, variantName } from "@orthodox-prayer-toolkit/editor/languageName";
+import { modelDeviceShort } from "@orthodox-prayer-toolkit/import/builtInModel/modelStatusText";
+import { useModelDevice } from "@orthodox-prayer-toolkit/import/builtInModel/useBuiltInModel";
+import type { FirstDraft } from "@orthodox-prayer-toolkit/import/builtInModel/useFirstDraft";
 
 /** Small progress ring for the model's work. */
 function Spinner({ size = 12 }: { size?: number }) {
@@ -128,7 +139,9 @@ type Props = {
   canRedo: boolean;
   editorRef?: Ref<InlineEditorHandle>;
   scrollRootRef?: Ref<HTMLDivElement | null>;
-  onApply: (ops: ImportOp[]) => boolean;
+  onApply: (ops: ImportOp[], options?: { coalesceKey?: string }) => boolean;
+  /** The Library's kind templates ("Apply template"). */
+  templates: readonly KindTemplate[];
   onUndo: () => void;
   onRedo: () => void;
   onDiscard: () => void;
@@ -155,6 +168,7 @@ export function ImportWorkspace({
   editorRef,
   scrollRootRef,
   onApply,
+  templates,
   onUndo,
   onRedo,
   onDiscard,
@@ -165,6 +179,8 @@ export function ImportWorkspace({
   onShownVariantChange,
 }: Props) {
   const modelDevice = useModelDevice(firstDraft.progress !== null);
+  /** "More speakers…" or "More kinds…": the Prayer settings panel on the draft. */
+  const [more, setMore] = useState<{ pane: "speakers" | "kinds"; blockId: string } | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   /** The Variant the preview shows; the others are checked through the dropdown. */
   const [shownKey, setShownKey] = useState(draft.variants[0]!.key);
@@ -239,9 +255,7 @@ export function ImportWorkspace({
         anchor = block.id;
         continue;
       }
-      const own = Object.values(block.content)
-        .flat()
-        .some((s) => "seg" in s && draft.excluded.includes(s.seg));
+      const own = block.out || draftBlockSegments(block).some((id) => draft.excluded.includes(id));
       if (!own) continue;
       out.set(anchor, [...(out.get(anchor) ?? []), block]);
     }
@@ -264,25 +278,15 @@ export function ImportWorkspace({
   const firstN = (block: DraftBlock) =>
     (sourceParts(block, segments, variant.key)[0] ?? sourceParts(block, segments)[0])?.n;
 
-  /** Nearest visible block above that can take this lone block's only Variant. */
-  const pairTarget = (block: DraftBlock): DraftBlock | undefined => {
-    const own = Object.keys(block.content);
-    if (own.length !== 1) return undefined;
-    const index = draft.blocks.indexOf(block);
-    for (let i = index - 1; i >= 0; i--) {
-      const b = draft.blocks[i]!;
-      if (draftBlockVisible(draft, b) && !b.content[own[0]!]) return b;
-    }
-    return undefined;
-  };
-
   const pairRow = (block: DraftBlock, active: boolean) => {
     if (!multilingual || !draftBlockVisible(draft, block)) return null;
     const missing = draft.variants.filter((v) => !block.content[v.key]);
-    const paired = draft.variants.filter((v) => v.key !== variant.key && block.content[v.key]);
-    if (missing.length === 0 && !(active && block.content[variant.key])) return null;
-    const target = missing.length > 0 ? pairTarget(block) : undefined;
-    const targetN = target ? firstN(target) : undefined;
+    // The other languages of the Block with the caret, to part from it; a missing one beside them.
+    const paired =
+      active && block.content[variant.key] ? draft.variants.filter((v) => v.key !== variant.key && block.content[v.key]) : [];
+    if (missing.length === 0 && paired.length === 0) return null;
+    const choice = missing.length > 0 ? freePair(draft, block) : undefined;
+    const partnerN = choice ? firstN(choice.other) : undefined;
     return (
       // Keep the caret in the editor: its block stays active while a pair action runs.
       <div className="import-pair-row" onMouseDown={(e) => e.preventDefault()}>
@@ -292,28 +296,19 @@ export function ImportWorkspace({
               <span className="import-chip-dot" />
               No {missing.map((v) => languageName(v.lang)).join(", ")}
             </span>
-            {target ? (
+            {choice ? (
               <button
                 type="button"
                 className="import-chip"
                 data-action="true"
-                onClick={() =>
-                  onApply([
-                    {
-                      op: "pairVariant",
-                      block: target.id,
-                      variant: Object.keys(block.content)[0]!,
-                      from: block.id,
-                    },
-                  ])
-                }
+                onClick={() => onApply(pairOps(draft, choice))}
               >
-                Pair with {targetN ?? "the block above"}
+                Pair with {partnerN ?? "the nearest block"}
               </button>
             ) : null}
           </>
-        ) : (
-          paired.map((v) => {
+        ) : null}
+        {paired.map((v) => {
             const part = sourceParts(block, segments, v.key)[0];
             return (
               <span key={v.key} className="import-pair-item">
@@ -331,8 +326,7 @@ export function ImportWorkspace({
                 </button>
               </span>
             );
-          })
-        )}
+        })}
       </div>
     );
   };
@@ -458,9 +452,6 @@ export function ImportWorkspace({
     if (!hidden) return null;
     return hidden.map((block) => {
       const parts = sourceParts(block, segments);
-      const segs = Object.values(block.content)
-        .flat()
-        .flatMap((s) => ("seg" in s && draft.excluded.includes(s.seg) ? [s.seg] : []));
       return (
         <div
           key={block.id}
@@ -485,9 +476,7 @@ export function ImportWorkspace({
                 type="button"
                 className="import-link"
                 onClick={() =>
-                  onApply([
-                    { op: "setExcluded", segments: [...new Set(segs)], excluded: false },
-                  ])
+                  onApply(leaveOutOps(draft, [block.id], false))
                 }
               >
                 Restore
@@ -560,11 +549,9 @@ export function ImportWorkspace({
     setRange(null);
   };
   const importFromHere = () => {
-    const first = allSegments.findIndex((s) => range?.ids.has(s.id));
-    if (first <= 0) return;
-    applyRange([
-      { op: "setExcluded", segments: allSegments.slice(0, first).map((s) => s.id), excluded: true },
-    ]);
+    const first = segmentsAbove(allSegments, rangeIds);
+    if (first.length === 0) return;
+    applyRange([{ op: "setExcluded", segments: first, excluded: true }]);
   };
 
   const uncertainBlocks = draft.blocks.filter(
@@ -841,12 +828,56 @@ export function ImportWorkspace({
             markedBlocks={markedBlocks}
             rowsAfter={pdfData ? pdfRowsAfter : rowsAfter}
             onChange={() => {}}
-            onRenameKind={() => {}}
-            onDeleteKind={() => {}}
-            onSetKindSpeaker={() => {}}
+            onOpenSettings={(pane, blockId) => setMore({ pane, blockId })}
+            // A name the Library already has stands in other Prayers.
+            canRenameKind={(kind) => !styleEditing?.libraryKinds.includes(kind)}
+            onRenameKind={(from, to) => onApply([{ op: "renameKind", from, to }])}
+            onDeleteKind={(kind) => onApply([{ op: "removeKind", kind }])}
+            onSetKindSpeaker={(kind, speaker) =>
+              onApply([{ op: "declareKind", kind: speaker ? { id: kind, speaker: true } : { id: kind } }])
+            }
           />
         </div>
       </div>
+
+      <Modal
+        opened={more !== null}
+        onClose={() => setMore(null)}
+        title={more?.pane === "kinds" ? "Kinds" : "Speakers"}
+        size="lg"
+        centered
+      >
+        {more?.pane === "speakers" ? (
+          <SpeakersPanel
+            prayer={prayer}
+            inlineConfirm
+            onChange={(next, { coalesceKey, ...change } = {}) =>
+              onApply(speakerOps(draft, next, change, more.blockId), { coalesceKey })
+            }
+          />
+        ) : null}
+        {more?.pane === "kinds" ? (
+          <PrayerKindsPanel
+            prayer={prayer}
+            draftOnly
+            libraryKinds={styleEditing?.libraryKinds ?? []}
+            templates={templates}
+            resolved={styleEditing?.resolved ?? styles}
+            libraryEnabled={styleEditing?.libraryEnabled ?? false}
+            onPatchStyle={(kind, partial) => styleEditing?.onPatchStyle(kind, partial)}
+            onAddKind={(def) => onApply(addKindOps(def, { block: more.blockId }))}
+            onRemoveKind={(kind) => onApply([{ op: "removeKind", kind }])}
+            onRenameKind={(from, to) => onApply([{ op: "renameKind", from, to }])}
+            onSetKindSpeaker={(kind, speaker) =>
+              onApply([{ op: "declareKind", kind: speaker ? { id: kind, speaker: true } : { id: kind } }])
+            }
+            onApplyTemplate={(id) => {
+              const template = templates.find((t) => t.id === id);
+              if (template) onApply(applyTemplateOps(draft, template));
+            }}
+          />
+        ) : null}
+      </Modal>
 
       {uncertain.hover ? (
         <div

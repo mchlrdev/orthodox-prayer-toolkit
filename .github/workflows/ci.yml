@@ -64,3 +64,83 @@ jobs:
         env:
           # Avoid interactive Electron download prompts in CI.
           ELECTRON_GET_USE_PROXY: "0"
+
+  # The native app's Rust: the typesetting kernel and the app's own crates, which
+  # build without a display. Run from the root, so that native/app/.cargo (the
+  # patched macOS crate) is not read.
+  native-rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Version pinned in native/rust-toolchain.toml.
+      - uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            native
+            native/app/ext/agent-server
+            native/app/ext/toolkit-native
+            native/app/ext/prayer-editor
+            native/app/ext/toolkit-import
+            native/import
+
+      - name: Clippy and tests
+        run: |
+          set -e
+          for manifest in native/Cargo.toml native/import/Cargo.toml native/app/ext/*/Cargo.toml; do
+            cargo clippy --manifest-path "$manifest" --all-targets --locked -- -D warnings
+            cargo test --manifest-path "$manifest" --locked
+          done
+
+  # The native app: type check and the headless tests. The ones that need the
+  # platform's own input (editor.test, parity-mac.test) or renderer (motion.test) are run by hand.
+  native-app:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.15.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # No scripts: the app needs the packages' sources, not Electron.
+      - name: Install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - uses: dtolnay/rust-toolchain@1.99.0
+
+      # v1.0.0. The nsh version is the one native/app/scripts/prepare-nsh.mjs patches.
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c
+        with:
+          version: v0.11.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/app -> target
+
+      # The import tests run the reader helper (packaging builds both).
+      - name: Import helpers
+        run: cargo build --release --manifest-path native/import/Cargo.toml -p prayer-reader
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/native/target-import
+
+      - name: Type check and tests
+        working-directory: native/app
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/native/app/target
+        run: |
+          set -e
+          sh scripts/locked.sh nsh check .
+          sh scripts/locked.sh nsh test $(ls tests/*.test.tsx | grep -v 'parity-mac\|parity-errors\|editor\|shots\|perf\|motion')
+          sh tests/errors.sh
+          # The runner the tests built names the crates the app ships.
+          node scripts/gen-notices.mjs --check

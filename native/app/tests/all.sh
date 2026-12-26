@@ -1,0 +1,154 @@
+#!/bin/sh
+# Every check of the app, with the parts that do not disturb each other side by
+# side. One summary at the end; exit code 1 when a part failed.
+#   sh tests/all.sh                       every check, without the pictures
+#   sh tests/all.sh full                  before a release and when screens changed:
+#                                         the pictures too, and the scan downloads anew
+#   sh tests/all.sh headless recovery     only these parts
+# Parts, in the order they run:
+#   check     nsh check (types of the app, its Rust extensions)
+#   repo      pnpm test, pnpm typecheck                       alone: it has a time limit
+#   rust      cargo test and clippy of every crate (-j 2)     beside the headless parts
+#   headless  the app's tests that need no real input or time
+#   errors    Libraries that cannot be written to
+#   recovery  restore of recovery copies, headless
+#   model     import with a stand-in model
+#   scan      import of a scan (keeps the German language pack in target/)
+#   crash     the app is killed while it writes                    alone, as all below
+#   mac       the text surface and the macOS behaviour
+#   input     pages and Import preview with the platform's input
+#   motion    what moves, and what does not
+#   shots     pictures of every view (.nsh/shots); in `full` only, or named
+#   e2e       an agent drives the running app
+# Logs: target/all-logs/<part>.log. Needs macOS.
+cd "$(dirname "$0")/.." || exit 1
+APP=$PWD
+ROOT=$(cd ../.. && pwd)
+export CARGO_TARGET_DIR="$APP/target" CARGO_BUILD_JOBS=4
+
+ALL="check repo rust headless errors recovery model scan crash mac input motion shots e2e"
+USUAL="check repo rust headless errors recovery model scan crash mac input motion e2e"
+PARTS=${*:-$USUAL}
+fresh=
+if [ "$*" = full ]; then
+  PARTS=$ALL
+  fresh=1
+fi
+for part in $PARTS; do
+  case " $ALL " in
+    *" $part "*) ;;
+    *) echo "No part “${part}”. Parts: $ALL (or full alone)"; exit 2 ;;
+  esac
+done
+want() { case " $PARTS " in *" $1 "*) return 0 ;; esac; return 1; }
+
+L="$APP/target/all-logs"
+rm -rf "$L"
+mkdir -p "$L"
+
+# Pictures are the window server's only while the display is awake; asleep, menus
+# are also late. Held until this script ends.
+caffeinate -u -t 5
+caffeinate -d -i &
+awake=$!
+side=
+trap 'kill "$awake" $side 2>/dev/null' EXIT
+trap 'exit 130' INT TERM
+
+# run <part> <command…>: its time and result go into the summary.
+run() {
+  part=$1
+  shift
+  want "$part" || return 0
+  step "$part" "$@"
+}
+step() {
+  name=$1
+  shift
+  start=$(date +%s)
+  if "$@" >"$L/$name.log" 2>&1; then result=ok; else result=FAILED; fi
+  seconds=$(($(date +%s) - start))
+  echo "$name $result $seconds" >>"$L/summary"
+  echo "$name: $result (${seconds}s)"
+}
+
+# What every part builds on: Core's build and the import's reader helper.
+prepare() {
+  (cd "$ROOT" && pnpm --filter @orthodox-prayer-toolkit/core build) &&
+    CARGO_TARGET_DIR="$ROOT/native/target-import" cargo build --release --manifest-path "$ROOT/native/import/Cargo.toml" &&
+    node scripts/prepare-nsh.mjs
+}
+# Its own shell: it runs in line, and the parts after it need this folder.
+repo() (cd "$ROOT" && pnpm test && pnpm typecheck)
+crate() { # <manifest> <test target dir> <clippy target dir> [cargo flags]
+  manifest=$1
+  tests=$2
+  lints=$3
+  shift 3
+  CARGO_TARGET_DIR="$tests" cargo test -j 2 --manifest-path "$manifest" "$@" &&
+    CARGO_TARGET_DIR="$lints" cargo clippy -j 2 --all-targets --manifest-path "$manifest" "$@" -- -D warnings
+}
+rust() {
+  failed=0
+  crate "$ROOT/native/Cargo.toml" "$ROOT/native/target" "$ROOT/native/target" || failed=1
+  crate "$ROOT/native/import/Cargo.toml" "$ROOT/native/target-import" "$ROOT/native/target-import" --release || failed=1
+  # Tests share the app's build folder; clippy keeps each crate's own.
+  for ext in prayer-editor agent-server toolkit-native toolkit-import; do
+    crate "$APP/ext/$ext/Cargo.toml" "$APP/target" "$APP/ext/$ext/target" || failed=1
+  done
+  return $failed
+}
+headless() {
+  # shellcheck disable=SC2046 # one argument for each file
+  sh scripts/locked.sh nsh test $(ls tests/*.test.tsx | grep -vE 'parity-mac|parity-errors|editor|shots|perf|print-typing|motion')
+}
+mac() {
+  rm -rf target/all-library
+  mkdir -p target/all-library
+  cp -R ../../examples target/all-library/
+  PRAYER_TOOLKIT_LIBRARY="$APP/target/all-library/examples" \
+    sh scripts/locked.sh nsh test tests/editor.test.tsx tests/parity-mac.test.tsx --target macos --headless
+}
+input() {
+  PRAYER_TOOLKIT_REAL_INPUT=1 sh scripts/locked.sh nsh test \
+    tests/print-typing.test.tsx tests/import-editor.test.tsx tests/import-offer.test.tsx --target macos --headless
+}
+
+begin=$(date +%s)
+step prepare prepare
+run check sh scripts/locked.sh nsh check .
+# Alone: Core's tests time an answer (5 ms on 1000 Blocks), which fails with other parts beside.
+run repo repo
+
+# No part below this line that needs real input or real time may start before
+# `wait`: the builds beside would slow it.
+run rust rust &
+side=$!
+run headless headless
+run errors sh tests/errors.sh
+run recovery sh tests/recovery.sh app
+run model sh tests/model.sh
+run scan env SCAN_FRESH="$fresh" sh tests/scan.sh
+wait "$side"
+side=
+
+run crash sh tests/recovery.sh crash
+run mac mac
+run input input
+run motion sh scripts/locked.sh nsh test tests/motion.test.tsx --target macos --headless
+run shots sh tests/shots.sh
+run e2e node "$ROOT/packages/agent/e2e/app.mjs"
+
+echo
+printf '%-10s %-7s %s\n' part result seconds
+while read -r name result seconds; do printf '%-10s %-7s %s\n' "$name" "$result" "$seconds"; done <"$L/summary"
+total=$(($(date +%s) - begin))
+printf 'total      %dm %02ds (rust ran beside the headless parts)\n' $((total / 60)) $((total % 60))
+if grep -q ' FAILED ' "$L/summary"; then
+  echo
+  for name in $(grep ' FAILED ' "$L/summary" | cut -d' ' -f1); do
+    echo "== $name: $L/$name.log"
+    grep -E '✗|^error|panicked at|FAIL' "$L/$name.log" | head -12
+  done
+  exit 1
+fi

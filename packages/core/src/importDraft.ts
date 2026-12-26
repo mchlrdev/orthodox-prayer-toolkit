@@ -23,7 +23,7 @@ import {
 import type { Source, SourceSegment, UncertainRange } from "./importSource.js";
 import { kindAllowsSpeaker } from "./kinds.js";
 import { isValidSpeakerId } from "./speakers.js";
-import { isRunArray, toRuns, type InlineContent } from "./textRuns.js";
+import { isRunArray, keepNotes, toRuns, type InlineContent } from "./textRuns.js";
 import {
   isKindPreset,
   type Block,
@@ -65,7 +65,22 @@ export type DraftBlock = {
   speaker?: string;
   /** Spans per Variant key. A missing key = no translation in that Variant. */
   content: Record<string, DraftSpan[]>;
-  origin: { kind: ImportOrigin; speaker?: ImportOrigin };
+  /**
+   * Who decided what, in this state. `speaker` stays where someone took the
+   * speaker away, `note` and `shown` say someone marked a note or brought the
+   * Block back; `paired`: the languages whose pair the user chose.
+   */
+  origin: {
+    kind: ImportOrigin;
+    speaker?: ImportOrigin;
+    note?: ImportOrigin;
+    shown?: ImportOrigin;
+    paired?: string[];
+    /** The sorting left it out and nobody has said yet that this is right. */
+    out?: ImportOrigin;
+  };
+  /** Left out on its own: other Blocks share its paragraph, which stays in. */
+  out?: true;
 };
 
 export type DraftPrayerMeta = {
@@ -87,6 +102,15 @@ export type ImportDraft = {
   /** Excluded Source segment ids: their text is hidden, not removed. */
   excluded: string[];
   /**
+   * Words of scans the user said were read right ({@link DraftUncertainWord.word}).
+   * A word of one Source's text: what comes in or changes later is not on the list.
+   */
+  checked?: string[];
+  /** Pairs the model called two passages, by their words ({@link draftPairWords}). */
+  doubted?: string[];
+  /** Pairs the user said are right, by their words: a doubt about them no longer counts. */
+  right?: string[];
+  /**
    * Who excluded a segment, for the Built-in model and Library memory only
    * (the user, an agent and the Reader are not listed). Lets a later
    * "include" count as a correction of the model.
@@ -95,6 +119,24 @@ export type ImportDraft = {
   /** Counter for new block ids (`b{n}`). */
   nextBlock: number;
 };
+
+/** New Prayer fields shared by the Save dialog and import_save. */
+export function importDefaults(draft: ImportDraft) {
+  const first = draft.variants[0]!;
+  return {
+    type: draft.meta.type || "prayer",
+    variants: draft.variants.map(({ key, title, source, license }) => ({
+      key, title, license: license || first.license, source: source || first.source,
+    })),
+  };
+}
+
+export function importSaveOps(meta: Partial<DraftPrayerMeta>, variants: Record<string, Partial<DraftVariant>>): ImportOp[] {
+  return [
+    { op: "setPrayerMeta", patch: meta },
+    ...Object.entries(variants).map(([variant, patch]) => ({ op: "setVariantMeta" as const, variant, patch })),
+  ];
+}
 
 export type CreateImportDraftOptions = {
   sources: Source[];
@@ -174,6 +216,19 @@ const contextCache = new WeakMap<
   { excluded: string[]; ctx: ContentContext }
 >();
 
+// Plain texts per spans array, per context: the reader rules and the batches
+// ask for the same block several times. Spans arrays are replaced, never
+// changed in place.
+const plainCache = new WeakMap<ContentContext, WeakMap<DraftSpan[], string[]>>();
+
+function plainOf(ctx: ContentContext, spans: DraftSpan[], lines: boolean): string {
+  let bySpans = plainCache.get(ctx);
+  if (!bySpans) plainCache.set(ctx, (bySpans = new WeakMap()));
+  let texts = bySpans.get(spans);
+  if (!texts) bySpans.set(spans, (texts = []));
+  return (texts[lines ? 1 : 0] ??= piecesPlain(buildPieces(spans, ctx), lines));
+}
+
 function contextOf(draft: ImportDraft): ContentContext {
   const hit = contextCache.get(draft.sources);
   if (hit && hit.excluded === draft.excluded) return hit.ctx;
@@ -199,6 +254,7 @@ export function draftBlockContent(
   block: DraftBlock,
   variantKey: string,
 ): { text: InlineContent } | { lines: InlineContent[] } | null {
+  if (block.out) return null;
   const spans = block.content[variantKey];
   if (!spans) return null;
   return piecesContent(buildPieces(spans, contextOf(draft)), lineMode(block.kind));
@@ -210,13 +266,25 @@ export function draftBlockPlainText(
   block: DraftBlock,
   variantKey: string,
 ): string {
+  if (block.out) return "";
   const spans = block.content[variantKey];
   if (!spans) return "";
-  return piecesPlain(buildPieces(spans, contextOf(draft)), lineMode(block.kind));
+  return plainOf(contextOf(draft), spans, lineMode(block.kind));
 }
 
 /** A word of a block's plain text that text recognition read with low confidence. */
-export type DraftUncertainWord = { start: number; end: number; segment: string; confidence?: number };
+export type DraftUncertainWord = {
+  start: number;
+  end: number;
+  segment: string;
+  /** Names this word of this Source text, for `confirmWords`. */
+  word: string;
+  /** Where it sits on its segment's page ({@link UncertainRange.box}). */
+  box?: UncertainRange["box"];
+  confidence?: number;
+};
+
+const uncertainWord = (segment: string, range: UncertainRange) => `${segment}@${range.start}`;
 
 /**
  * Words in {@link draftBlockPlainText} that come from `uncertain` ranges of
@@ -230,6 +298,7 @@ export function draftUncertainWords(
 ): DraftUncertainWord[] {
   const spans = block.content[variantKey];
   if (!spans) return [];
+  const checked = new Set(draft.checked);
   const ctx = contextOf(draft);
   // Per uncertain range: where its characters landed in the plain text.
   const found = new Map<UncertainRange, { segment: string; at: number[]; length: number }>();
@@ -254,10 +323,14 @@ export function draftUncertainWords(
     // A word the user typed into (or cut) is theirs now.
     const start = positions[0]!;
     if (length !== range.end - range.start || positions.at(-1)! + 1 - start > length) continue;
+    const word = uncertainWord(segment, range);
+    if (checked.has(word)) continue;
     out.push({
       start,
       end: start + length,
       segment,
+      word,
+      ...(range.box ? { box: range.box } : {}),
       ...(range.confidence !== undefined ? { confidence: range.confidence } : {}),
     });
   }
@@ -279,6 +352,7 @@ export function draftBlockHasTypedText(block: DraftBlock, variantKey: string): b
 }
 
 function isVisible(ctx: ContentContext, block: DraftBlock): boolean {
+  if (block.out) return false;
   return Object.values(block.content).some((spans) => hasVisibleText(buildPieces(spans, ctx)));
 }
 
@@ -342,6 +416,7 @@ function draftBlockToBlock(
   ctx: ContentContext,
   block: DraftBlock,
 ): Block | null {
+  if (block.out) return null;
   const translations: Translation[] = [];
   for (const v of draft.variants) {
     const spans = block.content[v.key];
@@ -438,17 +513,34 @@ export type ImportOp =
   | ({ op: "removeText"; start: number; end: number } & TextRef)
   | ({ op: "setText"; content: InlineContent | InlineContent[] } & TextRef)
   | { op: "setExcluded"; segments: string[]; excluded: boolean }
-  | { op: "pairVariant"; block: string; variant: string; from: string }
-  | { op: "unpairVariant"; block: string; variant: string }
+  /** This Block alone; see {@link leaveOutOps}. */
+  | { op: "setBlockExcluded"; block: string; excluded: boolean }
+  /** `hand`: the user chose this pair; the sorting leaves it alone. */
+  | { op: "pairVariant"; block: string; variant: string; from: string; hand?: true }
+  /** What was guessed on the Block is right as it is. */
+  | { op: "confirm"; block: string; what: "kind" | "speaker" | "out" }
+  | { op: "confirm"; block: string; what: "pair"; variant: string }
+  /** The model calls this pair two passages; it stays, to be checked. */
+  | { op: "doubtPair"; block: string; variant: string }
+  | { op: "confirmWords"; words: string[] }
+  | { op: "unpairVariant"; block: string; variant: string; above?: boolean }
+  /** See {@link pairInOrder}. */
+  | { op: "pairInOrder"; block: string; variant: string; from?: string }
   | {
       op: "addVariant";
       variant: { lang: string; variant: string } & Partial<Omit<DraftVariant, "key" | "lang" | "variant">>;
     }
   | { op: "addSource"; source: Source; variant: string }
+  /** An added language goes, with its text and the Sources only it had. */
+  | { op: "removeVariant"; variant: string }
   | { op: "assignVariant"; blocks: string[]; from: string; to: string }
   | { op: "pairByOrder"; variant: string }
   | { op: "moveBlock"; block: string; to: number }
   | { op: "declareKind"; kind: KindDef }
+  /** A declared Kind gets a new id; its blocks keep their speaker. */
+  | { op: "renameKind"; from: string; to: string }
+  /** A declared Kind goes; its blocks become verse. */
+  | { op: "removeKind"; kind: string }
   | { op: "setPrayerMeta"; patch: Partial<DraftPrayerMeta> }
   | {
       op: "setVariantMeta";
@@ -498,6 +590,58 @@ export function freeSourceId(draft: ImportDraft): string {
   return `s${n}`;
 }
 
+/** The Block without its own "left out". */
+function shown({ out: _out, ...block }: DraftBlock): DraftBlock {
+  return block;
+}
+
+/**
+ * Leaving out, or bringing back, these Blocks and nothing else. A paragraph
+ * that is theirs alone is left out in the Source; a part of one that other
+ * Blocks share (after a split) is left out on its own.
+ */
+export function leaveOutOps(draft: ImportDraft, blockIds: readonly string[], leave: boolean): ImportOp[] {
+  const picked = draft.blocks.filter((b) => blockIds.includes(b.id));
+  const excluded = new Set(draft.excluded);
+  const segments = new Set<string>();
+  const blocks: ImportOp[] = [];
+  const others = draft.blocks.filter((b) => !picked.includes(b));
+  if (leave) {
+    const shared = new Set(others.flatMap(draftBlockSegments));
+    for (const block of picked) {
+      const own = draftBlockSegments(block);
+      const typed = draft.variants.some((v) => draftBlockHasTypedText(block, v.key));
+      if (own.length > 0 && !typed && !own.some((id) => shared.has(id))) own.forEach((id) => segments.add(id));
+      else blocks.push({ op: "setBlockExcluded", block: block.id, excluded: true });
+    }
+  } else {
+    for (const block of picked) {
+      for (const id of draftBlockSegments(block)) if (excluded.has(id)) segments.add(id);
+      blocks.push({ op: "setBlockExcluded", block: block.id, excluded: false });
+    }
+    // The other parts of a paragraph that comes back stay out.
+    for (const block of others) {
+      if (draftBlockSegments(block).some((id) => segments.has(id)) && !draftBlockVisible(draft, block)) {
+        blocks.push({ op: "setBlockExcluded", block: block.id, excluded: true });
+      }
+    }
+  }
+  if (segments.size === 0) return blocks;
+  return [{ op: "setExcluded", segments: [...segments], excluded: leave }, ...blocks];
+}
+
+/**
+ * Who left the Block out, for {@link draftChecks}: kept for the sorting alone,
+ * whose answers carry a confidence (the chat's changes are the user's, and
+ * name none). Anyone else leaving it out, or bringing it back, ends it.
+ */
+function leftBy(block: DraftBlock, origin: ImportOrigin | null): DraftBlock {
+  const guess = origin?.by === "model" && origin.confidence !== undefined;
+  if (!guess && !block.origin.out) return block;
+  const { out: _, ...rest } = block.origin;
+  return { ...block, origin: guess ? { ...rest, out: origin } : rest };
+}
+
 function withBlocks(draft: ImportDraft, blocks: DraftBlock[]): ImportDraft {
   return { ...draft, blocks };
 }
@@ -508,6 +652,133 @@ function replaceBlock(draft: ImportDraft, index: number, block: DraftBlock): Imp
   return withBlocks(draft, blocks);
 }
 
+/** `origin.paired` for these languages, each once; nothing for none. */
+const pairedBy = (keys: readonly string[] | undefined): { paired?: string[] } =>
+  keys?.length ? { paired: [...new Set(keys)] } : {};
+
+/** The Block without the mark of a pair for `variant` (parted, or the language gone). */
+function notPaired(block: DraftBlock, variant: string): DraftBlock {
+  if (!block.origin.paired?.includes(variant)) return block;
+  const { paired, ...origin } = block.origin;
+  return { ...block, origin: { ...origin, ...pairedBy(paired.filter((k) => k !== variant)) } };
+}
+
+/**
+ * Pairs in order from the Block at `index` on: it takes the line of `variant`
+ * that Block `from` holds, and the Blocks of the first language after it the
+ * lines that follow, paired or on their own. Without `from` it stands without
+ * one, and those after it take the lines from its own on. The first language
+ * stays where it is; what is left over stands on its own, in the source's
+ * order. Only the pair picked (`from`) is the user's: the others are new ones,
+ * for the sorting to look at.
+ */
+function pairInOrder(draft: ImportDraft, index: number, variant: string, from?: string): ImportDraft {
+  const first = draft.variants[0]!.key;
+  const block = draft.blocks[index]!;
+  const ctx = contextOf(draft);
+  if (variant === first) fail("The first language does not move");
+  if (!isVisible(ctx, block) || !block.content[first]) fail(`Block "${block.id}" has no text in the first language`);
+  const visible = draft.blocks.filter((b) => isVisible(ctx, b));
+  const at = visible.indexOf(block);
+  const lines = visible.filter((b) => b.content[variant]);
+  const start = lines.findIndex((b) => b.id === (from ?? block.id));
+  if (start < 0) fail(`Block "${from ?? block.id}" has no text to pair`);
+  const targets = visible.slice(from === undefined ? at + 1 : at).filter((b) => b.content[first]);
+  if (from === undefined && targets.length === 0) fail("Nothing follows");
+  const taken = lines.slice(start, start + targets.length);
+  const given = new Map(targets.map((b, i) => [b.id, taken[i]?.content[variant]]));
+  /** Lines that move: those taken, and all from here on. */
+  const moving = new Set(lines.filter((b) => taken.includes(b) || visible.indexOf(b) >= at));
+
+  let nextBlock = draft.nextBlock;
+  /** A line not taken, as a Block of its own. */
+  const alone = (b: DraftBlock): DraftBlock =>
+    Object.keys(b.content).length === 1
+      ? b
+      : { id: `b${nextBlock++}`, kind: "verse", content: { [variant]: b.content[variant]! }, origin: { kind: { by: "reader" } } };
+  const left = [...moving].filter((b) => !taken.includes(b));
+  const before = left.filter((b) => lines.indexOf(b) < start).map(alone);
+  const after = left.filter((b) => lines.indexOf(b) > start).map(alone);
+
+  const last = targets.at(-1) ?? block;
+  const blocks = draft.blocks.flatMap((b): DraftBlock[] => {
+    const out: DraftBlock[] = b === block ? [...before] : [];
+    if (given.has(b.id) || moving.has(b)) {
+      const spans = given.get(b.id);
+      const { [variant]: had, ...rest } = b.content;
+      let next: DraftBlock = notPaired({ ...b, content: spans ? { ...rest, [variant]: spans } : rest }, variant);
+      const picked = from !== undefined && b === block;
+      // Chosen by hand: the sorting leaves this pair alone.
+      if (picked) next = { ...next, origin: { ...next.origin, ...pairedBy([...(next.origin.paired ?? []), variant]) } };
+      // One that keeps its line, or goes on having none, is not changed.
+      const same = spans === had && (!picked || b.origin.paired?.includes(variant));
+      if (Object.keys(next.content).length > 0) out.push(same ? b : next);
+    } else out.push(b);
+    if (b === last) out.push(...after);
+    return out;
+  });
+  return withBlocks({ ...draft, nextBlock }, blocks);
+}
+
+/** A Block's words in one Variant, whatever its Kind does with the line breaks. */
+export const draftBlockWords = (draft: ImportDraft, block: DraftBlock, variant: string): string =>
+  draftBlockPlainText(draft, block, variant).replace(/\s+/gu, " ").trim();
+
+/** What a Block's pair in `variant` reads, on both sides: what a doubt is about. */
+export const draftPairWords = (draft: ImportDraft, block: DraftBlock, variant: string): string =>
+  JSON.stringify([variant, draftBlockWords(draft, block, draft.variants[0]!.key), draftBlockWords(draft, block, variant)]);
+
+/**
+ * The pairs to check: per language, the first one the model called two
+ * passages. Only the first: a line too many makes it say so of every pair that
+ * follows, and putting that one right puts them all right.
+ */
+export function draftDoubtfulPairs(draft: ImportDraft): Array<{ block: string; variant: string }> {
+  const doubted = new Set(draft.doubted);
+  if (doubted.size === 0) return [];
+  for (const words of draft.right ?? []) doubted.delete(words);
+  return draft.variants.slice(1).flatMap(({ key }) => {
+    const found = draft.blocks.find(
+      (b) => b.content[key] && !b.origin.paired?.includes(key) && draftBlockVisible(draft, b) && doubted.has(draftPairWords(draft, b, key)),
+    );
+    return found ? [{ block: found.id, variant: key }] : [];
+  });
+}
+
+/** Someone's own decision: not the Reader's and not the model's. */
+const setBySomeone = (o: ImportOrigin | undefined): boolean =>
+  o !== undefined && o.by !== "reader" && o.by !== "model";
+
+/** A speaker answer depends on the Kind explicitly chosen by a person or agent. */
+export const chosenKind = (b: DraftBlock) => b.origin.kind.by === "human" || b.origin.kind.by === "agent" ? b.kind : "";
+
+/** What a fixed rule or an answer would do to a Block. */
+export type BlockChange = { kind?: string; speaker?: true; note?: true; leaveOut?: true; structure?: true; role?: true; assign?: true; offer?: "kind" | "speaker" | "shown" | "note" };
+
+/**
+ * Whether this goes with everything someone decided about the Block: a Kind,
+ * a speaker or none, a note, that it stays in. What does not is left undone.
+ */
+export function mayDecide(draft: ImportDraft, block: DraftBlock, change: BlockChange): boolean {
+  const { kind, speaker, note, shown } = block.origin;
+  // Offers need a press, so only a person's explicit choice vetoes the offer.
+  if (change.offer) return block.origin[change.offer]?.by !== "human";
+  // A role is asked only while it is still the Reader's.
+  if (change.role && kind.by !== "reader") return false;
+  if (change.assign && setBySomeone(kind)) return false;
+  if (change.structure && [kind, speaker].some(setBySomeone)) return false;
+  if (change.leaveOut) return ![kind, speaker, note, shown].some(setBySomeone);
+  if (change.kind !== undefined && change.kind !== block.kind) {
+    if (setBySomeone(kind)) return false;
+    if (block.speaker !== undefined && setBySomeone(speaker) && !kindAllowsSpeaker(change.kind, draft)) return false;
+  }
+  if (change.speaker && setBySomeone(speaker)) return false;
+  return !(change.note && setBySomeone(note));
+}
+
+/** What a change of a Block's text or Kind keeps of who decided what. */
+const marks = (o: DraftBlock["origin"]) => ({ ...(o.note ? { note: o.note } : {}), ...(o.shown ? { shown: o.shown } : {}) });
+
 function setBlockKind(block: DraftBlock, kind: string, draft: ImportDraft, origin: ImportOrigin): DraftBlock {
   const { speaker, origin: prev, ...rest } = block;
   const keepSpeaker = speaker !== undefined && kindAllowsSpeaker(kind, draft);
@@ -515,7 +786,13 @@ function setBlockKind(block: DraftBlock, kind: string, draft: ImportDraft, origi
     ...rest,
     kind,
     ...(keepSpeaker ? { speaker } : {}),
-    origin: { kind: origin, ...(keepSpeaker && prev.speaker ? { speaker: prev.speaker } : {}) },
+    origin: {
+      kind: origin,
+      // Also "no speaker" is someone's decision.
+      ...((keepSpeaker || (speaker === undefined && setBySomeone(prev.speaker))) && prev.speaker ? { speaker: prev.speaker } : {}),
+      ...marks(prev),
+      ...pairedBy(prev.paired),
+    },
   };
 }
 
@@ -654,7 +931,7 @@ function applyOne(draft: ImportDraft, op: ImportOp, origin: ImportOrigin): Impor
         id: `b${draft.nextBlock}`,
         kind: block.kind,
         content: { [op.variant]: piecesToSpans(after, ctx) },
-        origin: { kind: block.origin.kind },
+        origin: { kind: block.origin.kind, ...marks(block.origin) },
       };
       const blocks = [...draft.blocks];
       blocks.splice(index, 1, upper, lower);
@@ -686,7 +963,11 @@ function applyOne(draft: ImportDraft, op: ImportOp, origin: ImportOrigin): Impor
       const speaker =
         survivor.speaker ?? (other.kind === survivor.kind ? other.speaker : undefined);
       const speakerOrigin =
-        survivor.speaker !== undefined ? survivor.origin.speaker : other.origin.speaker;
+        speaker === undefined
+          ? [survivor.origin.speaker, other.origin.speaker].find(setBySomeone)
+          : survivor.speaker !== undefined
+            ? survivor.origin.speaker
+            : other.origin.speaker;
       const { speaker: _s, ...base } = survivor;
       const merged: DraftBlock = {
         ...base,
@@ -694,7 +975,9 @@ function applyOne(draft: ImportDraft, op: ImportOp, origin: ImportOrigin): Impor
         content,
         origin: {
           kind: survivor.origin.kind,
-          ...(speaker !== undefined && speakerOrigin ? { speaker: speakerOrigin } : {}),
+          ...(speakerOrigin ? { speaker: speakerOrigin } : {}),
+          ...marks({ ...other.origin, ...survivor.origin }),
+          ...pairedBy([...(survivor.origin.paired ?? []), ...(other.origin.paired ?? [])]),
         },
       };
       const blocks = [...draft.blocks];
@@ -725,13 +1008,18 @@ function applyOne(draft: ImportDraft, op: ImportOp, origin: ImportOrigin): Impor
       return { ...draft, blocks, excluded: order.filter((id) => set.has(id)) };
     }
 
-    case "setNote":
-      return editPieces(draft, op, (pieces) => {
+    case "setNote": {
+      const made = editPieces(draft, op, (pieces) => {
         checkRange(pieces, op.start, op.end);
         return mapRange(pieces, op.start, op.end, (p) =>
           p.t === "ch" ? { ...p, note: op.note } : p,
         );
       });
+      if (!setBySomeone(origin)) return made;
+      const index = blockIndex(made, op.block);
+      const block = made.blocks[index]!;
+      return replaceBlock(made, index, { ...block, origin: { ...block.origin, note: origin } });
+    }
 
     case "removeText":
       return editPieces(draft, op, (pieces) => {
@@ -748,7 +1036,8 @@ function applyOne(draft: ImportDraft, op: ImportOp, origin: ImportOrigin): Impor
       const block = draft.blocks[index]!;
       if (op.speaker === null) {
         const { speaker: _s, origin: o, ...rest } = block;
-        return replaceBlock(draft, index, { ...rest, origin: { kind: o.kind } });
+        const none = setBySomeone(origin) ? { speaker: origin } : {};
+        return replaceBlock(draft, index, { ...rest, origin: { kind: o.kind, ...none, ...marks(o), ...pairedBy(o.paired) } });
       }
       if (!isValidSpeakerId(op.speaker)) fail(`Invalid speaker id "${op.speaker}"`);
       if (!kindAllowsSpeaker(block.kind, draft)) {
@@ -757,8 +1046,40 @@ function applyOne(draft: ImportDraft, op: ImportOp, origin: ImportOrigin): Impor
       return replaceBlock(draft, index, {
         ...block,
         speaker: op.speaker,
-        origin: { kind: block.origin.kind, speaker: origin },
+        origin: { ...block.origin, speaker: origin },
       });
+    }
+
+    case "confirm": {
+      const index = blockIndex(draft, op.block);
+      const block = draft.blocks[index]!;
+      if (op.what === "pair") {
+        const words = draftPairWords(draft, block, op.variant);
+        return draft.right?.includes(words) ? draft : { ...draft, right: [...(draft.right ?? []), words] };
+      }
+      if (op.what === "out") return block.origin.out ? replaceBlock(draft, index, leftBy(block, null)) : draft;
+      if (op.what === "speaker" && block.speaker === undefined) fail(`Block "${op.block}" has no speaker`);
+      return replaceBlock(draft, index, { ...block, origin: { ...block.origin, [op.what]: origin } });
+    }
+
+    case "confirmWords": {
+      const known = new Set(
+        draft.sources.flatMap((s) => s.segments.flatMap((seg) => (seg.uncertain ?? []).map((r) => uncertainWord(seg.id, r)))),
+      );
+      const checked = new Set(draft.checked);
+      for (const word of op.words) {
+        if (!known.has(word)) fail(`No unclear word "${word}"`);
+        checked.add(word);
+      }
+      return checked.size === (draft.checked?.length ?? 0) ? draft : { ...draft, checked: [...checked] };
+    }
+
+    case "setBlockExcluded": {
+      const index = blockIndex(draft, op.block);
+      const block = draft.blocks[index]!;
+      if (op.excluded) return replaceBlock(draft, index, leftBy({ ...block, out: true }, origin));
+      const back = leftBy(shown(block), null);
+      return replaceBlock(draft, index, setBySomeone(origin) ? { ...back, origin: { ...back.origin, shown: origin } } : back);
     }
 
     case "setExcluded": {
@@ -778,8 +1099,22 @@ function applyOne(draft: ImportDraft, op: ImportOp, origin: ImportOrigin): Impor
         else delete by[id];
       }
       const { excludedBy: _by, ...rest } = draft;
+      // A paragraph brought back is back as a whole, its parts left out too.
+      const back = !op.excluded && new Set(op.segments);
+      const blocks = back
+        ? rest.blocks.map((b) => {
+            if (!draftBlockSegments(b).some((id) => back.has(id))) return b;
+            const made = b.out ? shown(b) : b;
+            return setBySomeone(origin) ? { ...made, origin: { ...made.origin, shown: origin } } : made;
+          })
+        : rest.blocks;
+      const named = new Set(op.segments);
+      const marked = blocks.map((b) =>
+        draftBlockSegments(b).some((id) => named.has(id)) ? leftBy(b, op.excluded ? origin : null) : b,
+      );
       return {
         ...rest,
+        blocks: marked,
         excluded: order.filter((id) => set.has(id)),
         ...(Object.keys(by).length > 0 ? { excludedBy: by } : {}),
       };
@@ -799,9 +1134,14 @@ function applyOne(draft: ImportDraft, op: ImportOp, origin: ImportOrigin): Impor
       if (!spans) fail(`Block "${op.from}" has no text in variant "${op.variant}"`);
       const { [op.variant]: _moved, ...left } = from.content;
       const blocks = [...draft.blocks];
-      blocks[index] = { ...target, content: { ...target.content, [op.variant]: spans } };
+      const chosen = op.hand || origin.by === "agent";
+      blocks[index] = {
+        ...target,
+        content: { ...target.content, [op.variant]: spans },
+        ...(chosen ? { origin: { ...target.origin, ...pairedBy([...(target.origin.paired ?? []), op.variant]) } } : {}),
+      };
       if (Object.keys(left).length === 0) blocks.splice(fromIndex, 1);
-      else blocks[fromIndex] = { ...from, content: left };
+      else blocks[fromIndex] = notPaired({ ...from, content: left }, op.variant);
       return withBlocks(draft, blocks);
     }
 
@@ -818,11 +1158,22 @@ function applyOne(draft: ImportDraft, op: ImportOp, origin: ImportOrigin): Impor
         kind: block.kind,
         ...(block.speaker !== undefined ? { speaker: block.speaker } : {}),
         content: { [op.variant]: spans },
-        origin: block.origin,
+        origin: notPaired(block, op.variant).origin,
       };
+      const stays = notPaired({ ...block, content: left }, op.variant);
       const blocks = [...draft.blocks];
-      blocks.splice(index, 1, { ...block, content: left }, lone);
+      blocks.splice(index, 1, ...(op.above ? [lone, stays] : [stays, lone]));
       return { ...draft, blocks, nextBlock: draft.nextBlock + 1 };
+    }
+
+    case "pairInOrder":
+      requireVariant(draft, op.variant);
+      return pairInOrder(draft, blockIndex(draft, op.block), op.variant, op.from);
+
+    case "doubtPair": {
+      requireVariant(draft, op.variant);
+      const pair = draftPairWords(draft, draft.blocks[blockIndex(draft, op.block)]!, op.variant);
+      return draft.doubted?.includes(pair) ? draft : { ...draft, doubted: [...(draft.doubted ?? []), pair] };
     }
 
     case "addVariant": {
@@ -842,6 +1193,39 @@ function applyOne(draft: ImportDraft, op: ImportOp, origin: ImportOrigin): Impor
         ...(speakers && Object.keys(speakers).length > 0 ? { speakers } : {}),
       };
       return { ...draft, variants: [...draft.variants, added] };
+    }
+
+    case "removeVariant": {
+      requireVariant(draft, op.variant);
+      const [first, ...others] = draft.variants;
+      if (first!.key === op.variant) fail("The first language cannot be removed");
+      const gone = others.find((v) => v.key === op.variant)!;
+      const blocks = draft.blocks.flatMap((b) => {
+        if (!b.content[op.variant]) return [notPaired(b, op.variant)];
+        const { [op.variant]: _removed, ...content } = b.content;
+        return Object.keys(content).length > 0 ? [notPaired({ ...b, content }, op.variant)] : [];
+      });
+      const used = new Set(blocks.flatMap((b) => draftBlockSegments(b)));
+      const sources = draft.sources.filter((s, i) => i === 0 || s.segments.some((seg) => used.has(seg.id)));
+      const kept = new Set(sources.flatMap((s) => s.segments.map((seg) => seg.id)));
+      // A speaker of its own that a remaining Block has keeps its name.
+      const speaking = new Set(blocks.flatMap((b) => (b.speaker ? [b.speaker] : [])));
+      const names = Object.entries(gone.speakers ?? {}).filter(([id]) => speaking.has(id) && !first!.speakers?.[id]);
+      const variants = draft.variants.filter((v) => v.key !== op.variant);
+      if (names.length > 0) variants[0] = { ...first!, speakers: { ...first!.speakers, ...Object.fromEntries(names) } };
+      const excludedBy = Object.entries(draft.excludedBy ?? {}).filter(([id]) => kept.has(id));
+      // A later Source may get the number of the one that goes: nothing of it is confirmed.
+      const checked = (draft.checked ?? []).filter((word) => kept.has(word.slice(0, word.lastIndexOf("@"))));
+      const { excludedBy: _by, checked: _checked, ...rest } = draft;
+      return {
+        ...rest,
+        variants,
+        blocks,
+        sources,
+        excluded: draft.excluded.filter((id) => kept.has(id)),
+        ...(excludedBy.length > 0 ? { excludedBy: Object.fromEntries(excludedBy) } : {}),
+        ...(checked.length > 0 ? { checked } : {}),
+      };
     }
 
     case "addSource": {
@@ -945,6 +1329,29 @@ function applyOne(draft: ImportDraft, op: ImportOp, origin: ImportOrigin): Impor
       );
     }
 
+    case "renameKind": {
+      const { from, to } = op;
+      if (!draft.kinds.some((k) => k.id === from)) fail(`Kind "${from}" is not declared`);
+      if (from === to) return draft;
+      if (!isValidKindId(to)) fail(`Invalid kind id "${to}"`);
+      if (kindIsAvailable(draft, to)) fail(`Kind "${to}" already exists`);
+      return {
+        ...draft,
+        kinds: draft.kinds.map((k) => (k.id === from ? { ...k, id: to } : k)),
+        blocks: draft.blocks.map((b) => (b.kind === from ? { ...b, kind: to } : b)),
+      };
+    }
+
+    case "removeKind": {
+      if (!draft.kinds.some((k) => k.id === op.kind)) fail(`Kind "${op.kind}" is not declared`);
+      // Verse takes a speaker, so the blocks keep theirs, and who decided stays.
+      return {
+        ...draft,
+        kinds: draft.kinds.filter((k) => k.id !== op.kind),
+        blocks: draft.blocks.map((b) => (b.kind === op.kind ? { ...b, kind: "verse" } : b)),
+      };
+    }
+
     case "setPrayerMeta": {
       const meta: DraftPrayerMeta = { ...draft.meta };
       for (const [key, value] of Object.entries(op.patch) as Array<
@@ -997,6 +1404,26 @@ export function applyImportOp(
   origin: ImportOrigin = HUMAN,
 ): ImportOpResult {
   return applyImportOps(draft, [op], origin);
+}
+
+/**
+ * `ops` with every `setText` that says no marks keeping the notes on words that
+ * stay (an agent writing plain words over a text with notes).
+ */
+export function keepNotesInOps(draft: ImportDraft, ops: readonly ImportOp[]): ImportOp[] {
+  let now = draft;
+  return ops.map((op) => {
+    let next = op;
+    if (op.op === "setText") {
+      const block = now.blocks.find((b) => b.id === op.block);
+      const content = block && draftBlockContent(now, block, op.variant);
+      const current = content ? ("lines" in content ? content.lines : content.text) : undefined;
+      next = { ...op, content: keepNotes(current, op.content) };
+    }
+    const result = applyImportOps(now, [next]);
+    if (result.ok) now = result.draft;
+    return next;
+  });
 }
 
 /** Apply operations in order as one step; nothing changes if one fails. */

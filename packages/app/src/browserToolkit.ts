@@ -1,5 +1,5 @@
-import type { ModelStatus, PrayerToolkitApi } from "../electron/preload";
-import { newestNotesVersion, RELEASE_NOTES } from "./releaseNotes";
+import type { ElectronApi, ModelStatus } from "../electron/preload";
+import { newestNotesVersion, RELEASE_NOTES } from "@orthodox-prayer-toolkit/editor/releaseNotes";
 import { viteAppVersion } from "./viteAppVersion";
 
 const PREFIX = "/__ptk";
@@ -36,7 +36,7 @@ function pickFile(accept: string): Promise<File | null> {
 /**
  * Browser-dev implementation of the toolkit API (Vite middleware → examples/).
  */
-export function createBrowserToolkitApi(): PrayerToolkitApi {
+export function createBrowserToolkitApi(): ElectronApi {
   return {
     getStartupLibrary: async () => {
       const data = await getJson<{ root: string | null }>(`${PREFIX}/startup`);
@@ -93,6 +93,15 @@ export function createBrowserToolkitApi(): PrayerToolkitApi {
       });
     },
 
+    replaceText: async (libraryRoot, relativePath, expected, content) => {
+      const data = await getJson<{ replaced: boolean }>(`${PREFIX}/replace`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ root: libraryRoot, path: relativePath, expected, content }),
+      });
+      return data.replaced;
+    },
+
     createText: async (libraryRoot, relativePath, content) => {
       const data = await getJson<{ created: boolean }>(`${PREFIX}/create`, {
         method: "POST",
@@ -108,6 +117,15 @@ export function createBrowserToolkitApi(): PrayerToolkitApi {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ root: libraryRoot, path: relativePath }),
       });
+    },
+
+    deleteText: async (libraryRoot, relativePath, expected) => {
+      const data = await getJson<{ deleted: boolean }>(`${PREFIX}/delete-text`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ root: libraryRoot, path: relativePath, expected }),
+      });
+      return data.deleted;
     },
 
     renameFile: async (libraryRoot, fromRelative, toRelative) => {
@@ -136,14 +154,6 @@ export function createBrowserToolkitApi(): PrayerToolkitApi {
       return data.content;
     },
 
-    writeLibraryStyles: async (libraryRoot, content) => {
-      await getJson(`${PREFIX}/styles/library`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ root: libraryRoot, content }),
-      });
-    },
-
     readLibraryTemplates: async (libraryRoot) => {
       const data = await getJson<{ content: string | null }>(
         `${PREFIX}/templates/library?root=${encodeURIComponent(libraryRoot)}`,
@@ -151,27 +161,11 @@ export function createBrowserToolkitApi(): PrayerToolkitApi {
       return data.content;
     },
 
-    writeLibraryTemplates: async (libraryRoot, content) => {
-      await getJson(`${PREFIX}/templates/library`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ root: libraryRoot, content }),
-      });
-    },
-
     readLibraryMemory: async (libraryRoot) => {
       const data = await getJson<{ content: string | null }>(
         `${PREFIX}/memory/library?root=${encodeURIComponent(libraryRoot)}`,
       );
       return data.content;
-    },
-
-    writeLibraryMemory: async (libraryRoot, content) => {
-      await getJson(`${PREFIX}/memory/library`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ root: libraryRoot, content }),
-      });
     },
 
     typesetCompile: (source, slot) =>

@@ -17,11 +17,15 @@ function escapeRtfChar(ch: string): string {
   if (ch === "\\") return "\\\\";
   if (ch === "{") return "\\{";
   if (ch === "}") return "\\}";
-  const code = ch.codePointAt(0);
-  if (code === undefined) return "";
-  if (code <= 127) return ch;
-  const signed = code > 32767 ? code - 65536 : code;
-  return `\\u${signed}?`;
+  if (ch.codePointAt(0)! <= 127) return ch;
+  // RTF's \u takes one UTF-16 unit, signed: above U+FFFF (Byzantine musical
+  // signs) that is the two of the surrogate pair.
+  let out = "";
+  for (let i = 0; i < ch.length; i++) {
+    const code = ch.charCodeAt(i);
+    out += `\\u${code > 32767 ? code - 65536 : code}?`;
+  }
+  return out;
 }
 
 function escapeRtf(text: string): string {

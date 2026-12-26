@@ -25,6 +25,8 @@ export type SourceSegment = {
   group?: string;
   /** Language hint from the Reader (column, `lang` attribute). */
   lang?: string;
+  /** Table row of a cell's paragraph (Word): cells of one row belong together. */
+  row?: number;
   /** Where the segment sits on a page, origin top-left: points (PDF) or image pixels (scan). */
   area?: SegmentArea;
   /**
@@ -75,8 +77,12 @@ export type Source = {
   name: string;
   /** Full text of a text Source; its segments slice it. */
   text?: string;
+  /** An agent handed the text over: nothing says where it is from. */
+  byAgent?: true;
   /** A web page's own title and site name (`<title>`, `og:title`, `og:site_name`). */
   page?: { title?: string; siteName?: string };
+  /** Pages of a PDF that hold no words to read (a scanned page among pages with text). */
+  unread?: number[];
   segments: SourceSegment[];
 };
 

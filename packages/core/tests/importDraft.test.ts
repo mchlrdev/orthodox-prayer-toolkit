@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyImportOps,
+  draftChecks,
   assignStyleGroups,
   createImportDraft,
   draftBlockHasTypedText,
@@ -14,6 +15,9 @@ import {
   freeSourceId,
   prayerIdFromTitle,
   importDraftToPrayer,
+  importReview,
+  leaveOutOps,
+  type ImportDraft,
   createImportPrayerBuilder,
   readText,
   validateImportDraft,
@@ -52,6 +56,65 @@ function texts(d: ImportDraft): unknown[] {
     return tr.lines ?? tr.text;
   });
 }
+
+describe("importReview", () => {
+  const source = () => draft("Priest: one two three\n\nfour five\n\nsix seven\n\neight");
+
+  it("is empty while the draft has its Sources' words in their order", () => {
+    expect(importReview(source())).toEqual({ leftOut: [], added: [], moved: [], repeated: [] });
+  });
+
+  it("lists every piece left out, every word added and every change of order", () => {
+    const changed = run(
+      source(),
+      { op: "removeText", block: "b1", variant: "v1", start: 0, end: 8 },
+      { op: "deleteBlock", block: "b4" },
+      { op: "setText", block: "b2", variant: "v1", content: "four and five" },
+      { op: "moveBlock", block: "b3", to: 0 },
+    );
+    const review = importReview(changed);
+    expect(review.leftOut).toEqual([
+      { text: "Priest:", segment: 1 },
+      { text: "eight", segment: 4 },
+    ]);
+    expect(review.added.map((a) => [a.text, a.block])).toEqual([["and", 3]]);
+    expect(review.moved).toEqual([{ text: "six seven", block: 1 }]);
+    expect(review.repeated).toEqual([]);
+  });
+});
+
+describe("removing an added language", () => {
+  const second: Source = {
+    id: "s2",
+    format: "text",
+    name: "en.txt",
+    segments: ["Christ is risen", "Truly", "one line more than the first has", "and another"].map((text, n) => ({
+      id: `s2-${n + 1}`,
+      text,
+      look: {},
+    })),
+  };
+
+  it("takes its text, its lone Blocks and its Source; the rest is as before", () => {
+    const before = draft();
+    const both = run(
+      before,
+      { op: "addVariant", variant: { lang: "en", variant: "standard" } },
+      { op: "addSource", source: second, variant: "v2" },
+      { op: "pairByOrder", variant: "v2" },
+    );
+    expect(both.blocks.length).toBeGreaterThan(before.blocks.length);
+    const after = run(both, { op: "removeVariant", variant: "v2" });
+    expect(after.variants).toEqual(before.variants);
+    expect(after.blocks).toEqual(before.blocks);
+    expect(after.sources).toEqual(before.sources);
+    expect(after.excluded).toEqual(before.excluded);
+  });
+
+  it("never removes the first language", () => {
+    expect(applyImportOps(draft(), [{ op: "removeVariant", variant: "v1" }]).ok).toBe(false);
+  });
+});
 
 describe("readText", () => {
   it("splits paragraphs at blank lines without losing text", () => {
@@ -512,7 +575,7 @@ describe("words read with low confidence (scans)", () => {
 
   it("are found in the block's plain text, also after a merge", () => {
     expect(draftUncertainWords(d, d.blocks[0]!, "v1")).toEqual([
-      { start: 13, end: 18, segment: "i-1", confidence: 0.41 },
+      { start: 13, end: 18, segment: "i-1", word: "i-1@13", confidence: 0.41 },
     ]);
     const merged = run(d, { op: "merge", block: "b1" });
     const block = merged.blocks[0]!;
@@ -723,5 +786,73 @@ describe("createImportPrayerBuilder", () => {
       prev = next;
     }
     expect(reused).toBeGreaterThan(5);
+  });
+});
+
+describe("leaving out a part of a paragraph", () => {
+  const split = () => {
+    let d = createImportDraft({ sources: [readText("Herr, erbarme dich. Gib Frieden.")], variant: { lang: "de", variant: "standard" } });
+    const result = applyImportOps(d, [{ op: "split", block: "b1", variant: "v1", at: 20 }]);
+    if (!result.ok) throw new Error(result.error);
+    return result.draft;
+  };
+  const texts = (d: ImportDraft) => d.blocks.filter((b) => draftBlockVisible(d, b)).map((b) => draftBlockPlainText(d, b, "v1"));
+  const leave = (d: ImportDraft, ids: string[], out: boolean) => {
+    const result = applyImportOps(d, leaveOutOps(d, ids, out));
+    if (!result.ok) throw new Error(result.error);
+    return result.draft;
+  };
+
+  it("leaves the other part in, and brings back only the part asked for", () => {
+    const d = split();
+    const one = leave(d, ["b1"], true);
+    expect(texts(one)).toEqual(["Gib Frieden."]);
+    expect(one.excluded).toEqual([]);
+    expect(texts(leave(one, ["b1"], false))).toEqual(texts(d));
+  });
+
+  it("brings back one part of a paragraph that is out as a whole", () => {
+    const d = split();
+    const both = applyImportOps(d, [{ op: "setExcluded", segments: d.sources[0]!.segments.map((s) => s.id), excluded: true }]);
+    if (!both.ok) throw new Error(both.error);
+    expect(texts(leave(both.draft, ["b2"], false))).toEqual(["Gib Frieden."]);
+  });
+
+  it("leaves the paragraph out in the Source when both parts go", () => {
+    const gone = leave(split(), ["b1", "b2"], true);
+    expect(gone.excluded).toHaveLength(1);
+    expect(texts(gone)).toEqual([]);
+  });
+});
+
+describe("what the sorting leaves out", () => {
+  const made = () => createImportDraft({ sources: [readText("Amen.\n\nWichtig: bitte lesen.\n\nHerr.")], variant: { lang: "de", variant: "standard" } });
+  const leftOut = (origin: { by: "model" | "human" | "memory"; confidence?: number }) => {
+    const draft = made();
+    const result = applyImportOps(draft, leaveOutOps(draft, ["b2"], true), origin);
+    if (!result.ok) throw new Error(result.error);
+    return result.draft;
+  };
+
+  it("is to check however sure the model was, until someone says it is right", () => {
+    const draft = leftOut({ by: "model", confidence: 1 });
+    expect(draftChecks(draft).blocks).toEqual(["b2"]);
+    expect(draftChecks(draft).byBlock.get("b2")?.out).toBe(true);
+    const confirmed = applyImportOps(draft, [{ op: "confirm", block: "b2", what: "out" }]);
+    if (!confirmed.ok) throw new Error(confirmed.error);
+    expect(draftChecks(confirmed.draft).blocks).toEqual([]);
+    expect(draftBlockVisible(confirmed.draft, confirmed.draft.blocks[1]!)).toBe(false);
+  });
+
+  it("is not to check when the user, the chat for them, or a rule left it out; nor once brought back", () => {
+    for (const origin of [{ by: "human" }, { by: "memory" }, { by: "model" }] as const) {
+      expect(draftChecks(leftOut(origin)).blocks).toEqual([]);
+    }
+    const draft = leftOut({ by: "model", confidence: 0.9 });
+    const back = applyImportOps(draft, leaveOutOps(draft, ["b2"], false));
+    if (!back.ok) throw new Error(back.error);
+    const again = applyImportOps(back.draft, leaveOutOps(back.draft, ["b2"], true));
+    if (!again.ok) throw new Error(again.error);
+    expect(draftChecks(again.draft).blocks).toEqual([]);
   });
 });

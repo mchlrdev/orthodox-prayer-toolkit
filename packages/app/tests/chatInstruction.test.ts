@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { draftBlockContent, draftBlockPlainText, type ChatTurn, type Prayer } from "@orthodox-prayer-toolkit/core";
+import { chatHostOf } from "../src/agentTools/chatHost";
 import { callTool, type ToolHost } from "../src/agentTools/toolDirectory";
-import { runInstruction, type ChatContext } from "../src/builtInModel/chatInstruction";
-import { standInRuntime } from "../src/builtInModel/standInModel";
+import { runInstruction, type ChatContext } from "@orthodox-prayer-toolkit/import/builtInModel/chatInstruction";
+import { standInRuntime } from "@orthodox-prayer-toolkit/import/builtInModel/standInModel";
 import { memoryHost } from "./fixtures/memoryToolHost";
 
 const TEXT = "Troparion der Auferstehung\n\nPriester: Christus ist erstanden von den Toten.\n\nDreimal\n\nQuelle: orthodoxe-gebete.de";
@@ -25,7 +26,7 @@ function run(host: ToolHost, instruction: string, context: Partial<ChatContext> 
     history,
     context: { view: "import", blocks: [], ...context },
     runtime: standInRuntime(undefined, () => "Ein Troparion ist ein kurzer Hymnus."),
-    host: modelHost(host),
+    host: chatHostOf(modelHost(host)),
     signal: new AbortController().signal,
   });
 }
@@ -48,6 +49,35 @@ describe("Chat pane instructions (stand-in model)", () => {
     expect(b2.origin.speaker).toEqual({ by: "model" });
     expect(mem.draft()!.variants[0]!.speakers).toEqual({ priest: { name: "Priester" } });
     expect(outcome.kind === "import" && outcome.changes.map((c) => c.what)).toEqual(["speaker", "text"]);
+  });
+
+  // A speaker that does not exist is never swapped for one that does.
+  it.each([
+    ["Mach einen neuen Sprecher Kantorin und gib ihr 2 und 3.", "Kantorin"],
+    ["Gib 2 dem Sprecher Starez.", "Starez"],
+    ["gib 2 dem sprecher starez", "starez"],
+    ["Starez sagt 3.", "Starez"],
+    ["Give 2 to the speaker Elder.", "Elder"],
+  ])("“%s” names a speaker there is none of", async (instruction, name) => {
+    const mem = await importing();
+    const outcome = await run(mem.host, instruction);
+    expect(mem.steps).toHaveLength(0);
+    expect(outcome).toMatchObject({ kind: "answer", text: expect.stringContaining(`“${name}”`) });
+    expect(outcome).toMatchObject({ text: expect.stringContaining("More speakers…") });
+  });
+
+  it("a speaker the model would have to guess is not given", async () => {
+    const mem = await importing();
+    const outcome = await run(mem.host, "Der Sprecher von 3 ist ein anderer.");
+    expect(mem.steps).toHaveLength(0);
+    expect(outcome).toMatchObject({ kind: "answer", text: expect.stringContaining("More speakers…") });
+  });
+
+  it("renaming a speaker is not a change of blocks", async () => {
+    const mem = await importing();
+    const outcome = await run(mem.host, "Der Diakon soll in der ganzen Ektenie Priester heißen.");
+    expect(mem.steps).toHaveLength(0);
+    expect(outcome).toMatchObject({ kind: "answer", text: expect.stringContaining("rename a speaker") });
   });
 
   it("selected blocks are the target: “Das ist eine Anmerkung”", async () => {
@@ -93,10 +123,10 @@ describe("Chat pane instructions (stand-in model)", () => {
       instruction: "Gib in allen Gebeten „Ehre sei dem Vater …“ den Speaker Priester.",
       context: { view: "prayer", blocks: [] },
       runtime: standInRuntime(),
-      host: mem.host,
+      host: chatHostOf(mem.host),
       signal: new AbortController().signal,
     });
-    expect(outcome).toMatchObject({ kind: "prayers", prayers: 2, blocks: 3, summary: "Done: Speaker Priest for 3 blocks in 2 prayers. Unsaved until you save; Undo in the editor reverts it." });
+    expect(outcome).toMatchObject({ kind: "prayers", prayers: 2, blocks: 3, summary: "Done: Speaker Priest for 3 blocks in 2 prayers. Unsaved until you save." });
     expect(mem.confirms[0]).toMatchObject({
       title: "Change 3 blocks in 2 prayers?",
       items: [
@@ -113,7 +143,7 @@ describe("Chat pane instructions (stand-in model)", () => {
       instruction: "Gib „Christus ist erstanden“ den Speaker Chor.",
       context: { view: "library", blocks: [] },
       runtime: standInRuntime(),
-      host: mem.host,
+      host: chatHostOf(mem.host),
       signal: new AbortController().signal,
     });
     expect(outcome).toMatchObject({ kind: "none", text: "Cancelled. Nothing changed." });
@@ -134,7 +164,7 @@ describe("Chat pane instructions (stand-in model)", () => {
     it("„reader“ in quotes is a speaker, not an annotation; the label goes", async () => {
       const mem = await report();
       const outcome = await run(mem.host, "Gib dem Block den Speaker „reader“", { blocks: ["b2"] });
-      expect(outcome).toMatchObject({ kind: "import", understood: "Speaker Leser in section 2" });
+      expect(outcome).toMatchObject({ kind: "import", understood: "Speaker Leser in block 2" });
       expect(mem.draft()!.blocks[1]).toMatchObject({ kind: "verse", speaker: "reader" });
       expect(text(mem, 1)).toBe("Erbarme Dich meiner, o Gott.");
     });
@@ -145,7 +175,7 @@ describe("Chat pane instructions (stand-in model)", () => {
       expect(mem.draft()!.blocks[2]!.speaker).toBe("priest");
       expect(text(mem, 2)).toBe("Friede allen.");
       const again = await run(mem.host, "Dieser Vers hat den Speaker Priest", { blocks: ["b3"] });
-      expect(again).toMatchObject({ kind: "none", text: "Speaker Priester in section 3. Nothing changed: section 3 already has the speaker Priester." });
+      expect(again).toMatchObject({ kind: "none", text: "Speaker Priester in block 3. Nothing changed: block 3 already has the speaker Priester." });
     });
 
     it("a follow-up keeps the context of the previous answer", async () => {

@@ -27,7 +27,7 @@ import {
   type StyleMap,
   type ValidationError,
 } from "@orthodox-prayer-toolkit/core";
-import type { TemplateEdit } from "../session";
+import { migrationPromptText, type LibraryMigrationStatus, type TemplateEdit } from "@orthodox-prayer-toolkit/editor/session";
 import { KindTemplatesPanel } from "./KindTemplatesPanel";
 import { LibraryStylesPanel } from "./LibraryStylesPanel";
 import { MemoryPanel } from "./MemoryPanel";
@@ -35,7 +35,7 @@ import {
   parseVariantKey,
   variantKey,
   variantLabel,
-} from "../variant";
+} from "@orthodox-prayer-toolkit/editor/variant";
 
 export type LibrarySettingsPane = "library" | "templates" | "styles" | "memory";
 
@@ -50,9 +50,7 @@ type Props = {
   busy?: boolean;
   onSave: (manifest: LibraryManifest) => void | Promise<void>;
   /** Old-format files remain (the prompt was declined or partly failed). */
-  migrationNeeded: boolean;
-  /** Why the migration cannot run yet (shown instead of "Migrate…"). */
-  migrationBlocked: string | null;
+  migration: LibraryMigrationStatus;
   onMigrate: () => void;
   templates: {
     templates: readonly KindTemplate[];
@@ -131,8 +129,7 @@ export function LibrarySettingsModal({
   availableVariants,
   busy = false,
   onSave,
-  migrationNeeded,
-  migrationBlocked,
+  migration,
   onMigrate,
   templates,
   styles,
@@ -222,21 +219,20 @@ export function LibrarySettingsModal({
         <div className="settings-hub-pane">
           <div {...section("library")}>
             <Stack gap="sm">
-              {migrationNeeded ? (
-                <Alert color="gray" variant="light" title="Old file format">
+              {migration.prayers > 0 || migration.legacyTokens ? (
+                <Alert color="gray" variant="light" title={migrationPromptText(migration).title}>
                   <Group justify="space-between" wrap="nowrap" gap="sm">
-                    <Text size="xs">
-                      {migrationBlocked
-                        ? `Some files still use the old kind format (they open fine, migrated in memory). Migration waits: ${migrationBlocked}`
-                        : "Some files still use the old kind format (they open fine, migrated in memory)."}
-                    </Text>
-                    <Button
-                      size="compact-xs"
-                      variant="default"
-                      onClick={onMigrate}
-                      disabled={migrationBlocked !== null}
-                    >
-                      Migrate…
+                    <Stack gap={2}>
+                      {[...migrationPromptText(migration).details, ...(migration.blocked ? [migration.blocked] : [])].map(
+                        (d) => (
+                          <Text key={d} size="xs">
+                            {d}
+                          </Text>
+                        ),
+                      )}
+                    </Stack>
+                    <Button size="compact-xs" variant="default" onClick={onMigrate} disabled={migration.blocked !== null}>
+                      {migrationPromptText(migration).confirm}…
                     </Button>
                   </Group>
                 </Alert>

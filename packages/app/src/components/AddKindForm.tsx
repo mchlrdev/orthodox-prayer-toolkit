@@ -3,7 +3,7 @@ import { Autocomplete, Button, Checkbox, Group, Stack } from "@mantine/core";
 import { useClickOutside } from "@mantine/hooks";
 import { IconPlus } from "@tabler/icons-react";
 import { sanitizeKindIdInput, type KindDef } from "@orthodox-prayer-toolkit/core";
-import { kindAddChoices, kindAddIssue } from "../prayerEdit";
+import { kindAddChoices, kindAddIssue } from "@orthodox-prayer-toolkit/editor/prayerEdit";
 
 type Props = {
   /** Kinds already in the list (a prayer's `kinds` or a template's). */

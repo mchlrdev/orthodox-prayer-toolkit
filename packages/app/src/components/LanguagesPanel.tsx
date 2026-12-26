@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Accordion, Button, Group, Stack, Text } from "@mantine/core";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { type Prayer, type VariantMeta } from "@orthodox-prayer-toolkit/core";
-import { patchVariantMeta } from "../prayerEdit";
+import { patchVariantMeta } from "@orthodox-prayer-toolkit/editor/prayerEdit";
 import { VariantMetaFields } from "./VariantMetaFields";
 
 type ActiveVariant = { lang: string; variant: string };

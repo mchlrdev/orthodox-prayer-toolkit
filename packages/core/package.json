@@ -16,7 +16,8 @@
     "schema"
   ],
   "scripts": {
-    "build": "tsup src/index.ts --format esm --dts --clean",
+    "gen": "node scripts/gen-validator.mjs",
+    "build": "node scripts/gen-validator.mjs && tsup src/index.ts --format esm --dts --clean",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"

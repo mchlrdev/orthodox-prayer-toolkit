@@ -3,14 +3,20 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { createFileExclusive, resolveUnderRoot, walkJsonFiles } from "./nodeFs";
-import { fetchSource } from "./sourceFetch";
+import {
+  createFileExclusive,
+  deleteFileHolding,
+  renameNoReplace,
+  replaceFile,
+  resolveUnderRoot,
+  walkJsonFiles,
+} from "./nodeFs";
+import { fetchSource } from "../import/src/importDraft/sourceFetch";
 import {
   checkTypesetSlug,
   LIBRARY_FONT_DIR,
@@ -285,6 +291,22 @@ export function prayerToolkitBrowserFs(toolkitRoot: string): Plugin {
             return;
           }
 
+          if (route === "/replace" && req.method === "POST") {
+            const body = JSON.parse(await readBody(req)) as {
+              root: string;
+              path: string;
+              expected: string | null;
+              content: string;
+            };
+            if (resolve(body.root) !== resolve(examplesRoot)) {
+              sendJson(res, 403, { error: "Only examples library allowed in browser dev" });
+              return;
+            }
+            const full = resolveUnderRoot(body.root, body.path);
+            sendJson(res, 200, { replaced: replaceFile(full, body.expected, body.content) });
+            return;
+          }
+
           if (route === "/delete" && req.method === "POST") {
             const body = JSON.parse(await readBody(req)) as {
               root: string;
@@ -300,6 +322,21 @@ export function prayerToolkitBrowserFs(toolkitRoot: string): Plugin {
             return;
           }
 
+          if (route === "/delete-text" && req.method === "POST") {
+            const body = JSON.parse(await readBody(req)) as {
+              root: string;
+              path: string;
+              expected: string;
+            };
+            if (resolve(body.root) !== resolve(examplesRoot)) {
+              sendJson(res, 403, { error: "Only examples library allowed in browser dev" });
+              return;
+            }
+            const full = resolveUnderRoot(body.root, body.path);
+            sendJson(res, 200, { deleted: deleteFileHolding(full, body.expected) });
+            return;
+          }
+
           if (route === "/rename" && req.method === "POST") {
             const body = JSON.parse(await readBody(req)) as {
               root: string;
@@ -312,12 +349,7 @@ export function prayerToolkitBrowserFs(toolkitRoot: string): Plugin {
             }
             const from = resolveUnderRoot(body.root, body.from);
             const to = resolveUnderRoot(body.root, body.to);
-            if (existsSync(to)) {
-              sendJson(res, 409, { error: `Target already exists: ${body.to}` });
-              return;
-            }
-            mkdirSync(dirname(to), { recursive: true });
-            renameSync(from, to);
+            renameNoReplace(from, to);
             sendJson(res, 200, { ok: true });
             return;
           }
@@ -357,22 +389,6 @@ export function prayerToolkitBrowserFs(toolkitRoot: string): Plugin {
             sendJson(res, 200, {
               content: existsSync(path) ? readFileSync(path, "utf8") : null,
             });
-            return;
-          }
-
-          if (configFile && req.method === "POST") {
-            const body = JSON.parse(await readBody(req)) as {
-              root: string;
-              content: string;
-            };
-            if (resolve(body.root) !== resolve(examplesRoot)) {
-              sendJson(res, 403, { error: "Only examples library allowed in browser dev" });
-              return;
-            }
-            const path = resolveUnderRoot(body.root, configFile);
-            mkdirSync(dirname(path), { recursive: true });
-            writeFileSync(path, body.content, "utf8");
-            sendJson(res, 200, { ok: true });
             return;
           }
 

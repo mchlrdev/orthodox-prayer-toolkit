@@ -1,0 +1,71 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`sorting controls > from asking 1`] = `
+{
+  "close": "idle",
+  "dismiss": "asking",
+  "fail": "failed",
+  "pairs": "asking",
+  "pause": "waiting",
+  "resume": "asking",
+  "start": "asking",
+  "stop": "stopped",
+  "unpause": "asking",
+}
+`;
+
+exports[`sorting controls > from failed 1`] = `
+{
+  "close": "idle",
+  "dismiss": "stopped",
+  "fail": "failed",
+  "pairs": "asking",
+  "pause": "failed",
+  "resume": "asking",
+  "start": "asking",
+  "stop": "failed",
+  "unpause": "failed",
+}
+`;
+
+exports[`sorting controls > from idle 1`] = `
+{
+  "close": "idle",
+  "dismiss": "idle",
+  "fail": "idle",
+  "pairs": "idle",
+  "pause": "idle",
+  "resume": "idle",
+  "start": "asking",
+  "stop": "idle",
+  "unpause": "idle",
+}
+`;
+
+exports[`sorting controls > from paused 1`] = `
+{
+  "close": "idle",
+  "dismiss": "waiting",
+  "fail": "waiting",
+  "pairs": "asking",
+  "pause": "waiting",
+  "resume": "asking",
+  "start": "asking",
+  "stop": "stopped",
+  "unpause": "asking",
+}
+`;
+
+exports[`sorting controls > from stopped 1`] = `
+{
+  "close": "idle",
+  "dismiss": "stopped",
+  "fail": "stopped",
+  "pairs": "stopped",
+  "pause": "stopped",
+  "resume": "asking",
+  "start": "asking",
+  "stop": "stopped",
+  "unpause": "stopped",
+}
+`;

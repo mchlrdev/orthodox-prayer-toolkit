@@ -123,9 +123,17 @@ describe("buildPrintBook front matter", () => {
   };
 
   it("names the contents page in English unless told otherwise", () => {
-    expect(buildPrintBook(base).source).toContain('#outline(title: [#"Contents"]');
+    expect(buildPrintBook(base).source).toContain('fill: opt-color-accent, "Contents")');
     const named = { page: { contents: true, contentsTitle: "Inhalt" } };
-    expect(buildPrintBook({ ...base, layout: named }).source).toContain('#outline(title: [#"Inhalt"]');
+    expect(buildPrintBook({ ...base, layout: named }).source).toContain('"Inhalt")');
+  });
+
+  it("prints the contents title by hand, where the heading rule cannot hide it", () => {
+    const { source } = buildPrintBook(base);
+    expect(source).toContain("#outline(title: none, depth: 1)");
+    expect(source.indexOf('"Contents")')).toBeLessThan(source.indexOf("#outline("));
+    const none = { page: { contents: true, contentsTitle: " " } };
+    expect(buildPrintBook({ ...base, layout: none }).source).not.toContain("#block(width: 100%, below:");
   });
 
   it("keeps padding pages free of running head and folio", () => {

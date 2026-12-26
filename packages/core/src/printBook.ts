@@ -177,6 +177,15 @@ function kindDict(k: KindPrintSettings, colors: Record<string, PrintColor>): str
   return `(size: ${num(k.size)}pt, weight: ${typstWeight(k.weight)}, style: ${k.italic ? '"italic"' : '"normal"'}, fill: ${fill}, tracking: ${num(k.tracking)}em, leading: ${num(Math.max(0, k.leading - PRINT_TOP_EDGE_EM))}em, align: ${k.align === "justify" ? "start" : k.align}, justify: ${k.align === "justify"}, first: ${num(k.firstIndent)}em, indent: ${num(k.indent)}mm, caps: ${str(k.caps)}, above: ${num(k.spaceBefore)}pt, below: ${num(k.spaceAfter)}pt, sticky: ${k.keepWithNext}, breakable: ${!k.keepTogether}, brk: ${str(k.breakBefore)})`;
 }
 
+/**
+ * The first letter of `text` with its combining marks (titlo, accents), the
+ * part a coloured initial takes; "" when the text does not start with a letter.
+ */
+export function leadingInitial(text: string): string {
+  const m = /^\P{M}\p{M}*/u.exec(text);
+  return m && /\p{L}/u.test(m[0]) ? m[0] : "";
+}
+
 /** Inline content as Typst markup; `initial` colours the first letter in the accent. */
 function inlineMarkup(content: InlineContent, lang = "", initial = false): string {
   let first = initial;
@@ -186,10 +195,9 @@ function inlineMarkup(content: InlineContent, lang = "", initial = false): strin
       if (run.t === "note") return `#opt-note(${str(text)})`;
       if (first) {
         first = false;
-        // A letter with its combining marks (titlo, accents).
-        const m = /^\P{M}\p{M}*/u.exec(text);
-        if (m && /\p{L}/u.test(m[0])) {
-          return `#opt-initial(${str(m[0])})#${str(text.slice(m[0].length))}`;
+        const initialLetter = leadingInitial(text);
+        if (initialLetter) {
+          return `#opt-initial(${str(initialLetter)})#${str(text.slice(initialLetter.length))}`;
         }
       }
       return `#${str(text)}`;
@@ -342,7 +350,6 @@ export function buildPrintBook(options: PrintBookOptions): PrintBook {
   const cover = resolveCover(options.layout?.cover, { title });
   const coverPages = cover.mode === "pages";
   const insideBlank = coverPages && cover.insideCover === "blank";
-  const frontPages = (coverPages ? (insideBlank ? 2 : 1) : 0) + (p.titlePage ? 1 : 0) + (p.contents ? 1 : 0);
   // A booklet's leaves are folded sheets: 4 pages each.
   const padTo = p.padTo === "none" ? (coverPages ? 4 : null) : Number(p.padTo);
   const backPages = coverPages ? (insideBlank ? 2 : 1) : 0;
@@ -459,7 +466,9 @@ ${coverPages ? coverDefs(cover, options.layout?.cover, coverOptions(print, colum
   },
   footer: context {
     let n = here().page()
-    if ${p.folio !== "none"} and not opt-padding(n) and n > ${frontPages} {
+    // None before the first Prayer's title: the contents may take more than a page.
+    let first = query(heading.where(level: 1))
+    if ${p.folio !== "none"} and not opt-padding(n) and first.len() > 0 and n >= first.first().location().page() {
       set text(size: 0.85em)
       align(${folioAlign}, counter(page).display())
     }
@@ -481,7 +490,11 @@ ${coverPages ? coverDefs(cover, options.layout?.cover, coverOptions(print, colum
 ]
 #pagebreak()`
       : "",
-    p.contents ? `#outline(title: [#${str(p.contentsTitle)}], depth: 1)` : "",
+    // The title is set by hand: the show rule above hides level 1 headings, the outline's own too.
+    p.contents && p.contentsTitle.trim()
+      ? `#block(width: 100%, below: ${num(2 * text.size)}pt, align(center, text(size: 1.4em, fill: opt-color-accent, ${str(p.contentsTitle)})))`
+      : "",
+    p.contents ? `#outline(title: none, depth: 1)` : "",
   ]
     .filter(Boolean)
     .join("\n");

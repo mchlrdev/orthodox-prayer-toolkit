@@ -10,6 +10,8 @@ Guides for people using or extending the Orthodox Prayer Toolkit, and for agents
 | Author or consume prayer JSON | [Prayer format](prayer-format.md) |
 | Encode a prayer with an LLM | [LLM ingest skill](../skills/encode-prayer/SKILL.md) |
 | Set up a library folder | [Library layout](library.md) |
+| Follow an import or change Assistant rules | [Import and Assistant](import-and-assistant.md) |
+| Understand unsaved work, conflicts and recovery | [Drafts and Undo](drafts-and-undo.md) |
 | Call Core from code | [Core API](core-api.md) |
 | Let a local agent work in the app | [Agent access](agent-access.md) |
 | Download or remove the Built-in model | [Built-in model](built-in-model.md) |
@@ -32,8 +34,12 @@ The **schema and file shape** in [prayer-format.md](prayer-format.md) are the so
 
 ```
 orthodox-prayer-toolkit/
+  native/app/        The app (nsh): screens, text surface, files, updates, Agent access
+  native/crates/     Typesetting kernel (Rust)
   packages/core/     Pure TypeScript: schema, validate, export, styles
-  packages/app/      Electron + React + Mantine editor
+  packages/editor/   The editor without a UI, shared by both apps
+  packages/agent/    Agent access: MCP protocol and tools
+  packages/app/      Electron + React + Mantine editor (legacy)
   packages/typeset/  Print engine: Typst as a native addon (Rust)
   examples/          Dev sample library (not production content)
   docs/              This documentation

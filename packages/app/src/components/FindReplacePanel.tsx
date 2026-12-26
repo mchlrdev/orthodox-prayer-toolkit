@@ -15,7 +15,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import type { RefObject } from "react";
-import type { FindReplaceState } from "../findReplace/state";
+import type { FindReplaceState } from "@orthodox-prayer-toolkit/editor/findReplace/state";
 
 type Props = {
   state: FindReplaceState;

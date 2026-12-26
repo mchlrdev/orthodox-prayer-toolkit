@@ -4,7 +4,8 @@ import {
   cancelIdleCommitTimer,
   nativeEventIsComposing,
   type IdleCommitTimer,
-} from "../idleCommit";
+} from "@orthodox-prayer-toolkit/editor/idleCommit";
+import { FLUSH_EDITS_EVENT } from "@orthodox-prayer-toolkit/editor/appCommands";
 
 export type SettingsDraftOptions = {
   /** Commit while focused after idle. Off for identity fields (lang / edition). */
@@ -39,6 +40,12 @@ export function useSettingsDraft(
     lastCommittedRef.current = next;
     onCommitRef.current(next);
   }, []);
+
+  // Save, leave and quit ask for what is still waiting (`flushPendingEdits`).
+  useEffect(() => {
+    window.addEventListener(FLUSH_EDITS_EVENT, flush);
+    return () => window.removeEventListener(FLUSH_EDITS_EVENT, flush);
+  }, [flush]);
 
   useEffect(() => {
     if (value === lastCommittedRef.current) return;

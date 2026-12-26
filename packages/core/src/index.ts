@@ -29,6 +29,7 @@ export {
 export {
   isInlineContent,
   isRunArray,
+  keepNotes,
   markRangeAsNote,
   normalizeRuns,
   packInline,
@@ -37,17 +38,19 @@ export {
   splitInline,
   toRuns,
   toggleNoteRange,
+  toggleNoteLines,
   unmarkNoteAt,
   unmarkRange,
 } from "./textRuns.js";
 
-export { validate } from "./validate.js";
+export { validate, validateForWrite } from "./validate.js";
 export { locateValidationErrors } from "./locateErrors.js";
 export type { ValidationErrorLocation } from "./locateErrors.js";
 export { sanitizeStyles, validateStyles, isValidKindId, sanitizeKindIdInput } from "./validateStyles.js";
 export type { StyleValidationResult } from "./validateStyles.js";
 export { KIND_ID_PATTERN, KIND_ID_MAX_LENGTH } from "./validateStyles.js";
 
+export { undoChange, leftOutOfUndo } from "./undoChange.js";
 export { resolveDisplayTitle } from "./displayTitle.js";
 export type { PreferredVariant } from "./displayTitle.js";
 
@@ -185,6 +188,8 @@ export {
   findIdCollisions,
   isLibraryManifest,
   isPrayerFilename,
+  isSystemName,
+  LIBRARY_GONE_MESSAGE,
   normalizeLibraryManifest,
   prayerFilename,
   prayerIdFromTitle,
@@ -250,16 +255,25 @@ export {
   draftBlockContent,
   draftBlockGroup,
   draftBlockHasTypedText,
+  keepNotesInOps,
   draftBlockPlainText,
   draftUncertainWords,
+  draftDoubtfulPairs,
+  draftPairWords,
+  draftBlockWords,
+  chosenKind,
+  mayDecide,
   type DraftUncertainWord,
   draftBlockSegments,
   draftBlocksInColumn,
   draftBlocksInGroup,
   freeSourceId,
+  leaveOutOps,
   freeVariantKey,
   segmentColumn,
   draftBlockVisible,
+  importDefaults,
+  importSaveOps,
   importDraftToPrayer,
   createImportPrayerBuilder,
   validateImportDraft,
@@ -299,28 +313,30 @@ export {
   uncertainDecisions,
 } from "./importDecisions.js";
 export {
-  chatImportOps,
   chatPlanOptions,
   chatPlanRequest,
   chatPlanSchema,
-  chatPlanSummary,
-  editTextOps,
   mergeChatPlans,
   readChatPlan,
   ruleChatPlan,
-  ruleTargets,
+  asksQuestion,
+  unknownSpeakerName,
   cannotDo,
   meansAll,
   bareNumbers,
   numberRanges,
+  refersBack,
+  correctsOrRepeats,
   groupSkips,
 } from "./chatPlan.js";
-export type { ChatParagraph, ChatPlan, ChatSection, ChatSkip, ChatTurn } from "./chatPlan.js";
+export { chatImportOps, chatPlanSummary, editTextOps, type ChatSkip } from "./chatOperations.js";
+export { resolveTargets, findWords, holdsWords, type ChatSection } from "./chatTargets.js";
+export type { ChatParagraph, ChatPlan, ChatTurn } from "./chatPlan.js";
 export {
   actionBatch,
   chatActions,
   choiceBatch,
-  quotedText,
+  readQuotes,
   plainScope,
   plainAction,
   scopeBatch,
@@ -328,7 +344,11 @@ export {
   targetBatch,
 } from "./chatDecisions.js";
 export type { ChatAction, ChatView } from "./chatDecisions.js";
+export { decidedBy, handEdit, likeBlocks, suggestLike, SUGGESTIONS_END_AFTER } from "./importLike.js";
+export type { Decided, HandEdit, ImportSuggestion, SuggestionLimits } from "./importLike.js";
 export { draftChanges } from "./importChanges.js";
+export { draftChecks, importReview, unreadPagesNote } from "./importReview.js";
+export type { ImportReview } from "./importReview.js";
 export type { DraftChange } from "./importChanges.js";
 export type {
   DecisionAnswer,
@@ -346,6 +366,7 @@ export {
   MEMORY_ORIGIN,
   SUGGEST_AFTER,
   addMemoryHint,
+  hintCase,
   answerLabel,
   dismissMemorySuggestion,
   draftCorrections,
@@ -494,7 +515,49 @@ export type {
   PrintLineMetrics,
   PrintPageLines,
 } from "./printLayout.js";
-export { hyphenateText, hasHyphenationPatterns, SOFT_HYPHEN } from "./hyphenate.js";
+export { hyphenateText, hasHyphenationPatterns, hyphenationBreaks, SOFT_HYPHEN } from "./hyphenate.js";
+export {
+  EDITOR_BASE_SIZE,
+  EDITOR_FONT,
+  EDITOR_LINE_HEIGHT,
+  EDITOR_TRACKING,
+  editorCellStyle,
+  editorSpeakerInset,
+} from "./typesetInput.js";
+export {
+  printCellStyle,
+  printColumnBoxes,
+  printDocumentInput,
+  printPageSpec,
+  printRowStyle,
+} from "./printStyle.js";
+export type {
+  PrintCellInput,
+  PrintCellStyle,
+  PrintColumnBox,
+  PrintDocumentInput,
+  PrintDocumentOptions,
+  PrintFurniture,
+  PrintImage,
+  PrintPageSpec,
+  PrintRowCache,
+  PrintRowInput,
+  PrintRowStyle,
+  PrintRunStyle,
+  PrintSpan,
+  PrintStyleOptions,
+} from "./printStyle.js";
+export type { PrintCoverInput, PrintCoverPicture, PrintCoverText } from "./printCoverInput.js";
+export type {
+  EditorCellStyle,
+  EditorTypesetOptions,
+  EditorVariantFont,
+  TypesetAlign,
+  TypesetCaps,
+  TypesetCell,
+  TypesetLineBox,
+  TypesetRun,
+} from "./typesetInput.js";
 export type {
   PrintBook,
   PrintBookOptions,

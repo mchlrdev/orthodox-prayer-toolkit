@@ -142,6 +142,19 @@ Preflight (`printPreflight.ts`): `lowResolutionImages(layout, print, columns, ti
 
 Cell geometry for an editor overlay (`printLayout.ts`): `printCells(anchors, geometry, pages?, metricsFor?)` pairs the start and end markers of each Block cell into page rectangles (one per page piece); with the engine's `pages` (their `lines`: text run starts), each piece of a cell over a page break also gets `lines`, the number of lines Typst set in it, which `printLinesBefore` uses; `printSpreads(pageCount)` groups page indices into spreads (first page alone on the right); `printTextLeft(geometry, page)` is the text column's left edge on a mirrored page; `printLinesBefore` / `printLineAt` count the lines Typst set before a page piece or at a y position (pt), with the size and line pitch of the cell's Kind (`PrintLineMetrics`; the geometry gives the body text's).
 
+## Print input of the typesetting kernel
+
+`printStyle.ts`, for the native [typesetting kernel](typeset-kernel.md) and its PDF; what `editorCellStyle` is for the editor. Lengths in pt, colours as palette ids.
+
+```ts
+const doc = printDocumentInput(prayer, { columns, styles, layout });
+// page (size, mirrored margins), columns, colors, settings, and rows:
+// title and Blocks as looks with their text spans, speaker labels and
+// hyphenation points; inserts as boxes (images, blank pages) and page breaks.
+```
+
+`printCellStyle`, `printRowStyle`, `printPageSpec` and `printColumnBoxes` are its parts. It matches the Typst print (`buildPrintBook`); covers, running head, title and contents pages are not part of it.
+
 ## Kinds
 
 Every prayer has the four preset kinds (`KIND_PRESETS`) implicitly; custom kinds are declared in the prayer's `kinds` (`KindDef[]`: `{ id, speaker?: true }`). `validate` errors with `code` `kind-undeclared` (block kind neither preset nor declared), `kind-duplicate`, `kind-preset-declared` and `speaker-kind-not-allowed` (a block `speaker` on a kind that takes none, see `kindAllowsSpeaker`). `setKindSpeaker(…, false)`, `renameKind` and `deleteKind` drop speakers that the new kind does not take; `dropDisallowedSpeakers(prayer)` does the same for a whole prayer.
@@ -297,6 +310,8 @@ For editors that toggle note spans:
 
 `toRuns`, `plainText`, `packInline`, `splitInline`, `markRangeAsNote`, `toggleNoteRange`, `unmarkRange`, `replaceRangeInInline`, …
 
+`keepNotes(current, next)` puts the notes of `current` onto `next`, a wording without marks, where its words stayed (`keepNotesInOps` does it for an Import draft's `setText`).
+
 `normalizeRuns` / `packInline` drop the editor artefacts ZWSP (U+200B) and BOM (U+FEFF) but keep ZWNJ (U+200C) and ZWJ (U+200D), which are spelling in Persian, Arabic, Syriac and Indic scripts. Range offsets address the normalized text (what is stored).
 
 ## Types to know
@@ -323,7 +338,7 @@ pnpm --filter @orthodox-prayer-toolkit/core test
 
 ## Speakers
 
-A Block may carry `speaker` (id, same rules as kind ids); a Variant may carry `speakers` (`{ [id]: { name?, short? } }`). `CURRENT_FORMAT_VERSION` is `3`; `validate` returns one error with `code: "format-version-newer"` for anything newer. `ValidationResult` always has `warnings` (e.g. `code: "speaker-name-missing"`); `ok` is unaffected by them.
+A Block may carry `speaker` (id, same rules as kind ids); a Variant may carry `speakers` (`{ [id]: { name?, short? } }`). `CURRENT_FORMAT_VERSION` is `3`; `validate` returns one error with `code: "format-version-newer"` for anything newer. `ValidationResult` always has `warnings` (e.g. `code: "speaker-name-missing"`, `code: "title-blank"`); `ok` is unaffected by them. A title of only spaces is read with that warning, and `validateForWrite` refuses it: everything that writes a Prayer (save, create, import, agent tools) uses it.
 
 ### Speaker export options
 
@@ -360,15 +375,26 @@ Turns a Source into a Prayer without retyping its text. Readers split a Source i
 | `setSpeaker` | Set or clear (`null`). Strip a printed prefix with `removeText` in the same batch |
 | `removeText` | Drop `[start, end)` from the block (the source keeps it) |
 | `setText` | Explicit text from the editor; unchanged characters keep their source. Allowed on a Variant the block has no text in yet (typed text) |
-| `setExcluded` | Hide or show Source segments |
-| `pairVariant` / `unpairVariant` | Move one Variant's text into another block / out into its own block |
+| `setExcluded` | Hide or show Source segments; showing one also shows the Blocks of it that were left out on their own |
+| `setBlockExcluded` | Hide or show one Block (`out`), for a part of a paragraph. `leaveOutOps(draft, blocks, leave)` picks the right operations; every "Leave out" goes through it |
+| `pairVariant` / `unpairVariant` | Move one Variant's text into another block / out into its own block (`above`: before the block it leaves) |
+| `pairInOrder` | A block takes the Variant's line that block `from` holds, the following blocks of the first language the lines that follow; those blocks do not move, what is left over stands alone. Without `from` the block stands without one and the following blocks take lines from its own on. Only a pair picked with `from` counts as the user's (`origin.paired`) |
+| `doubtPair` | The model calls a pair two passages: it stays, to be checked (`ImportDraft.doubted`, by `draftPairWords`, so a changed pair is not doubted); `draftDoubtfulPairs` gives the first such pair per language |
+| `confirm` / `confirmWords` | The user says a guessed Kind or speaker, or a doubted pair (`ImportDraft.right`), is right / that words of a scan were read right (`ImportDraft.checked`) |
 | `addVariant` | New Variant (language/edition, title, licence, source) with the next free key `v{n}` (`freeVariantKey`) |
+| `removeVariant` | Take an added Variant out again (not the first), with the Blocks and Sources only it used |
 | `addSource` | Second Source (id from `freeSourceId`) in a Variant: one Verse block per segment, appended |
 | `assignVariant` | Move the text of the given blocks from one Variant to another (a column of a parallel Source) |
 | `pairByOrder` | Pair blocks that have only this Variant, in order, with the blocks lacking it; leftovers stay alone |
+| `renameKind` | New id for a declared Kind; its blocks keep their speaker. Refused when the id is taken |
+| `removeKind` | Undeclare a Kind; its blocks become verse |
 | `moveBlock`, `declareKind`, `setPrayerMeta`, `setVariantMeta` | As named; a Variant may not duplicate another's lang/variant |
 
-`draftUncertainWords(draft, block, variantKey)` lists the words of the block's plain text that come from a segment's `uncertain` ranges (scans), in plain-text offsets with the segment id and confidence; a word the user typed into is no longer listed.
+`importReview(draft)` lists what the Prayer does otherwise than its Sources — `leftOut`, `added`, `moved`, `repeated` — for the question before an agent's save. A Source an agent handed over as text carries `byAgent`. A PDF's pages without words are in `Source.unread`; `unreadPagesNote(source)` says them ("Pages 2–4 have no text").
+
+`likeBlocks(draft, blockId)` is the one notion of "like it" (same Source, look and structure, whatever the language), behind "All N like it". `handEdit(before, after)` names the one change the user made to one Block, and `suggestLike(before, now, edit, { decided, dismissed })` the same change for the Blocks like it: "N more like this". It offers nothing for fewer than two Blocks or for Blocks decided by hand (`decidedBy`), and ends after `SUGGESTIONS_END_AFTER` dismissals.
+
+`draftUncertainWords(draft, block, variantKey)` lists the words of the block's plain text that come from a segment's `uncertain` ranges (scans), in plain-text offsets with the segment id, confidence, `box` on the page and `word`, the name `confirmWords` takes; a confirmed word and one the user typed into are no longer listed.
 
 `importDraftToPrayer(draft)` builds the Prayer (blocks without visible text are left out, speakers only where the kind allows them); `validateImportDraft(draft)` runs it through `validate()`; `draftBlockVisible(draft, block)` tells whether a block is part of that Prayer; `draftBlocksInGroup(draft, group)` lists the visible blocks a group `setKind` changes. `segmentColumn(segment)` gives a segment's 0-based text column (PDF `area.column` or a table's `look.column`), and `draftBlocksInColumn(draft, column, variantKey)` the blocks made only of that column — the input to `assignVariant` when a parallel Source becomes two Variants. Saving and id-collision checks stay with the app's Library writer; `prayerIdFromTitle(title)` suggests an id and `freePrayerId(id, taken)` the first free `id-2`, `id-3`, … (case ignored). `prayerIdProblem(id)` says why an id cannot be a file name (null when it can), `isValidPrayerId(id)` is the same as a boolean, `PRAYER_ID_PATTERN` is the schema's pattern and `prayerIdKey(id)` the case-free key ids are compared by; `findIdCollisions` uses it too.
 
@@ -399,19 +425,23 @@ The app runs them in `packages/app/src/builtInModel/` (`runFirstDraft`, a stand-
 
 ### Chat plan (Chat pane)
 
-`chatPlan.ts` turns one chat instruction into a `ChatPlan` (action, kind, speaker, quote, replacement, follow-up, sections) and builds its changes; the app (`builtInModel/chatInstruction.ts`) asks the model only for what is open and calls Tools.
+`chatPlan.ts` turns one chat instruction into a `ChatPlan` (action, kind, speaker, quote, replacement, follow-up, sections) and `chatOperations.ts` builds its changes; the app (`builtInModel/chatInstruction.ts`) asks the model only for what is open and calls Tools.
 
 | Function | Does |
 |----------|------|
-| `ruleChatPlan(instruction, view, { previous, customSpeakers })` | What the wording settles: action, speaker (also quoted), kind, quoted words, a replacement, and `followUp` when the instruction means the previous answer's blocks (`ChatTurn`) |
+| `ruleChatPlan(instruction, view, { previous, customSpeakers })` | What the wording settles: action, speaker (also quoted), kind, quoted words, a replacement, and `followUp` when the instruction means the previous answer's blocks (`ChatTurn`). Core reads only ids of what is open; the app keeps each turn with its place, targets (with their Prayer) and history step (`chatAbout.ts`) |
+| `refersBack(instruction)` | The wording points at what was said before ("nein, …", "nochmal", "das auch") |
+| `readQuotes(instruction)` | The quotations and the words outside them, for every quote sign („“ ”” "" «» »« ‹› ‚‘ ‘’ ''); an apostrophe is none; `unmatched` when a sign has no partner, and then `ruleChatPlan` changes nothing |
+| `correctsOrRepeats(instruction)` | Only a correction or a repeat ("nein, …", "nochmal"): without a Block to go to, the app asks instead of letting the model pick one |
 | `chatPlanRequest(…)`, `chatPlanSchema(view, kinds, speakers)` | The model's prompt (sections with kind and speaker, selection, last exchanges, what is settled) and the JSON schema its answer is held to |
-| `ruleTargets(instruction, plan, sections, { chips, previous })` | The sections the wording names without the model (numbers, chips, "das hier", "bei allem", a named speaker, quotes, the text before "ist", a distinctive word, "oben"/"am Ende", follow-ups); null when only the model can tell |
+| `resolveTargets(instruction, plan, sections, { chips, previous, speakerNames })` | Block ids, matched languages and the reason a named target is missing. Null targets leave the choice to the model. See [Import and Assistant](import-and-assistant.md). |
+| `findWords(sections, has)` / `holdsWords(words, at)` | Where quoted words are: in the sections' `text` (the language shown), else in their `others`, whose languages are named, else nowhere; `resolveTargets` and the library search use it. Spaces and punctuation do not count, signs do; a quote of one letter, digit, sign or punctuation is matched as typed, a letter or digit only as a word of its own |
 | `cannotDo(instruction)`, `meansAll(instruction)` | The honest reply for a request the chat cannot carry out; "bei allem" / "und alles danach" |
 | `readerKindOf(text)`, `speakerRubricAt(text)`, `standaloneSpeakerLabel(text)` | The reader's own kind for genre labels and rubrics; a speaker named by a leading rubric; a block that is only a speaker label |
 | `bareNumbers(instruction)`, `numberRanges(ns)`, `groupSkips(skips)` | Numbers standing alone in a short message ("und 15 auch"; not "Ode 1", "40 mal"); "3–5, 9"; grouped reasons for unchanged sections |
 | `readChatPlan(raw, options)`, `mergeChatPlans(rules, model)` | The model's answer as a plan (unknown values dropped); rules win |
-| `chatImportOps(draft, plan, blocks, speakerName?)` | Import operations for a plan, and a reason per block left as it was ("already has the speaker …", "„…“ is not in this section") |
-| `editTextOps(draft, block, variant, text)` | New wording for one block (lines for verse) |
+| `chatImportOps(draft, plan, blocks, speakerName?, language?)` | Import operations for a plan, and a reason per block left as it was ("already has the speaker …", "„…“ is not in this section"). Words (title, notes, splitting) are those of `language`, a Variant key: the one shown. Quoted words to replace or remove are changed there, in other languages only when it does not have them |
+| `editTextOps(draft, block, variant, text)` | New wording for one block (lines for verse); notes on words that stay, stay |
 | `chatPlanSummary(plan, sections, speakerName)` | The plan in one line for the user ("Inline annotation „(dreimal)“ in section 4") |
 
 ### Decisions (Chat pane)
@@ -425,7 +455,7 @@ The app runs them in `packages/app/src/builtInModel/` (`runFirstDraft`, a stand-
 | `scopeBatch(instruction)` | The open prayer only, or every prayer |
 | `targetBatch(instruction, blocks)` | Yes/no per block: does the instruction mean it? |
 | `plainAction(instruction)`, `plainScope(instruction)` | The answer without the model when the wording leaves no doubt ("Speaker Priester", "in allen Gebeten") |
-| `sectionNumbers(instruction)`, `quotedText(instruction)` | Section numbers ("Abschnitt 3 und 7") and a quoted text ("„Ehre sei …“") named in the instruction |
+| `sectionNumbers(instruction)`, `readQuotes(instruction)` | Section numbers ("Abschnitt 3 und 7") and quoted passages ("„Ehre sei …“") named in the instruction |
 | `speakerNamedIn(text)` | The speaker preset a sentence names ("Diakon" → `deacon`; "all" is skipped) |
 | `draftChanges(before, after)` | What changed per block between two Import drafts (kind, speaker, excluded, included, added, removed, text, note = inline annotations only), for the chat's change card |
 
@@ -436,7 +466,7 @@ The app runs them in `packages/app/src/builtInModel/` (`runFirstDraft`, a stand-
 | Function | Does |
 |----------|------|
 | `sanitizeMemory(data)`, `memoryFileText(memory)`, `emptyMemory()` | Read the file as far as it is valid (with errors; a newer `formatVersion` keeps nothing), write it |
-| `addMemoryHint`, `removeMemoryEntry`, `dismissMemorySuggestion` | Edit hints and examples |
+| `addMemoryHint`, `removeMemoryEntry`, `dismissMemorySuggestion` | Edit hints and examples. A hint may be limited to an `origin`; `hintCase(hint)` says for which texts it counts |
 | `sourceOrigin(source, fallback)`, `draftOrigin(draft)` | Where a Source came from: site host, else file name, else the Variant's `source` |
 | `draftCorrections(before, after)`, `mergeCorrections(pending, next)` | The user's corrections of model or memory decisions between two draft states (kind, exclude, include again); a block corrected twice keeps the model's first answer |
 | `learnCorrections(memory, draft, pending, now)` | On save: corrections that still hold become examples (same origin + look replaces) |

@@ -14,7 +14,14 @@ import {
 import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { modelSize, type ModelEntry, type ModelFile } from "./modelCatalog.ts";
+import {
+  modelSize,
+  type ModelEntry,
+  type ModelFile,
+} from "@orthodox-prayer-toolkit/import/builtInModel/modelCatalog";
+import type { ModelStatus } from "@orthodox-prayer-toolkit/import/host";
+
+export type { ModelState, ModelStatus } from "@orthodox-prayer-toolkit/import/host";
 
 /**
  * The Built-in model on disk: `<root>/<id>/<version>/`. A file downloads to
@@ -22,29 +29,6 @@ import { modelSize, type ModelEntry, type ModelFile } from "./modelCatalog.ts";
  * checked against its sha256 and then renamed; `installed.json` marks a
  * complete version. Installing a version deletes the older ones.
  */
-
-export type ModelState =
-  | "absent"
-  | "paused"
-  | "downloading"
-  | "verifying"
-  | "installed"
-  | "error"
-  /** Browser dev: no download; a stand-in model answers instead. */
-  | "stand-in";
-
-export type ModelStatus = {
-  model: { name: string; version: string; size: number };
-  state: ModelState;
-  /** Bytes of this version on disk (complete files plus partial downloads). */
-  received: number;
-  /** While downloading. */
-  bytesPerSecond?: number;
-  /** An older installed version: the app update brought a new model. */
-  previousVersion?: string;
-  /** For `error`. */
-  message?: string;
-};
 
 export type ModelStore = {
   status: () => ModelStatus;

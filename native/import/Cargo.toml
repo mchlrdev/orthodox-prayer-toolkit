@@ -1,0 +1,14 @@
+# The import helpers: separate processes that read foreign files and run the
+# Built-in model. Their own workspace (and target, see build.sh), so the checks
+# of native/ never build Tesseract or llama.cpp.
+[workspace]
+resolver = "3"
+members = ["confine", "host", "model", "reader", "store", "tesseract"]
+
+[profile.release]
+lto = "thin"
+opt-level = 3
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 3

@@ -5,13 +5,13 @@ import {
   kindSpeakerNote,
   patchKindStyle,
   templateMissingKinds,
-} from "../src/prayerEdit";
+} from "@orthodox-prayer-toolkit/editor/prayerEdit";
 import {
   isLibraryMetaPath,
   migrationPromptText,
   migrationTokensKeptReason,
   type LibraryMigrationReport,
-} from "../src/session";
+} from "@orthodox-prayer-toolkit/editor/session";
 import { templateSelectData } from "../src/components/NewPrayerModal";
 
 const hymns: KindTemplate = {
@@ -77,17 +77,17 @@ describe("new prayer template select", () => {
 });
 
 describe("migration prompt texts", () => {
-  it("counts prayers and mentions legacy speaker tokens", () => {
+  it("asks for the number of prayers and says what stays", () => {
     const text = migrationPromptText({ prayers: 3, legacyTokens: true, pending: true, templatesBroken: false, blocked: null });
-    expect(text.title).toBe("3 prayers use the old format — migrate now?");
-    expect(text.details.join(" ")).toMatch(/Speaker setting/);
-    expect(text.message).toMatch(/Not now leaves the files unchanged/);
+    expect(text.title).toBe("Update 3 prayers to the new file format?");
+    expect(text.confirm).toBe("Update 3 prayers");
+    expect(text.details).toEqual(["Texts, blocks and speakers stay as they are."]);
     expect(
       migrationPromptText({ prayers: 1, legacyTokens: false, pending: true, templatesBroken: false, blocked: null }).title,
-    ).toBe("1 prayer uses the old format — migrate now?");
+    ).toBe("Update 1 prayer to the new file format?");
     expect(
       migrationPromptText({ prayers: 0, legacyTokens: true, pending: true, templatesBroken: false, blocked: null }).title,
-    ).toMatch(/styles/);
+    ).toMatch(/kind styles/);
     const broken = migrationPromptText({
       prayers: 2,
       legacyTokens: true,
@@ -95,8 +95,7 @@ describe("migration prompt texts", () => {
       templatesBroken: true,
       blocked: null,
     });
-    expect(broken.details.join(" ")).toMatch(/templates\.json has errors/);
-    expect(broken.details.join(" ")).not.toMatch(/kept as the kind template/);
+    expect(broken.details.join(" ")).toMatch(/templates file has problems/);
   });
 
   it("explains kept tokens only when a run left them in styles.json", () => {
@@ -114,7 +113,7 @@ describe("migration prompt texts", () => {
         { ...clean, stylesWritten: false, failed: [{ path: "b.json", reason: "invalid JSON" }] },
         true,
       ),
-    ).toMatch(/not every prayer was migrated/);
+    ).toMatch(/until every prayer is updated/);
   });
 });
 

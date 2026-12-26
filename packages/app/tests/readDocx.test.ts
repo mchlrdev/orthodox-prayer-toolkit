@@ -160,3 +160,23 @@ describe("Word Reader", () => {
     );
   });
 });
+
+describe("Word tables", () => {
+  const cell = (text: string, span = 1) =>
+    `<w:tc>${span > 1 ? `<w:tcPr><w:gridSpan w:val="${span}"/></w:tcPr>` : ""}${p(text ? r(text) : "")}</w:tc>`;
+  const tr = (...cells: string[]) => `<w:tr>${cells.join("")}</w:tr>`;
+
+  it("says which row each cell is of, also past empty and merged ones", async () => {
+    const source = await read(
+      `<w:tbl>${tr(cell("Eins"), cell(""))}${tr(cell("Über beide", 2))}${tr(cell(""), cell("Two"))}${tr(cell("Drei"), cell("Three"))}</w:tbl>`,
+    );
+    expect(source.segments.map((s) => [s.text, s.look.column, s.row])).toEqual([
+      ["Eins", 1, 1],
+      // Across both columns: of neither.
+      ["Über beide", undefined, undefined],
+      ["Two", 2, 3],
+      ["Drei", 1, 4],
+      ["Three", 2, 4],
+    ]);
+  });
+});

@@ -13,7 +13,7 @@ import { stripLegacyStyleFields } from "./styleFile.js";
 
 /** Id of the template that collects a library's pre-migration custom kinds. */
 export const LEGACY_KINDS_TEMPLATE_ID = "legacy-kinds";
-const LEGACY_KINDS_TEMPLATE_LABEL = "Bisherige Kinds";
+const LEGACY_KINDS_TEMPLATE_LABEL = "Earlier kinds";
 
 export type PrayerMigration = { prayer: Prayer; changed: boolean };
 

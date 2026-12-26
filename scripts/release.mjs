@@ -13,7 +13,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const notesPath = resolve(root, "packages/app/src/releaseNotes.ts");
+const notesPath = resolve(root, "packages/editor/src/releaseNotes.ts");
 const packagePath = resolve(root, "package.json");
 
 function git(cmd) {
@@ -100,7 +100,7 @@ function assertNotesMatchCurrentVersion() {
       `Newest RELEASE_NOTES version (${newest}) must equal the package version (${pkgVersion}) or be ahead by one patch.`,
     );
   }
-  console.error("Update packages/app/src/releaseNotes.ts before releasing.");
+  console.error("Update packages/editor/src/releaseNotes.ts before releasing.");
   process.exit(1);
 }
 

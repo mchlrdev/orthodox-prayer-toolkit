@@ -183,7 +183,7 @@ try {
 
   const openPrint = (warm) =>
     evaluate(`(async () => {
-      const b = document.querySelector('[aria-label="Print view"]');
+      const b = document.querySelector('[aria-label="Pages"]');
       if (${warm}) { b.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); await new Promise((r) => setTimeout(r, 2000)); }
       __perf.take();
       const t0 = performance.now();
@@ -294,7 +294,7 @@ try {
     writeFileSync(shot, Buffer.from(data, "base64"));
   }
   if (reopen) {
-    await evaluate(`(async () => { document.querySelector('[aria-label="Print view"]').click(); await new Promise((r) => setTimeout(r, 1500)); return true; })()`);
+    await evaluate(`(async () => { document.querySelector('[aria-label="Pages"]').click(); await new Promise((r) => setTimeout(r, 1500)); return true; })()`);
     const profileReopen = args.includes("--profile-reopen");
     if (profileReopen) {
       await cdp.send("Profiler.enable");

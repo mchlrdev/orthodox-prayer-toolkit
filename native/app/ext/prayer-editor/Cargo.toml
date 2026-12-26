@@ -1,0 +1,34 @@
+[package]
+name = "prayer-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Built on its own, like every nshm crate of the app.
+[workspace]
+
+[dependencies]
+base64 = "0.22"
+png = "0.18"
+nsh-base = "0.11.0"
+nsh-core = "0.11.0"
+log = "0.4"
+moxcms = "0.8"
+prayer-pdf = { path = "../../../crates/prayer-pdf" }
+prayer-typeset = { path = "../../../crates/prayer-typeset" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+unicode-normalization = "0.1"
+unicode-segmentation = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFData", "CFCGTypes"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGBitmapContext", "CGColorSpace", "CGContext", "CGDataProvider", "CGImage", "CGPDFDocument", "CGPDFPage"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "NSResponder", "NSSpellChecker", "NSWindow", "block2"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSArray", "NSDictionary", "NSEnumerator", "NSObject", "NSOrthography", "NSRange", "NSString", "NSTextCheckingResult"] }
+
+# `cargo test` on this crate alone: shaping is too slow unoptimised.
+[profile.dev.package."*"]
+opt-level = 3

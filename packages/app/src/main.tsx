@@ -8,7 +8,7 @@ import "./styles.css";
 import { App } from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { theme, cssVariablesResolver } from "./theme";
-import { loadAppearancePrefs } from "./appearancePrefs";
+import { loadAppearancePrefs } from "@orthodox-prayer-toolkit/editor/appearancePrefs";
 import { toMantineColorScheme } from "./mantineColorScheme";
 
 const initialScheme = toMantineColorScheme(

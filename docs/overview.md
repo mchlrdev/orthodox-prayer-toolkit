@@ -4,7 +4,7 @@ Orthodox Prayer Toolkit is a **standalone** open-source toolkit for liturgical p
 
 1. **Prayer JSON** — one self-contained file per prayer, multilingual (language + edition variant)
 2. **Core library** — validate, index kinds, resolve styles, export flat / HTML / layout
-3. **Desktop editor** — local-first Electron (and browser-dev) UI over a folder of JSON files
+3. **Desktop editor** — a local-first app over a folder of JSON files. The product is the **native app** (`native/app`, on nsh); the **Electron app** (`packages/app`) is legacy until it is removed.
 
 It is designed so a future website or print pipeline can **consume** a prayer library without owning the editor or embedding CMS fields in the source.
 
@@ -21,25 +21,29 @@ It is designed so a future website or print pipeline can **consume** a prayer li
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│  packages/app  (React + Mantine, Electron or browser)   │
-│  folder open · editor · preview · export UI · prefs     │
-└───────────────────────────┬─────────────────────────────┘
-                            │ imports
-┌───────────────────────────▼─────────────────────────────┐
-│  packages/core                                          │
-│  validate · exportVariant · exportHtml · layout RTF/DOCX · Word table│
-│  indexKinds · resolveStyles · library helpers           │
-└───────────────────────────┬─────────────────────────────┘
-                            │
-┌───────────────────────────▼─────────────────────────────┐
-│  Library folder on disk                                 │
-│  {id}.json · optional manifest.json                     │
-│  .orthodox-prayer-toolkit/ styles.json · templates.json │
-└─────────────────────────────────────────────────────────┘
+┌──────────────────────────────┐   ┌──────────────────────────────┐
+│ native/app (the product)     │   │ packages/app (legacy)        │
+│ nsh: TSX + Rust text surface │   │ Electron + React + Mantine   │
+└──────────────┬───────────────┘   └──────────────┬───────────────┘
+               │     each implements the host     │
+┌──────────────▼──────────────────────────────────▼───────────────┐
+│ packages/editor: the editor without a UI                        │
+│ session · Prayer edits · catalog · find and replace · prefs     │
+└──────────────────────────────┬──────────────────────────────────┘
+┌──────────────────────────────▼──────────────────────────────────┐
+│ packages/core                                                   │
+│ validate · exports · indexKinds · resolveStyles · library helpers│
+└──────────────────────────────┬──────────────────────────────────┘
+┌──────────────────────────────▼──────────────────────────────────┐
+│ Library folder on disk                                          │
+│ {id}.json · {id}.layout.json · optional manifest.json           │
+│ .orthodox-prayer-toolkit/ styles.json · templates.json          │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 - **Core** is the only place that defines prayer validity and export shapes.
+- **Print** in the native app is its own typesetting: Core resolves a Prayer and its layout file into rows, `native/crates/prayer-typeset` sets them, `native/crates/prayer-pdf` makes pages of them, and the same pages are typed into on screen and written as PDF. Electron prints with Typst (`packages/typeset`). See [print view](print-view.md).
+- **Editor** (`packages/editor`) holds what both apps do. It reaches files and dialogs only through its **host** interface.
 - **App** opens a **library root**, builds a **Library catalog** (metadata, not full trees), keeps **session drafts** only for the selected Prayer and unsaved paths, and writes files back.
 - **Examples** under `examples/` are for development only — not a production corpus.
 
@@ -47,23 +51,24 @@ It is designed so a future website or print pipeline can **consume** a prayer li
 
 | Layer | Choice |
 |-------|--------|
-| Language | TypeScript |
+| Language | TypeScript; Rust for the text surface, typesetting and files |
 | Monorepo | pnpm workspaces |
 | Core build | tsup |
-| App | Vite + React 19 + Mantine 7 |
-| Desktop | Electron 35 + electron-builder + electron-updater |
+| App | nsh 0.11 (TSX without a browser) |
+| Legacy app | Vite + React 19 + Mantine 7 + Electron 35 |
 | Schema | JSON Schema (Ajv) |
-| Tests | Vitest |
+| Tests | Vitest, `nsh test`, `cargo test` |
 
-Not in this repo’s stack: WordPress, Convex, a custom component kit, or a shipped production prayer corpus.
+Not in this repo’s stack: WordPress, Convex, or a shipped production prayer corpus.
 
 ## Runtime modes
 
 | Mode | Command | Notes |
 |------|---------|--------|
-| Browser UI | `pnpm dev` | Default; uses a Vite FS bridge for the examples library |
-| Electron | `pnpm dev:electron` | Native window; real folder dialogs |
-| Packaged app | GitHub Releases / `pnpm dist*` | Auto-update against Releases |
+| Native app | `sh scripts/locked.sh nsh run` in `native/app` | macOS first; `PRAYER_TOOLKIT_LIBRARY` opens a Library in dev |
+| Packaged native app | `sh scripts/package-macos.sh` | Updates itself from GitHub Releases |
+| Electron (legacy) | `pnpm dev:electron` | Releases through `pnpm release` |
+| Browser preview (legacy) | `pnpm dev` | Vite FS bridge for the examples library |
 
 ## Related projects
 
@@ -73,5 +78,6 @@ Not in this repo’s stack: WordPress, Convex, a custom component kit, or a ship
 
 - [Prayer format](prayer-format.md) — JSON shape
 - [Library](library.md) — folder conventions
+- [Print view](print-view.md) — layouts, inserts, cover, PDF
 - [Core API](core-api.md) — programmatic use
 - [Product decisions](prayer-framework.md) — locked choices and history

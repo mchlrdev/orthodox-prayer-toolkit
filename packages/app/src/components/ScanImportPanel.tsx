@@ -20,8 +20,6 @@ type Props = {
   onToggle: (code: string) => void;
   busy: boolean;
   step: ScanStep | null;
-  /** A short note about the recognition (e.g. how a language is read). */
-  note?: string;
   /** Drop the file and go back to the empty field. */
   onRemove?: () => void;
 };
@@ -39,7 +37,7 @@ function shortName(name: string): string {
  * languages are in it (packs download on demand and stay offline), and the
  * progress of downloading and recognising.
  */
-export function ScanImportPanel({ name, info, thumb, languages, picked, onToggle, busy, step, note, onRemove }: Props) {
+export function ScanImportPanel({ name, info, thumb, languages, picked, onToggle, busy, step, onRemove }: Props) {
   const [extra, setExtra] = useState<string[]>([]);
   const shown = languages.filter(
     (l) => picked.includes(l.code) || l.state === "installed" || extra.includes(l.code),
@@ -118,7 +116,6 @@ export function ScanImportPanel({ name, info, thumb, languages, picked, onToggle
           </div>
         </div>
         <div className="scan-foot">
-          {note ? <span className="scan-note">{note}</span> : null}
           {step ? (
             <div className="scan-progress" role="status">
               <div className="scan-progress-row">

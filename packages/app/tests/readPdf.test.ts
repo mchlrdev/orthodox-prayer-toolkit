@@ -7,7 +7,7 @@ import {
   importDraftToPrayer,
   type Source,
 } from "@orthodox-prayer-toolkit/core";
-import { PdfWithoutTextError, segmentPdfPages } from "../src/importDraft/pdfLayout";
+import { PdfWithoutTextError, segmentPdfPages } from "@orthodox-prayer-toolkit/import/importDraft/pdfLayout";
 import { pdfDocumentText } from "../src/importDraft/pdfText";
 import { makePdf, type PdfRun } from "./fixtures/makePdf";
 

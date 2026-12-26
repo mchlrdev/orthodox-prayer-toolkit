@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ocrPackEntry, OCR_LANGUAGES } from "../electron/ocrCatalog";
-import { slavonicDashes } from "../electron/ocrService";
-import { ocrPackFor } from "../src/importDraft/useOcrLanguages";
+import { ocrPackEntry, OCR_LANGUAGES } from "@orthodox-prayer-toolkit/import/importDraft/ocrCatalog";
+import { slavonicDashes } from "@orthodox-prayer-toolkit/import/importDraft/scanSource";
+import { ocrPackFor } from "@orthodox-prayer-toolkit/import/importDraft/useOcrLanguages";
 
 describe("Church Slavonic scans", () => {
   it("read with their own pack", () => {

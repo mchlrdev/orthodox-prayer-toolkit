@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { speakerDisplayLabel, type Prayer } from "@orthodox-prayer-toolkit/core";
 import { callTool } from "../src/agentTools/toolDirectory";
-import { chatBlockLabel, chatBlockNumber, chatSpeakerName } from "../src/builtInModel/chatLabels";
+import { chatBlockLabel, chatBlockNumber, chatSpeakerName } from "@orthodox-prayer-toolkit/import/builtInModel/chatLabels";
 import { chipSummary } from "../src/components/ChatPane";
 import { memoryHost } from "./fixtures/memoryToolHost";
 

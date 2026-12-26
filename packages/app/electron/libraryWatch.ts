@@ -1,20 +1,20 @@
 import { existsSync, readFileSync, watch, type FSWatcher } from "node:fs";
 import { sep } from "node:path";
+import { isSystemName } from "@orthodox-prayer-toolkit/core";
 import { resolveUnderRoot } from "../nodeFs";
-
-const IGNORED_DIRS = new Set(["node_modules", ".git"]);
 
 /** Relative posix path of a watched `.json` file, or null to ignore it. */
 export function watchedJsonPath(filename: string | null): string | null {
   if (!filename) return null;
   const rel = filename.split(sep).join("/");
   if (!rel.endsWith(".json")) return null;
-  if (rel.split("/").some((part) => IGNORED_DIRS.has(part))) return null;
+  if (rel.split("/").some(isSystemName)) return null;
   return rel;
 }
 
 export type LibraryWatcher = {
-  start: (root: string) => void;
+  /** False when the folder cannot be watched. */
+  start: (root: string) => boolean;
   stop: () => void;
   /** Remember text this app wrote (null = deleted) so its echo is ignored. */
   noteWrite: (root: string, relativePath: string, content: string | null) => void;
@@ -71,7 +71,7 @@ export function createLibraryWatcher(
 
   return {
     start(nextRoot) {
-      if (root === nextRoot && watcher) return;
+      if (root === nextRoot && watcher) return true;
       stop();
       try {
         watcher = watch(nextRoot, { recursive: true }, (_event, filename) => {
@@ -88,9 +88,11 @@ export function createLibraryWatcher(
           stop();
         });
         root = nextRoot;
+        return true;
       } catch (err) {
         console.error("[libraryWatch] cannot watch", nextRoot, err);
         stop();
+        return false;
       }
     },
     stop,

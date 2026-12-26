@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createLibraryWatcher,
   watchedJsonPath,
@@ -14,6 +14,9 @@ describe("watchedJsonPath", () => {
     expect(watchedJsonPath("a.txt")).toBeNull();
     expect(watchedJsonPath("node_modules/x.json")).toBeNull();
     expect(watchedJsonPath(".git/x.json")).toBeNull();
+    expect(watchedJsonPath("._a.json")).toBeNull();
+    expect(watchedJsonPath("System Volume Information/x.json")).toBeNull();
+    expect(watchedJsonPath(".orthodox-prayer-toolkit/styles.json")).toBe(".orthodox-prayer-toolkit/styles.json");
     expect(watchedJsonPath(null)).toBeNull();
   });
 });
@@ -60,5 +63,14 @@ describe("createLibraryWatcher", () => {
     expect(seen.flat()).toContain("other.json");
     expect(seen.flat()).not.toContain("own.json");
     expect(seen.flat()).not.toContain("note.txt");
+  });
+});
+
+describe("a folder that cannot be watched", () => {
+  it("is said, not swallowed", () => {
+    const watcher = createLibraryWatcher(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(watcher.start("/nowhere/at/all")).toBe(false);
+    vi.restoreAllMocks();
   });
 });

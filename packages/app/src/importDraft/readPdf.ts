@@ -4,7 +4,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type { Source } from "@orthodox-prayer-toolkit/core";
-import { segmentPdfPages } from "./pdfLayout";
+import { segmentPdfPages } from "@orthodox-prayer-toolkit/import/importDraft/pdfLayout";
 import { pdfDocumentText } from "./pdfText";
 
 GlobalWorkerOptions.workerSrc = workerUrl;

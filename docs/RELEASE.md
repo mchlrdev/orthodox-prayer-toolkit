@@ -2,7 +2,8 @@
 
 Desktop builds (macOS DMG/ZIP, Windows NSIS, Linux AppImage) are produced by
 GitHub Actions and published to **GitHub Releases**. Installed apps update
-themselves via `electron-updater` against those releases.
+themselves via `electron-updater` against those releases. The native app has its
+own steps: [Native app](#native-app-nativeapp-nsh).
 
 ## From your Mac (happy path)
 
@@ -54,7 +55,7 @@ Restart, then the new build launches). Same renderer in `pnpm dev` /
 talk to the update feed.
 
 Source of truth is one file shipped with the app:
-[`packages/app/src/releaseNotes.ts`](../packages/app/src/releaseNotes.ts).
+[`packages/editor/src/releaseNotes.ts`](../packages/editor/src/releaseNotes.ts).
 
 ```ts
 export type ReleaseNotesEntry = { version: string; items: string[] };
@@ -129,7 +130,8 @@ you enable signing (below).
 
 - Packaged apps check GitHub Releases a few seconds after launch and download
   updates in the background.
-- When an update is ready, a dialog offers **Install and Restart** or **Later**.
+- When an update is ready, a dialog offers **Install and Restart** or **Later**
+  (the native app calls the first **Restart now**, also in App settings).
   Later dismisses the prompt for this session only: the update is **not**
   installed on quit, and the next launch asks again.
   On **macOS** (unsigned / ad-hoc), Install and Restart does **not** use
@@ -265,6 +267,100 @@ If you only ever sign one platform at a time, you may use `CSC_LINK` /
 
 ---
 
+## Native app (`native/app`, nsh)
+
+Everything above this section is the legacy Electron app. The native app is built and
+published by hand from a Mac; no workflow builds it yet.
+
+Installed native apps update themselves with nsh's updater: they read
+`latest.json` and `latest.json.sig` from the GitHub release marked **latest**,
+check the signature against the public key in `native/app/nsh.json`, and
+download `Orthodox-Prayer-Toolkit-<version>-macos-<cpu>.tar.gz`. They look 5 s
+after the start and every 4 hours. **Restart now** asks about unsaved changes
+first; **Later** installs when the app quits. Code: `native/app/src/updates/`.
+
+### Once
+
+- `nsh` 0.11 and Rust. For Intel builds also
+  `rustup target add x86_64-apple-darwin`.
+- The update key, `~/.config/orthodox-prayer-toolkit/update-keys/release.secret`.
+  **Back it up outside this Mac.** Without it no installed app can be updated;
+  users would have to download a new app by hand. Never commit it.
+- Optional, for no Gatekeeper warning: a Developer ID Application certificate in
+  the keychain and a notary profile
+  (`xcrun notarytool store-credentials <profile>`).
+
+### Each release
+
+1. Version and What's new as above. The script takes the version from the root
+   `package.json`, and the manifest's notes from `releaseNotes.ts`.
+2. In `native/app`:
+
+```bash
+sh scripts/package-macos.sh         # this Mac's processor
+sh scripts/package-macos.sh x64     # Intel, into the same folder
+```
+
+   Signed ad hoc by default. With Developer ID and notarisation:
+
+```bash
+SIGN="Developer ID Application: …" NOTARY_PROFILE=<profile> sh scripts/package-macos.sh
+```
+
+3. Upload from `native/app/target/package/` to the GitHub release `v<version>`:
+   the `.dmg`, `.zip` and `.tar.gz` of each processor, `latest.json` and
+   `latest.json.sig`. `latest.json` lists every archive of that version that was
+   in the folder.
+4. From the previous version: **Check for Updates…** must offer the new one.
+
+Rules:
+
+- Every release marked latest must carry `latest.json` and its `.sig`.
+  Otherwise native apps find nothing (silent at the start, an error from the
+  menu).
+- The `.dmg` and `.zip` names are the same as Electron's, so one release cannot
+  hold both apps as built. `pnpm release` still pushes a tag that makes the
+  Release workflow publish the Electron installers.
+- `UPDATE_KEY` and `UPDATE_BASE_URL` override the key file and the download
+  address (`scripts/update-manifest.mjs`).
+
+Ad hoc signed, a first download needs **Open Anyway** once (see above). The
+native app needs **macOS 14** or later (Electron: 11).
+
+### Windows and Linux (never built)
+
+Run `nsh package --target windows` / `--target linux` with
+`--app-version <version>` on each system, copy the update archives into the
+folder with the macOS ones, then run
+`node scripts/update-manifest.mjs <version> <folder>` once for all.
+
+### Moving Electron installs over (not set up)
+
+A macOS Electron app from v0.1.9 on can replace itself with the native app: its
+own install script takes the one `.app` in the downloaded zip. Tried by hand on a
+copy of an old bundle: the native app ran under the old path, and its next own
+update renamed the bundle to `Orthodox Prayer Toolkit.app`. What the release
+would need:
+
+- `latest-mac.yml` naming the native zip (`sha512`, `size`), in the same release
+  as `latest.json`, and the Electron build of the Release workflow off for that
+  tag.
+- `minimumSystemVersion: "23.0.0"` in that file (the Darwin version of macOS 14).
+  The script deletes the old app before anything tries the new one.
+- One zip per processor: Intel Macs only take a name without `arm64`.
+- Windows cannot move this way (Electron expects an installer `.exe`); Linux
+  AppImage is unexplored.
+
+Settings do not move by themselves (other app id, other storage). Proposal: one
+last Electron release writes its `orthodox-prayer-toolkit.*` `localStorage`
+keys to `settings-export.json` in its data folder; on a first start without
+settings the native app reads that file and `trusted-libraries.json`. Agent
+access has to be set up again (fixed port and key instead of the discovery
+file). The native app has import, OCR and the print view; what still differs is
+listed in the port's parity notes and needs checking before such an update.
+
+---
+
 ## Repository URL
 
 [`package.json` `repository.url`](../package.json) should match your real GitHub
@@ -280,7 +376,7 @@ links stay correct. In Actions, `GITHUB_REPOSITORY` is also used.
 | `Cannot download …-mac.zip, status 404` | Installer filenames had spaces. GitHub stores them with dots (`Orthodox.Prayer.Toolkit-…`) while `latest-mac.yml` + electron-updater request hyphens (`Orthodox-Prayer-Toolkit-…`). `artifactName` in `electron-builder.yml` must stay space-free; the Release **build** job hyphenates names before upload (the publish job has no repo checkout). |
 | **Install and Restart** does nothing (macOS) | Squirrel.Mac needs a Developer ID. Unsigned/ad-hoc builds install via a helper script in the running app — install that build from the DMG once. Check `/tmp/orthodox-prayer-toolkit-update.log` if a later button-click still fails. |
 | macOS app much slower than `pnpm dev` | Intel (`-x64`) build on Apple Silicon runs under Rosetta. Check `file …/Contents/MacOS/OrthodoxPrayerToolkit`; install the `-arm64.dmg`. Auto-update already prefers the arm64 ZIP, so the next update also fixes it. |
-| What’s new missing after update | Auto-open needs an unseen entry (`version > lastSeen` and ≤ running) with items. If still missing, check `RELEASE_NOTES` in the tagged file (`git show vX.Y.Z:packages/app/src/releaseNotes.ts`). |
+| What’s new missing after update | Auto-open needs an unseen entry (`version > lastSeen` and ≤ running) with items. If still missing, check `RELEASE_NOTES` in the tagged file (`git show vX.Y.Z:packages/editor/src/releaseNotes.ts`). |
 | macOS: `packages/app not a file` / empty CSC password | Empty `CSC_LINK` was exported — release workflow must `unset` empty signing env vars |
 | Linux: `executableName` contains `@` | Missing `executableName` in electron-builder.yml (package name is scoped) |
 | macOS/Windows: `422 already_exists` on release | Parallel jobs raced creating the same GitHub Release — builds use `--publish never`, one job uploads assets |

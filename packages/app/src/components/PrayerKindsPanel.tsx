@@ -28,7 +28,7 @@ import {
   kindRenameIssue,
   kindSpeakerNote,
   templateMissingKinds,
-} from "../prayerEdit";
+} from "@orthodox-prayer-toolkit/editor/prayerEdit";
 
 export type PrayerKindsPanelProps = {
   prayer: Prayer;
@@ -44,6 +44,8 @@ export type PrayerKindsPanelProps = {
   onRenameKind: (from: string, to: string) => void;
   onSetKindSpeaker: (kind: string, allowed: boolean) => void;
   onApplyTemplate: (templateId: string) => void;
+  /** An Import draft: a name the Library already has is not changed from here. */
+  draftOnly?: boolean;
 };
 
 /**
@@ -63,6 +65,7 @@ export function PrayerKindsPanel({
   onRenameKind,
   onSetKindSpeaker,
   onApplyTemplate,
+  draftOnly = false,
 }: PrayerKindsPanelProps) {
   const kinds = pickerKinds(prayer);
   const defs = prayer.kinds ?? [];
@@ -182,10 +185,10 @@ export function PrayerKindsPanel({
               </Group>
               <Accordion.Panel>
                 <Stack gap="sm">
-                  {!preset ? (
+                  {!preset && !(draftOnly && libraryKinds.includes(kind)) ? (
                     <TextInput
                       label="Kind"
-                      description="Renaming applies to every prayer and template in the library"
+                      description={draftOnly ? undefined : "Renaming applies to every prayer and template in the library"}
                       value={openedKind === kind ? renameDraft : kind}
                       onChange={(e) =>
                         setRenameDraft(sanitizeKindIdInput(e.currentTarget.value))

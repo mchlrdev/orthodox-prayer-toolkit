@@ -1,7 +1,7 @@
+import { updateStatusMessage } from "@orthodox-prayer-toolkit/editor/updateStatus";
 import { describe, expect, it } from "vitest";
 import {
   resolveUpdateCheck,
-  updateStatusMessage,
 } from "../electron/updateCheck";
 
 const check = (input: Partial<Parameters<typeof resolveUpdateCheck>[0]>) =>

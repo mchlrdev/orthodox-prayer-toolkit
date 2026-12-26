@@ -14,10 +14,9 @@ import {
   type Prayer,
 } from "@orthodox-prayer-toolkit/core";
 import type { ConfirmRequest, ToolHost } from "../../src/agentTools/toolDirectory";
-import { applyMemoryRules, runFirstDraft } from "../../src/builtInModel/firstDraft";
-import { standInRuntime } from "../../src/builtInModel/standInModel";
-import { applyBlockEdits } from "../../src/prayerEdit/blockEdits";
-import { prayerFileText } from "../../src/session/persistPrayer";
+import { applyMemoryRules, runFirstDraft } from "@orthodox-prayer-toolkit/import/builtInModel/firstDraft";
+import { standInRuntime } from "@orthodox-prayer-toolkit/import/builtInModel/standInModel";
+import { prayerFileText } from "@orthodox-prayer-toolkit/editor/session/persistPrayer";
 
 export const EXISTING: Prayer = {
   id: "ostergebete",
@@ -45,6 +44,7 @@ export function memoryHost(
   let draft: ImportDraft | null = null;
   let memory = options.memory ?? emptyMemory();
   let corrections: MemoryCorrection[] = [];
+  const amend = (change: (state: ImportDraft) => ImportDraft) => { if (draft) draft = change(draft); };
   const steps: ImportDraft[] = [];
   const asked: string[] = [];
   const host: ToolHost = {
@@ -56,7 +56,9 @@ export function memoryHost(
       }),
       variants: [{ lang: "de", variant: "standard" }],
     }),
-    readPrayer: async (id) => {
+    // By path or by id, as the app resolves them.
+    readPrayer: async (ref) => {
+      const id = ref.replace(/\.json$/, "");
       if (unsaved[id]) return unsaved[id];
       const text = files[`${id}.json`];
       return text ? (JSON.parse(text) as Prayer) : null;
@@ -101,7 +103,7 @@ export function memoryHost(
         draft: draft!,
         runtime: standInRuntime(),
         current: () => draft,
-        apply: (step) => apply(step.ops, step.origin),
+        amend,
         signal: new AbortController().signal,
         memory,
       });
@@ -111,9 +113,10 @@ export function memoryHost(
       return unsaved[options.selected] ?? (JSON.parse(files[`${options.selected}.json`]!) as Prayer);
     },
     editPrayers: async (list) => {
-      for (const { prayer, edits } of list) {
+      for (const { prayer: ref, apply } of list) {
+        const prayer = ref.replace(/\.json$/, "");
         const current = unsaved[prayer] ?? (JSON.parse(files[`${prayer}.json`]!) as Prayer);
-        unsaved[prayer] = applyBlockEdits(current, edits);
+        unsaved[prayer] = apply(current);
       }
       return list.length;
     },
@@ -125,6 +128,6 @@ export function memoryHost(
     draft = previous;
     return true;
   };
-  return { host, files, steps, asked, confirms, unsaved, undo, draft: () => draft, memory: () => memory };
+  return { host, files, amend, steps, asked, confirms, unsaved, undo, draft: () => draft, memory: () => memory };
 }
 

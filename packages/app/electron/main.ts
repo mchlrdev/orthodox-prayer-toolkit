@@ -13,7 +13,6 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -22,6 +21,9 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createFileExclusive,
+  deleteFileHolding,
+  renameNoReplace,
+  replaceFile,
   isUnderRoot,
   resolveUnderRoot,
   walkJsonFiles,
@@ -29,14 +31,14 @@ import {
 } from "../nodeFs";
 import { createLibraryWatcher } from "./libraryWatch";
 import { startAgentServer, type AgentServer } from "./agentServer";
-import type { DecisionPrompt } from "@orthodox-prayer-toolkit/core";
-import { BUILT_IN_MODEL } from "./modelCatalog";
+import { LIBRARY_GONE_MESSAGE, type DecisionPrompt } from "@orthodox-prayer-toolkit/core";
+import { BUILT_IN_MODEL } from "@orthodox-prayer-toolkit/import/builtInModel/modelCatalog";
 import { createModelStore, type ModelStore } from "./modelStore";
 import { createModelProcess } from "./modelProcess";
 import { otherGpus, type ModelDevice, type ModelDeviceInfo } from "./modelDevice";
 import { systemGpus } from "./systemGpus";
 import { createOcrService, OcrCancelled } from "./ocrService";
-import { fetchSource } from "../sourceFetch";
+import { fetchSource } from "@orthodox-prayer-toolkit/import/importDraft/sourceFetch";
 import {
   checkTypesetFiles,
   checkTypesetSlot,
@@ -52,8 +54,8 @@ import { createTrustedRoots, type TrustedRoots } from "./trustedRoots";
 import { startMacUpdateInstall } from "./macUpdateInstall";
 import {
   resolveUpdateCheck,
-  type AppUpdateCheckResult,
 } from "./updateCheck";
+import type { AppUpdateCheckResult } from "@orthodox-prayer-toolkit/editor/host";
 import {
   applyMenuBarPinned,
   applyZoomAction,
@@ -367,17 +369,6 @@ function readLibraryConfig(libraryRoot: string, relativePath: string): string | 
   return readFileSync(path, "utf8");
 }
 
-function writeLibraryConfig(
-  libraryRoot: string,
-  relativePath: string,
-  content: string,
-): void {
-  const root = assertAllowedLibraryRoot(libraryRoot);
-  const path = resolveUnderRoot(root, relativePath);
-  libraryWatcher.noteWrite(root, relativePath, content);
-  writeFileAtomic(path, content);
-}
-
 function registerIpc(): void {
   ipcMain.handle("app:getStartupLibrary", () => {
     const path = examplesLibraryPath();
@@ -436,7 +427,7 @@ function registerIpc(): void {
     }
     const normalized = resolve(libraryRoot);
     if (!existsSync(normalized) || !statSync(normalized).isDirectory()) {
-      throw new Error("Folder not found");
+      throw new Error(LIBRARY_GONE_MESSAGE);
     }
     if (allowedLibraryRoots.has(normalized) || getTrustedRoots().has(normalized)) {
       return rememberLibraryRoot(normalized);
@@ -465,7 +456,9 @@ function registerIpc(): void {
       libraryWatcher.stop();
       return;
     }
-    libraryWatcher.start(assertAllowedLibraryRoot(libraryRoot));
+    if (!libraryWatcher.start(assertAllowedLibraryRoot(libraryRoot))) {
+      throw new Error("The Library folder cannot be watched");
+    }
   });
 
   ipcMain.handle(
@@ -479,8 +472,14 @@ function registerIpc(): void {
     },
   );
 
-  ipcMain.handle("library:listJson", (_evt, libraryRoot: string) => {
+  ipcMain.handle("library:there", (_evt, libraryRoot: string) => {
     const root = assertAllowedLibraryRoot(libraryRoot);
+    return existsSync(root) && statSync(root).isDirectory();
+  });
+
+  ipcMain.handle("library:listJson", (_evt, libraryRoot: string) => {
+    // Listing a folder that is not there is no empty Library.
+    const root = resolveUnderRoot(assertAllowedLibraryRoot(libraryRoot), ".");
     const files: string[] = [];
     walkJsonFiles(root, root, files);
     return files.sort();
@@ -510,9 +509,14 @@ function registerIpc(): void {
       if (relativePaths.length > MAX_READ_TEXTS) {
         throw new Error(`Too many paths (max ${MAX_READ_TEXTS})`);
       }
-      return relativePaths.map((relativePath) => {
+      // A file that cannot be read is left out: the scan marks it and goes on.
+      return relativePaths.flatMap((relativePath) => {
         const full = resolveUnderRoot(root, relativePath);
-        return { path: relativePath, text: readFileSync(full, "utf8") };
+        try {
+          return [{ path: relativePath, text: readFileSync(full, "utf8") }];
+        } catch {
+          return [];
+        }
       });
     },
   );
@@ -524,6 +528,17 @@ function registerIpc(): void {
       const full = resolveUnderRoot(root, relativePath);
       libraryWatcher.noteWrite(root, relativePath, content);
       writeFileAtomic(full, content);
+    },
+  );
+
+  ipcMain.handle(
+    "fs:replaceText",
+    (_evt, libraryRoot: string, relativePath: string, expected: string | null, content: string) => {
+      const root = assertAllowedLibraryRoot(libraryRoot);
+      const full = resolveUnderRoot(root, relativePath);
+      if (!replaceFile(full, expected, content)) return false;
+      libraryWatcher.noteWrite(root, relativePath, content);
+      return true;
     },
   );
 
@@ -550,6 +565,17 @@ function registerIpc(): void {
   );
 
   ipcMain.handle(
+    "fs:deleteText",
+    (_evt, libraryRoot: string, relativePath: string, expected: string) => {
+      const root = assertAllowedLibraryRoot(libraryRoot);
+      const full = resolveUnderRoot(root, relativePath);
+      if (!deleteFileHolding(full, expected)) return false;
+      libraryWatcher.noteWrite(root, relativePath, null);
+      return true;
+    },
+  );
+
+  ipcMain.handle(
     "fs:rename",
     (
       _evt,
@@ -560,13 +586,11 @@ function registerIpc(): void {
       const root = assertAllowedLibraryRoot(libraryRoot);
       const from = resolveUnderRoot(root, fromRelative);
       const to = resolveUnderRoot(root, toRelative);
-      if (existsSync(to)) {
-        throw new Error(`Target already exists: ${toRelative}`);
-      }
-      mkdirSync(dirname(to), { recursive: true });
+      const content = readFileSync(from, "utf8");
+      renameNoReplace(from, to);
+      // Watcher events arrive asynchronously, after these synchronous notes.
       libraryWatcher.noteWrite(root, fromRelative, null);
-      libraryWatcher.noteWrite(root, toRelative, readFileSync(from, "utf8"));
-      renameSync(from, to);
+      libraryWatcher.noteWrite(root, toRelative, content);
     },
   );
 
@@ -579,30 +603,12 @@ function registerIpc(): void {
     readLibraryConfig(libraryRoot, LIBRARY_STYLES_FILE),
   );
 
-  ipcMain.handle(
-    "styles:writeLibrary",
-    (_evt, libraryRoot: string, content: string) =>
-      writeLibraryConfig(libraryRoot, LIBRARY_STYLES_FILE, content),
-  );
-
   ipcMain.handle("templates:readLibrary", (_evt, libraryRoot: string) =>
     readLibraryConfig(libraryRoot, LIBRARY_TEMPLATES_FILE),
   );
 
-  ipcMain.handle(
-    "templates:writeLibrary",
-    (_evt, libraryRoot: string, content: string) =>
-      writeLibraryConfig(libraryRoot, LIBRARY_TEMPLATES_FILE, content),
-  );
-
   ipcMain.handle("memory:readLibrary", (_evt, libraryRoot: string) =>
     readLibraryConfig(libraryRoot, LIBRARY_MEMORY_FILE),
-  );
-
-  ipcMain.handle(
-    "memory:writeLibrary",
-    (_evt, libraryRoot: string, content: string) =>
-      writeLibraryConfig(libraryRoot, LIBRARY_MEMORY_FILE, content),
   );
 
   ipcMain.handle(

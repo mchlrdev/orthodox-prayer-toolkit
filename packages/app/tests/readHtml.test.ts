@@ -98,3 +98,13 @@ describe("HTML Reader", () => {
     expect(kinds.filter((k) => k === "heading")).toHaveLength(2);
   });
 });
+
+describe("a two-language table on a web page", () => {
+  it("is read row by row, with no columns to pair and so nothing to shift", () => {
+    const html = "<table><tr><td>Eins</td><td></td></tr><tr><td colspan=2>Über beide</td></tr><tr><td></td><td>Two</td></tr><tr><td>Drei</td><td>Three</td></tr></table>";
+    const source = readHtmlDocument(parse(html), undefined, { name: "page" });
+    expect(source.segments.map((s) => [s.text, s.look.column])).toEqual(
+      ["Eins", "Über beide", "Two", "Drei", "Three"].map((text) => [text, undefined]),
+    );
+  });
+});

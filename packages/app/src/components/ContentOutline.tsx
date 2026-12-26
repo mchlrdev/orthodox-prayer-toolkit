@@ -12,8 +12,8 @@ import {
   flattenOutlineEntries,
   resolveActiveOutlineId,
   type OutlineEntry,
-} from "../prayerEdit";
-import { variantKey, type ActiveVariant } from "../variant";
+} from "@orthodox-prayer-toolkit/editor/prayerEdit";
+import { variantKey, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
 
 type Props = {
   prayer: Prayer | null;

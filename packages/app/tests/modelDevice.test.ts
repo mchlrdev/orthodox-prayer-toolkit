@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { otherGpus, usedGpuFromLog, type ModelDeviceInfo } from "../electron/modelDevice";
 import { openModel } from "../electron/modelRuntime";
-import { modelDeviceLine, modelDeviceShort, modelOtherGpusLine } from "../src/builtInModel/modelStatusText";
+import { modelDeviceLine, modelDeviceShort, modelOtherGpusLine } from "@orthodox-prayer-toolkit/import/builtInModel/modelStatusText";
 
 describe("usedGpuFromLog", () => {
   it("reads the GPU from llama.cpp's log line", () => {
@@ -114,23 +114,23 @@ const device = (d: Partial<ModelDeviceInfo>): ModelDeviceInfo => ({
 describe("device text", () => {
   it("names the GPU and any it leaves unused", () => {
     const d = device({ gpus: ["Intel UHD"], others: ["NVIDIA Quadro P620"] });
-    expect(modelDeviceLine(d)).toBe("Runs on the GPU · Intel UHD");
+    expect(modelDeviceLine(d)).toBe("Runs on the GPU (Intel UHD)");
     expect(modelOtherGpusLine(d)).toBe("Not used: NVIDIA Quadro P620");
     expect(modelOtherGpusLine(device({}))).toBeNull();
     expect(modelDeviceShort(d)).toBe("on Intel UHD");
   });
 
   it("speaks of the future before the model has loaded", () => {
-    expect(modelDeviceLine(device({ loaded: false }))).toBe("Will run on the GPU · NVIDIA Quadro P620");
+    expect(modelDeviceLine(device({ loaded: false }))).toBe("Will run on the GPU (NVIDIA Quadro P620)");
   });
 
   it("says why it is slower on the CPU", () => {
     expect(modelDeviceLine(device({ placement: "cpu", fallback: true }))).toBe(
-      "Runs on the CPU, slower · too little memory on NVIDIA Quadro P620",
+      "Runs on the CPU, slower: too little memory on NVIDIA Quadro P620",
     );
-    expect(modelDeviceLine(device({ placement: "cpu", gpus: [] }))).toBe("Runs on the CPU, slower · no usable GPU found");
+    expect(modelDeviceLine(device({ placement: "cpu", gpus: [] }))).toBe("Runs on the CPU, slower: no usable GPU found");
     expect(modelDeviceLine(device({ placement: "partial" }))).toBe(
-      "Runs partly on the GPU · NVIDIA Quadro P620 · the rest on the CPU, slower",
+      "Runs partly on the GPU (NVIDIA Quadro P620), the rest on the CPU, slower",
     );
     expect(modelDeviceShort(device({ placement: "cpu" }))).toBe("on the CPU, slower");
   });

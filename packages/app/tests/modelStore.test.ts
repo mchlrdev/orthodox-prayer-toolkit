@@ -4,7 +4,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { ModelEntry } from "../electron/modelCatalog";
+import type { ModelEntry } from "@orthodox-prayer-toolkit/import/builtInModel/modelCatalog";
 import { createModelStore, type ModelStatus } from "../electron/modelStore";
 
 const WEIGHTS = Buffer.alloc(300_000, 7);

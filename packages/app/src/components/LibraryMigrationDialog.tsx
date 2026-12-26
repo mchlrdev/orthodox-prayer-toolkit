@@ -3,9 +3,10 @@ import {
   migrationPromptText,
   migrationReportClean,
   migrationTokensKeptReason,
+  fileStem,
   type LibraryMigrationReport,
   type LibraryMigrationStatus,
-} from "../session";
+} from "@orthodox-prayer-toolkit/editor/session";
 
 type Props = {
   opened: boolean;
@@ -26,7 +27,7 @@ function PathList({ paths }: { paths: string[] }) {
       <List size="xs" spacing={2} pr={20}>
         {paths.map((p) => (
           <List.Item key={p}>
-            <Text size="xs" ff="monospace">
+            <Text size="xs">
               {p}
             </Text>
           </List.Item>
@@ -37,8 +38,8 @@ function PathList({ paths }: { paths: string[] }) {
 }
 
 /**
- * One-time migration to per-prayer kinds: asks "N prayers use the old
- * format — migrate now?", then shows what was written, skipped or failed.
+ * One-time move to the current file format: asks "Update N prayers …?", then
+ * shows only what was skipped or failed.
  */
 export function LibraryMigrationDialog({
   opened,
@@ -50,39 +51,31 @@ export function LibraryMigrationDialog({
   onClose,
 }: Props) {
   if (report) {
-    const clean = migrationReportClean(report);
     const tokensKept = migrationTokensKeptReason(report, legacyTokensBefore);
-    const n = report.written.length;
     return (
       <Modal
-        opened={opened}
+        opened={opened && !migrationReportClean(report)}
         onClose={onClose}
-        title={clean ? "Library migrated" : "Library partly migrated"}
+        title="Some prayers were not updated"
         size="md"
         centered
       >
         <Stack gap="sm">
-          <Text size="sm">
-            {n} prayer{n === 1 ? "" : "s"} written in the new format
-            {report.templatesWritten ? " · templates.json updated" : ""}
-            {report.stylesWritten ? " · styles.json updated" : ""}.
-          </Text>
-          {n > 0 ? <PathList paths={report.written} /> : null}
           {report.skippedUnsaved.length > 0 ? (
             <Stack gap={4}>
               <Text size="sm" fw={600}>
-                Skipped (unsaved edits — saving them writes the new format)
+                Unsaved: saving updates them
               </Text>
-              <PathList paths={report.skippedUnsaved} />
+              <PathList paths={report.skippedUnsaved.map(fileStem)} />
             </Stack>
           ) : null}
           {report.failed.length > 0 ? (
             <Stack gap={4}>
               <Text size="sm" fw={600} c="accent">
-                Failed (files unchanged)
+                Failed, file unchanged
               </Text>
               <PathList
-                paths={report.failed.map((f) => `${f.path} — ${f.reason}`)}
+                paths={report.failed.map((f) => `${fileStem(f.path)}: ${f.reason}`)}
               />
             </Stack>
           ) : null}
@@ -104,30 +97,24 @@ export function LibraryMigrationDialog({
     <Modal
       opened={opened}
       onClose={busy ? () => undefined : onClose}
-      title="Migrate library?"
+      title={prompt.title}
       size="md"
       centered
       closeOnClickOutside={!busy}
       closeOnEscape={!busy}
     >
       <Stack gap="sm">
-        <Text size="sm" fw={600}>
-          {prompt.title}
-        </Text>
-        <List size="sm" spacing={4} pr={20}>
-          {prompt.details.map((d) => (
-            <List.Item key={d}>{d}</List.Item>
-          ))}
-        </List>
-        <Text size="xs" c="dimmed">
-          {prompt.message}
-        </Text>
+        {prompt.details.map((d) => (
+          <Text key={d} size="sm">
+            {d}
+          </Text>
+        ))}
         <Group justify="flex-end" gap="xs" mt="xs">
           <Button variant="default" onClick={onClose} disabled={busy}>
             Not now
           </Button>
           <Button onClick={onMigrate} loading={busy}>
-            Migrate
+            {prompt.confirm}
           </Button>
         </Group>
       </Stack>

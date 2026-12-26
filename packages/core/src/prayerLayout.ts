@@ -212,7 +212,7 @@ export function sanitizeLayout(raw: unknown, at = "", problems: PrintProblem[] =
     for (const [id, entry] of Object.entries(raw.colors)) {
       const color = COLOR_ID.test(id) && id !== "none" ? sanitizeColor(entry) : null;
       if (color) colors[id] = color;
-      else problems.push({ path: sub(`colors.${id}`), message: "Not a colour" });
+      else problems.push({ path: sub(`colors.${id}`), message: "Not a color" });
     }
     if (Object.keys(colors).length > 0) layout.colors = colors;
   }
@@ -389,7 +389,7 @@ export function setCoverValue(layout: PrayerLayout, key: keyof PrintCover & stri
 /** A free colour id from a name (`Gold` → `gold`, `gold-2`, …). */
 export function colorIdFor(name: string, taken: Iterable<string>): string {
   // "none" means no colour (cover background).
-  return freeId(name, [...taken, "none"], "colour");
+  return freeId(name, [...taken, "none"], "color");
 }
 
 /** A free id (`a-z0-9-`, starting with a letter) from a name. */

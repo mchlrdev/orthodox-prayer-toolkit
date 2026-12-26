@@ -1,0 +1,16 @@
+[package]
+name = "prayer-pdf"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "PDF from the typesetting kernel's placed pages"
+
+[dependencies]
+imagesize = "0.14"
+krilla = { version = "0.8", default-features = false, features = ["raster-images", "pdf"] }
+krilla-svg = "0.8.1"
+prayer-typeset = { path = "../prayer-typeset" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The version krilla-svg draws.
+usvg = "0.47"
