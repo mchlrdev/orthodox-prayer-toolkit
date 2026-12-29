@@ -36,7 +36,7 @@ my-prayer-library/
 - Duplicate ids across the library are reported on open/refresh.
 - Taxonomy is **not** encoded in folder paths — use fields on each prayer.
 - A file that cannot be read is listed with that reason. A folder that cannot be read is named once; the Library is then incomplete, so Kind rename and the format update do not run and no Kind style is called unused. Kind rename is also refused, naming them, while files are damaged or cannot be read (their Kinds are unknown).
-- The editor’s **Library catalog** holds per-file metadata (title, validity, kinds used and declared, migration flag, variants), not the full Prayer `structure`. Scan in chunks; after save, patch that entry instead of re-reading the whole Library.
+- The editor’s **Library catalog** holds per-file metadata (title, validity, kinds used and declared, migration flag, variants), not the full Prayer `structure`. Each scan starts with a fresh listing. Later chunks fill only entries still listed and unread, so deleting, renaming or saving during the scan takes precedence. Save patches the entry directly. Save all, Kind rename and format updates rebuild the index once per batch. A concurrent operation replaces only the Library fields it changed.
 
 ## Manifest (`manifest.json`)
 
@@ -169,7 +169,7 @@ Older files may use custom kinds without declaring them (kinds and the `speaker`
 
 - On save, the file is written as `{id}.json`.
 - Renaming `id` renames the file in its folder (`sub/a.json` → `sub/b.json`), and its layout file with it (`sub/a.layout.json` → `sub/b.layout.json`, never over an existing one); save is blocked when another prayer in the library already has that id or a file exists at the target. New files (create, import, rename) are created exclusively, so a file that appears meanwhile is never overwritten.
-- Files are written atomically (temp file + rename), so a crash or a full disk never leaves a half-written prayer, `styles.json` or `templates.json`.
+- Files are written atomically (temp file + rename), so a crash or a full disk never leaves a half-written prayer, `styles.json` or `templates.json`. A share that refuses a full sync gets an ordinary one. The new file keeps the old one's rights (a group that may write stays able to) and, on macOS, its extended attributes.
 - Deleting a prayer moves its file (and its layout file) to the Trash and patches the Library catalog (no full rescan). Where the app cannot (the Electron app, a volume without a Trash) the question says “Delete for good”. A file changed outside the app since it was read is not deleted. A layout file that could not go to the Trash is named; before a new or renamed Prayer takes that file name, it goes to the Trash or is renamed `{id}.left-behind.layout.json`.
 - **Save a copy** (right-click a sidebar row, or File → Save a Copy…) writes the complete `{id}.json` source file via a save dialog. Unsaved draft changes are included.
 - The editor **Export** dialog can write a two-column **Word table** (order of two variants; language gutter and, for Own column, speaker gutter are checked by default and can be turned off; Speakers default to Own column). That file is for Microsoft Word; Affinity Place cannot flow tables as story text. Export options are remembered per Prayer (local), including the last format.

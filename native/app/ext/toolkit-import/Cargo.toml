@@ -13,6 +13,7 @@ encoding_rs = "0.8"
 serde_json = "1"
 prayer-helpers = { path = "../../../import/host" }
 prayer-store = { path = "../../../import/store" }
+prayer-env = { path = "../../../crates/prayer-env" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPasteboard"] }

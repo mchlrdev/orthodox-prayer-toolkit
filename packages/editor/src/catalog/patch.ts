@@ -30,6 +30,15 @@ export function patchCatalogPrayer(
   });
 }
 
+export function patchCatalogPrayers(catalog: LibraryCatalog, written: { path: string; prayer: Prayer }[]): LibraryCatalog {
+  if (!written.length) return catalog;
+  const entries = new Map(catalog.entries.map(entry => [entry.path, entry]));
+  for (const { path, prayer } of written) {
+    entries.set(path, entryFromPrayer(path, prayer, catalog.manifest?.defaultVariant ?? null));
+  }
+  return recomputeCatalogIndex({ ...catalog, entries: [...entries.values()] });
+}
+
 export function removeCatalogPath(
   catalog: LibraryCatalog,
   path: string,
@@ -62,32 +71,13 @@ export function patchCatalogText(
   });
 }
 
-/**
- * Combine catalogs for the same library root.
- * `overlay` wins when both entries are scanned; `base` fills stubs and extra
- * paths (e.g. a Prayer opened while a scan is still yielding).
- * `omitPaths` are not restored from `base` (renames / deletes).
- */
-export function mergeCatalogs(
-  overlay: LibraryCatalog,
-  base: LibraryCatalog | null,
-  options?: { omitPaths?: Iterable<string> },
-): LibraryCatalog {
-  if (!base || base.root !== overlay.root) return overlay;
-  const omit = new Set(options?.omitPaths ?? []);
-  let entries = overlay.entries;
-  for (const other of base.entries) {
-    if (omit.has(other.path)) continue;
-    const mine = entries.find((e) => e.path === other.path);
-    if (!mine) {
-      entries = upsertEntry(entries, other);
-    } else if (!mine.scanned && other.scanned) {
-      entries = upsertEntry(entries, other);
-    }
-  }
+/** Only stubs from the initial listing still belong to an in-flight scan. */
+export function mergeCatalogs(chunk: LibraryCatalog, current: LibraryCatalog | null): LibraryCatalog {
+  if (!current || current.root !== chunk.root) return chunk;
+  const read = new Map(chunk.entries.map(entry => [entry.path, entry]));
   return recomputeCatalogIndex({
-    ...overlay,
-    entries,
-    scanComplete: overlay.scanComplete || base.scanComplete,
+    ...current,
+    entries: current.entries.map(entry => entry.scanned ? entry : read.get(entry.path) ?? entry),
+    scanComplete: chunk.scanComplete,
   });
 }

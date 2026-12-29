@@ -182,7 +182,8 @@ export function EditorHost(props: { draft?: ImportEditor }) {
     const shape = `${cols.map(variantKey).join(",")}|${JSON.stringify(p.variants.map((v) => [v.lang, v.variant, v.speakers]))}|${p.kinds?.length ?? 0}`;
     const tails = own?.tails();
     const heads = own?.heads();
-    return p.structure.map((block) => {
+    const start = process.env.PRAYER_EDITOR_TIMING ? performance.now() : undefined;
+    const input = p.structure.map((block) => {
       const invalid = problems.get(block.id) ?? null;
       const tail = tails?.get(block.id) ?? 0;
       const head = heads?.get(block.id) ?? 0;
@@ -207,6 +208,8 @@ export function EditorHost(props: { draft?: ImportEditor }) {
       cache.set(block, { key, row });
       return row;
     });
+    if (start !== undefined) console.log(`TIMING text-core ${(performance.now() - start).toFixed(2)} t ${Date.now()}`);
+    return input;
   });
 
   const matches = computed(() => {

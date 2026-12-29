@@ -410,3 +410,18 @@ describe("pair questions", () => {
     expect(prompts[1]!.user).toContain("Items:\n1. Herr. || Lord.");
   });
 });
+
+it("looks up the Source formatting without rescanning all segments per question", () => {
+  const source = readText(Array.from({ length: 80 }, (_, i) => `This paragraph is numbered ${i}.`).join("\n\n"), { id: "s1" });
+  const input = createImportDraft({ sources: [source], variant: { lang: "en", variant: "standard" } });
+  const expected = firstDraftBatches(input);
+  let reads = 0;
+  const segments = source.segments.map((segment) => ({
+    ...segment,
+    get id() { reads++; return segment.id; },
+  }));
+  const actual = firstDraftBatches({ ...input, sources: [{ ...source, segments }] });
+  expect(actual).toEqual(expected);
+  expect(actual[0]!.items.length).toBe(80);
+  expect(reads).toBeLessThanOrEqual(segments.length * 2);
+});

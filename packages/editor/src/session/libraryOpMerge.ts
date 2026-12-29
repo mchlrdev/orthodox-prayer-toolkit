@@ -1,5 +1,6 @@
 import type { Prayer, PrayerLayoutFile } from "@orthodox-prayer-toolkit/core";
-import type { CatalogEntry, LibraryCatalog } from "../catalog";
+import { mergeCatalogFields } from "./opMerge";
+import type { CatalogEntry } from "../catalog";
 import { conflicted } from "./conflict";
 import { mapHistory, tookOutside } from "./history";
 import { setCreateTemplate } from "./kindOps";
@@ -34,22 +35,9 @@ export function mergeLibraryOpResult(
 ): PrayerSessionState {
   const cc = current.catalog;
   const rc = result.catalog;
-  if (!cc || !rc || cc.root !== rc.root || result === start) return current;
-
-  const catalog: LibraryCatalog = {
-    ...cc,
-    // Only an op that wrote it: a rescan in between may have read a newer one.
-    manifest: rc.manifest === start.catalog?.manifest ? cc.manifest : rc.manifest,
-    libraryStyles: rc.libraryStyles,
-    styleErrors: rc.styleErrors,
-    libraryStylesRaw: rc.libraryStylesRaw,
-    templates: rc.templates,
-    templateErrors: rc.templateErrors,
-    templatesRaw: rc.templatesRaw,
-  };
-  const startEntries = new Map(
-    (start.catalog?.entries ?? []).map((e) => [e.path, e] as const),
-  );
+  if (!cc || !rc || !start.catalog || cc.root !== rc.root || result === start) return current;
+  const catalog = mergeCatalogFields(cc, start.catalog, rc);
+  const startEntries = new Map(start.catalog.entries.map((e) => [e.path, e] as const));
   const changed = new Map<string, CatalogEntry>();
   for (const entry of rc.entries) {
     if (startEntries.get(entry.path) !== entry) changed.set(entry.path, entry);

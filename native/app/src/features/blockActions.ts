@@ -104,9 +104,11 @@ export function blockActions(options: {
 
   const draft = (): Prayer => (own ? untracked(own.prayer)! : session().draft!);
   const change = (next: Prayer, coalesceKey?: string): void => {
+    const start = process.env.PRAYER_EDITOR_TIMING ? performance.now() : undefined;
     session().updateDraft(next, coalesceKey ? { coalesceKey } : undefined);
     // The next step reads the draft in the same turn.
     session();
+    if (start !== undefined) console.log(`TIMING session ${(performance.now() - start).toFixed(2)} t ${Date.now()}`);
   };
   const indexOf = (p: Prayer, blockId: string): number => p.structure.findIndex((b) => b.id === blockId);
   const blockOf = (blockId: string | null | undefined): Block | null =>

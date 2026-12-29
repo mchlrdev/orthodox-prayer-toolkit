@@ -313,7 +313,7 @@ export function printDocumentInput(prayer: Prayer, options: PrintDocumentOptions
     if (!known) {
       const row = printRowStyle(kind, print);
       const looks = metas.map((meta) => (meta ? printCellStyle(meta, kind, { print, styles, fallbackFont }) : null));
-      kinds.set(kind, (known = { row, looks, key: options.cache ? JSON.stringify([row, looks]) : "" }));
+      kinds.set(kind, (known = { row, looks, key: options.cache ? JSON.stringify([row, looks, shown.map(({ lang, variant }) => [lang, variant])]) : "" }));
     }
     return known;
   };

@@ -55,7 +55,7 @@ cargo build --release --manifest-path native/import/Cargo.toml -p prayer-reader 
 # target: CARGO_TARGET_DIR=native/target-import
 ```
 
-The app looks for them beside its own program (a package), else in `native/target-import/release`.
+The app looks for them beside its own program (a package); debug builds also in `native/target-import/release`, a release build (`--release`) needs `PRAYER_TOOLKIT_HELPERS`.
 
 | Command (in `native/app`) | What it does |
 |---------|----------------|
@@ -67,6 +67,8 @@ The app looks for them beside its own program (a package), else in `native/targe
 | `PRAYER_TOOLKIT_REAL_INPUT=1 sh scripts/locked.sh nsh test tests/import-offer.test.tsx --target macos --headless` | "N more like this", "All N like it" for speakers, find in a draft (macOS input) |
 
 `PRAYER_TOOLKIT_DATA` moves the folder for downloads, `PRAYER_TOOLKIT_HELPERS` the helpers, `PRAYER_TOOLKIT_SEED` the folder of another app's downloads (macOS clones a matching model from the Electron app's folder instead of downloading it again; it is only read).
+
+These and `PRAYER_TOOLKIT_TRASH` are read through `native/crates/prayer-env`, which ignores them in a macOS package (a program inside `.app/Contents/`). A package also names no folder of the machine that built it: `package-macos.sh` renames them for rustc and clang and fails if one is left.
 
 **Open:** the helpers are sandboxed on macOS only (`native/import/confine`). On Windows and Linux they run with the user's rights: close this before those packages ship.
 

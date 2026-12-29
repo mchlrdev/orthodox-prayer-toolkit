@@ -17,19 +17,19 @@ import type { PersistResult } from "./types";
 
 export { prayerFileText };
 
-async function textAt(api: PrayerToolkitApi, root: string, path: string): Promise<string | null> {
+export async function textAt(api: PrayerToolkitApi, root: string, path: string): Promise<string | null> {
   return (await api.exists(root, path)) ? api.readText(root, path) : null;
 }
 
 /**
  * Rename a file without ever replacing another. A change of case only goes
  * through a free name (macOS and Windows see one file); when the second step
- * fails, the file gets its old name back.
+ * fails, the file gets its old name back. That name is one the Library lists,
+ * so a crash between the steps hides nothing.
  */
 async function move(api: PrayerToolkitApi, root: string, from: string, to: string): Promise<void> {
   if (from.toLowerCase() !== to.toLowerCase()) return api.renameFile(root, from, to);
-  const slash = from.lastIndexOf("/");
-  const temp = `${from.slice(0, slash + 1)}.${Date.now()}-${from.slice(slash + 1)}`;
+  const temp = from.replace(/(\.layout)?\.json$/i, `.renaming-${Date.now()}$&`);
   await api.renameFile(root, from, temp);
   try {
     await api.renameFile(root, temp, to);
@@ -97,17 +97,18 @@ export async function deleteLayoutFile(
   api: PrayerToolkitApi,
   libraryRoot: string,
   prayerPath: string,
-  forGood = false,
+  confirmed?: string | null,
 ): Promise<string | null> {
   const path = layoutPathFor(prayerPath);
   const stays = `The print layout stayed at ${path}.`;
   try {
-    if (!(await api.exists(libraryRoot, path))) return null;
-    if (api.trashText && !forGood) {
-      const outcome = await api.trashText(libraryRoot, path, await api.readText(libraryRoot, path));
+    const expected = confirmed === undefined ? await textAt(api, libraryRoot, path) : confirmed;
+    if (expected === null) return null;
+    if (api.trashText && confirmed === undefined) {
+      const outcome = await api.trashText(libraryRoot, path, expected);
       if (outcome === "no-trash") return `${stays} It cannot be moved to the ${trashWord(api)}.`;
       if (outcome === "changed") return `${stays} It was changed outside the app.`;
-    } else await api.deleteFile(libraryRoot, path);
+    } else if (!(await api.deleteText(libraryRoot, path, expected))) return `${stays} It was changed outside the app.`;
     return null;
   } catch (err) {
     console.error("Cannot delete the print layout", err);
@@ -134,9 +135,9 @@ const targetOf = (path: string, prayer: Prayer): string => path.slice(0, path.la
 export function writeRefusal(
   path: string,
   prayer: Prayer,
-  catalogEntries: readonly { path: string; id: string | null }[],
+  catalogEntries: Iterable<{ path: string; id: string | null }>,
+  result = validateForWrite(prayer),
 ): string | null {
-  const result = validateForWrite(prayer);
   if (!result.ok) {
     // One at a time: the first, with the Prayer it is in.
     return `“${resolveDisplayTitle(prayer)}”: ${plainProblem(result.errors[0]!, { prayer })}`;
@@ -144,12 +145,13 @@ export function writeRefusal(
   const target = targetOf(path, prayer);
   if (target === path) return null;
   // Also by file name: a file deleted outside may still be open, with edits.
-  const clash = catalogEntries.some(
-    (e) =>
-      e.path !== path &&
-      ((e.id !== null && prayerIdKey(e.id) === prayerIdKey(prayer.id)) || e.path.toLowerCase() === target.toLowerCase()),
-  );
-  return clash ? taken(prayer) : null;
+  for (const e of catalogEntries) {
+    if (e.path === path) continue;
+    if ((e.id !== null && prayerIdKey(e.id) === prayerIdKey(prayer.id)) || e.path.toLowerCase() === target.toLowerCase()) {
+      return taken(prayer);
+    }
+  }
+  return null;
 }
 
 /**
@@ -165,11 +167,11 @@ export async function persistPrayer(
   path: string,
   prayer: Prayer,
   expected: string | null,
-  catalogEntries: readonly { path: string; id: string | null }[] = [],
+  catalogEntries: Iterable<{ path: string; id: string | null }> = [],
+  result = validateForWrite(prayer),
 ): Promise<PersistResult> {
-  const refused = writeRefusal(path, prayer, catalogEntries);
+  const refused = writeRefusal(path, prayer, catalogEntries, result);
   if (refused) return { ok: false, message: refused };
-  const result = validateForWrite(prayer);
   if (!result.ok) throw new Error("validated above");
 
   const targetName = prayerFilename(prayer.id);

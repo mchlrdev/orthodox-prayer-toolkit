@@ -1,14 +1,13 @@
 # Typesetting kernel
 
 `native/crates/prayer-typeset` is the Rust library that sets the text of the
-native editor, and later of the layout editor and PDF: it breaks the lines,
+native editor, Pages and PDF export. It breaks the lines,
 cuts the pages and places every glyph, and screen, pointer and caret all read
 that one result. The Electron app and the Typst print engine
 (`packages/typeset`) do not use it.
 
-Status: the editor uses it on one endless page. **Pages** and the
-[**PDF**](#pdf) are libraries with tests, without a user interface yet. The
-cover is not built.
+The text editor uses one endless page. **Pages** shows the book and its cover.
+[PDF export](#pdf) can also save a separate cover sheet.
 
 ```
 text runs + resolved styles ──► compose() ──► paragraphs (rows of cells)
@@ -20,7 +19,7 @@ text runs + resolved styles ──► compose() ──► paragraphs (rows of ce
 
 It knows neither the Prayer format nor a UI toolkit. Core resolves a Prayer
 and its styles: `editorCellStyle` for the editor, `printDocumentInput` for print
-(`StyledRow` reads its rows).
+(`StyledRow` reads its rows). A cached print row depends on the ordered language and Variant of each column as well as the Block, Variant metadata and resolved styles. The feed drops removed rows and starts fresh for each document.
 
 ## Text rules
 
@@ -285,8 +284,13 @@ and lorem on 13 of 218 pages through the column rule below. 1170 rows take
 canvas, only the ones near the view; `native/app/src/print/` is the toolbar and
 the settings pane over the same layout draft as Electron (`usePrayerLayout`).
 
-- The TSX side sends changes only (`printFeed.ts`): Core keeps unchanged rows the
-  same objects (`PrintRowCache`), and only new or changed rows cross.
+- `printFeed.ts` keeps Core's prepared rows for one Prayer and edition between
+  switches. Each new surface gets a complete book. Later messages carry only
+  changes. Core checks Block and Variant identity, ordered columns and resolved
+  styles before reusing a row.
+- Export settles the pages and takes a snapshot of the laid-out book, including
+  text under the caret. The worker shares immutable shaped text and fonts with
+  the surface. Editing can continue while it writes the book or cover PDF.
 - Print fonts are registered with the canvas as "Print <family>": the editor's
   Source Serif 4 is another optical size.
 - Screen colours come from the CMYK values through the profile Typst uses

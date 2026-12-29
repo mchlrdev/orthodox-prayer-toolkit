@@ -427,6 +427,10 @@ export function PrintView() {
   const saving = signal(false);
   /** `cover`: the sheet of its own. */
   const exportPdf = async (cover = false) => {
+    const stamp = (phase: string) => {
+      if (process.env.PRAYER_EDITOR_TIMING) console.log(`TIMING pdf-${phase} t ${Date.now()}`);
+    };
+    stamp("press");
     const pages = pagesHandle();
     const p = untracked(prayer);
     if (!pages || !p) return;
@@ -435,7 +439,7 @@ export function PrintView() {
     saving.set(true);
     const still = stillOnPages();
     try {
-      // Setting a book's PDF holds this thread: the busy button first.
+      // Let the surface take the edits flushed above before freezing its pages.
       await painted();
       const why = still();
       if (why) return notDone("PDF not exported", why);
@@ -443,9 +447,18 @@ export function PrintView() {
       const title = resolveDisplayTitle(p, untracked(columns)[0] ?? null) || p.id;
       const parts = [file.editions.length > 1 ? layoutNow().layout.name : "", cover ? "cover" : ""].filter(Boolean);
       const name = parts.length > 0 ? `${title} (${parts.join(", ")})` : title;
+      stamp("start");
+      const bytes = await (cover ? pages.coverPdf() : pages.pdf());
+      stamp("bytes");
+      const changed = still();
+      if (changed) return notDone("PDF not exported", changed);
       // A slash in a title is no folder.
-      const saved = await api.saveExport(`${name.replace(/[/\\:]/g, "-")}.pdf`, await (cover ? pages.coverPdf() : pages.pdf()));
-      if (saved) toast({ color: "dark", title: "Exported", message: saved });
+      const saved = await api.saveExport(`${name.replace(/[/\\:]/g, "-")}.pdf`, bytes);
+      stamp("saved");
+      if (saved) {
+        toast({ color: "dark", title: "Exported", message: saved });
+        if (process.env.PRAYER_EDITOR_TIMING) void painted().then(() => stamp("notice"));
+      }
     } catch (error) {
       message.set(`The PDF was not saved. ${error instanceof Error ? error.message : String(error)}`);
     } finally {

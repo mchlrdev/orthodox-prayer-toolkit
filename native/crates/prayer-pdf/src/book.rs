@@ -172,6 +172,7 @@ pub struct Heading {
 
 /// A book laid out. [`Book::set`] takes a new input and keeps what did not
 /// change; a page is placed when asked for.
+#[derive(Clone)]
 pub struct Book {
     fonts: Arc<FontStore>,
     input: PrintInput,

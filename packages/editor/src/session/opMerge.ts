@@ -82,6 +82,14 @@ export function mergeOpResult(
   return next;
 }
 
+export function mergeCatalogFields(current: LibraryCatalog, start: LibraryCatalog, op: LibraryCatalog): LibraryCatalog {
+  const merged = { ...current };
+  for (const key of CATALOG_KEYS) {
+    if (op[key] !== start[key]) (merged as Record<string, unknown>)[key] = op[key];
+  }
+  return merged;
+}
+
 function mergeCatalog(
   current: LibraryCatalog | null,
   start: LibraryCatalog | null,
@@ -91,12 +99,7 @@ function mergeCatalog(
   if (!current || !op || op === start) return current;
   if (!start) return op;
 
-  const merged: LibraryCatalog = { ...current };
-  for (const key of CATALOG_KEYS) {
-    if (op[key] !== start[key]) {
-      (merged as Record<string, unknown>)[key] = op[key];
-    }
-  }
+  const merged = mergeCatalogFields(current, start, op);
 
   if (op.entries !== start.entries) {
     const before = new Map(start.entries.map((e) => [e.path, e] as const));

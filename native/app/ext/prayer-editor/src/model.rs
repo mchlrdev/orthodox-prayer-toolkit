@@ -449,7 +449,13 @@ impl Editor {
         if let Some(order) = update.order {
             self.order = order;
             let live: HashSet<&String> = self.order.iter().collect();
-            self.rows.retain(|id, _| live.contains(id));
+            self.rows.retain(|id, _| {
+                let keep = live.contains(id);
+                if !keep {
+                    self.dirty_rows.insert(id.clone());
+                }
+                keep
+            });
             if self
                 .active
                 .as_ref()
@@ -473,7 +479,14 @@ impl Editor {
 
         if reordered {
             self.refresh_active();
-            self.dirty_rows.extend(self.order.iter().cloned());
+            // The drawing and accessibility boxes are relative to the row.
+            // A pure move still needs a frame to place them at the new tops.
+            self.dirty_rows.extend(changed);
+            if self.dirty_rows.is_empty()
+                && let Some(id) = self.order.first()
+            {
+                self.dirty_rows.insert(id.clone());
+            }
         } else if everything || reorder {
             let mut rows: Vec<Row> = Vec::with_capacity(self.order.len());
             for id in &self.order {

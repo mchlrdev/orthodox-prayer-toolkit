@@ -177,3 +177,20 @@ describe("replaceMatchInPrayer", () => {
     expect(headingTr?.text).toBe("Kyrie miserere");
   });
 });
+
+it("agrees with individual replacements from the end across Blocks and columns", () => {
+  let seed = 42;
+  const pick = () => (seed = (1664525 * seed + 1013904223) >>> 0) % 7;
+  const columns = prayer.variants.map(({ lang, variant }) => ({ lang, variant }));
+  const words = () => Array.from({ length: 10 }, () => pick() < 3 ? "a" : "ba ").join("");
+  const p = { ...prayer, structure: Array.from({ length: 50 }, (_, i) => ({
+    id: String(i), kind: i % 2 ? "verse" : "heading",
+    translations: columns.map(col => ({ ...col, ...(i % 2 ? { lines: [words(), words()] } : { text: words() }) })),
+  })) };
+  const hits = findMatchesInPrayer(p, columns, "a", { matchCase: false, wholeWord: false });
+  for (const replacement of ["", "aa", "c\nd"]) {
+    const expected = [...hits].sort((a, b) => Number(b.blockId) - Number(a.blockId) || b.start - a.start)
+      .reduce<Prayer>((next, hit) => replaceMatchInPrayer(next, hit, replacement), p);
+    expect(replaceAllMatchesInPrayer(p, hits, replacement)).toEqual(expected);
+  }
+});

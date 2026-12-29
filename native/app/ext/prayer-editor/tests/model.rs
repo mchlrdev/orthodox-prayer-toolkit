@@ -499,3 +499,24 @@ fn typing_after_an_undo_that_changed_no_text_stays_where_it_is() {
     );
     assert_eq!(head(&e), ("b".into(), 0, 20));
 }
+
+#[test]
+fn split_and_join_leave_other_drawings_alone() {
+    let mut e = sample();
+    e.take_dirty_rows();
+    rows_after(
+        &mut e,
+        vec![row("a", "Heiliger", "Holy God"), row("d", "Gott", "")],
+        Some(&["a", "d", "b", "c"]),
+    );
+    assert_eq!(e.take_dirty_rows(), ["a".to_owned(), "d".to_owned()].into());
+    assert_eq!(e.doc.cell_text("d", 0), Some("Gott"));
+    rows_after(
+        &mut e,
+        vec![row("a", "Heiliger Gott", "Holy God")],
+        Some(&["a", "b", "c"]),
+    );
+    assert_eq!(e.take_dirty_rows(), ["a".to_owned(), "d".to_owned()].into());
+    assert_eq!(e.doc.cell_text("d", 0), None);
+    assert_eq!(e.doc.cell_text("b", 1), Some("have mercy"));
+}

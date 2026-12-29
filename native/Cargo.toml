@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/prayer-typeset", "crates/prayer-pdf"]
+members = ["crates/prayer-typeset", "crates/prayer-pdf", "crates/prayer-env"]
 
 [profile.release]
 lto = "thin"

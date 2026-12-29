@@ -118,6 +118,21 @@ describe("renaming on save", () => {
     expect(toolkit.files).toEqual({ "A.json": onDisk("a") });
   });
 
+  it("case only: the name in between is one the Library lists, so a crash hides nothing", async () => {
+    const toolkit = memoryToolkit({ "a.json": onDisk("a"), "a.layout.json": "{}" });
+    const between: string[] = [];
+    const rename = toolkit.api.renameFile;
+    toolkit.api.renameFile = async (root, from, to) => {
+      if (to.includes("renaming")) between.push(to);
+      await rename(root, from, to);
+    };
+    await persistPrayer(toolkit.api, "/lib", "a.json", samplePrayer("A"), onDisk("a"));
+    expect(between).toEqual([
+      expect.stringMatching(/^a\.renaming-\d+\.json$/),
+      expect.stringMatching(/^a\.renaming-\d+\.layout\.json$/),
+    ]);
+  });
+
   /** Another program writes `path` just before the app deletes it. */
   function changedBeforeDelete(toolkit: ReturnType<typeof memoryToolkit>, path: string, outside: string) {
     const { deleteFile, deleteText } = toolkit.api;

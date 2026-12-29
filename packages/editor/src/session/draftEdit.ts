@@ -2,6 +2,7 @@ import {
   validate,
   type Prayer,
   type ValidationError,
+  type ValidationResult,
 } from "@orthodox-prayer-toolkit/core";
 import {
   reconcileVisibleVariants,
@@ -65,8 +66,16 @@ export function validationFor(prayer: Prayer): {
   errors: ValidationError[];
   warnings: ValidationError[];
 } {
+  const result = validateDraft(prayer);
+  return { errors: result.ok ? [] : result.errors, warnings: result.warnings };
+}
+
+/** Keep other warnings visible even when a blank title stops the write. */
+export function validateDraft(prayer: Prayer): ValidationResult {
   const result = validate(prayer);
-  return result.ok ? asEdited(result.warnings) : { errors: result.errors, warnings: result.warnings };
+  if (!result.ok) return result;
+  const edited = asEdited(result.warnings);
+  return edited.errors.length ? { ok: false, ...edited } : result;
 }
 
 /** A blank title only warns on reading a file; in the draft it is what stops Save, so it is listed as that. */

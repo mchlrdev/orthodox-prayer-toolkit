@@ -15,6 +15,7 @@ use crate::book::{Heading, Item};
 const DOT_GAP: f32 = 0.15;
 
 /// A small text of its own: one column, one row per entry.
+#[derive(Clone)]
 pub(crate) struct Block {
     doc: Document,
     pub height: f32,
@@ -100,7 +101,7 @@ const TITLE_GAP: f32 = 2.0;
 const NUMBER_ROOM: &str = "0000";
 
 /// The contents: its title and which entries stand on which of its pages.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Contents {
     title: Option<Block>,
     /// Under the title, to the first entry.

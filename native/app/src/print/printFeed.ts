@@ -36,8 +36,12 @@ const HEAD = ["title", "page", "columns", "colors", "settings", "furniture", "pr
 const plain = (row: PrintRowInput): string =>
   JSON.stringify(row.image ? { ...row, image: { ...row.image, data: "" } } : row);
 
+// Keep only Core's prepared rows across switches. Every mounted surface
+// still needs its own complete first message, even for the same edition.
+const cache: PrintRowCache = new Map();
+let cachedDocument = "";
+
 export function createPrintFeed() {
-  const cache: PrintRowCache = new Map();
   let document = "";
   let order = "";
   let keys = "";
@@ -49,12 +53,18 @@ export function createPrintFeed() {
   const sent = new Map<string, PrintRowInput>();
 
   return (source: PrintSource): { message: Record<string, unknown> | null; input: PrintDocumentInput } => {
+    if (source.document !== cachedDocument) {
+      cache.clear();
+      cachedDocument = source.document;
+    }
+    const start = process.env.PRAYER_EDITOR_TIMING ? performance.now() : undefined;
     const input = printDocumentInput(source.prayer, {
       columns: source.columns,
       styles: { ...DEFAULT_KIND_STYLES, ...source.styles },
       layout: source.layout,
       cache,
     });
+    if (start !== undefined) console.log(`TIMING pages-core ${(performance.now() - start).toFixed(2)} t ${Date.now()}`);
     const message: Record<string, unknown> = {};
     if (source.document !== document) {
       document = source.document;
@@ -105,10 +115,9 @@ export function createPrintFeed() {
     if (next !== order) {
       order = next;
       message.order = ids;
-      if (sent.size > 0) {
-        const live = new Set(ids);
-        for (const id of sent.keys()) if (!live.has(id)) sent.delete(id);
-      }
+      const live = new Set(ids);
+      for (const id of sent.keys()) if (!live.has(id)) sent.delete(id);
+      for (const id of cache.keys()) if (!live.has(id)) cache.delete(id);
     }
     const rows = input.rows.filter((row) => {
       const before = sent.get(row.id);

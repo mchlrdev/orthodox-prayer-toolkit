@@ -88,6 +88,7 @@ import {
   type LeaveAction,
   type LibraryMigrationReport,
   type PrayerSessionState,
+  type SessionDraft,
   type SessionNotice,
   type LibraryOpRunner,
   type SessionOpResult,
@@ -120,7 +121,8 @@ import {
 } from "./layoutDrafts";
 import { prayerName } from "./session/names";
 import { plainError } from "./session/plainError";
-import { choicesFor, textFileState } from "./session/choices";
+import { textAt } from "./session/persistPrayer";
+import { choicesFor, textFileState, type FileState } from "./session/choices";
 import { nextIsLayout, undoesOutside } from "./session/history";
 import { sameContent } from "./session/same";
 import {
@@ -169,23 +171,28 @@ export function usePrayerSession(opts?: {
 
   const stateRef = useRef(state);
   stateRef.current = state;
-  /**
-   * What a Prayer's choices are by what the session knows. Two equal answers
-   * offer the same, in the same words.
-   */
-  const offered = (path: string): string => {
-    const draft = stateRef.current.drafts[path];
-    const root = stateRef.current.catalog?.root;
-    const layout = root ? getLayoutDraft(root, path) : undefined;
-    const text = draft?.diskConflict ? textFileState(draft.diskText, stateRef.current.catalog?.libraryStylesRaw) : "readable";
+  function describeChoices(
+    draft: SessionDraft | undefined,
+    layout: ReturnType<typeof getLayoutDraft>,
+    textFile: FileState | null,
+  ) {
     const file = layout?.unreadable ?? "readable";
     const unsaved = !!layout && isLayoutDirty(layout);
-    const { write, take, forGood } = choicesFor(
-      { file: text, unsaved: draft?.dirty === true, conflict: draft?.diskConflict !== undefined },
+    const choices = choicesFor(
+      { file: textFile ?? "readable", unsaved: draft?.dirty === true, conflict: textFile !== null },
       { file, unsaved, conflict: unsaved && !!layout.conflict },
       { text: !!api.trashText && !draft?.noTrash, layout: !!api.trashText && !layout?.noTrash },
     );
-    return JSON.stringify([write, take, forGood, text, file]);
+    return { choices, file, unsaved };
+  }
+  /** Two equal answers offer the same choices in the same words. */
+  const offered = (path: string): string => {
+    const { drafts, catalog } = stateRef.current;
+    const draft = drafts[path];
+    const layout = catalog ? getLayoutDraft(catalog.root, path) : undefined;
+    const text = draft?.diskConflict ? textFileState(draft.diskText, catalog?.libraryStylesRaw) : null;
+    const { choices, file } = describeChoices(draft, layout, text);
+    return JSON.stringify([choices, text ?? "readable", file]);
   };
   /** Looks at a Prayer's files now: what the watcher would tell in a moment. */
   const observe = async (root: string, path: string) => {
@@ -460,12 +467,7 @@ export function usePrayerSession(opts?: {
     () => (selected?.diskConflict ? textFileState(selected.diskText, openStyles) : null),
     [selected?.diskConflict, selected?.diskText, openStyles],
   );
-  const layoutUnsavedNow = !!openLayout && isLayoutDirty(openLayout);
-  const choices = choicesFor(
-    { file: textFile ?? "readable", unsaved: dirty, conflict: textFile !== null },
-    { file: openLayout?.unreadable ?? "readable", unsaved: layoutUnsavedNow, conflict: layoutUnsavedNow && !!openLayout?.conflict },
-    { text: !!api.trashText && !selected?.noTrash, layout: !!api.trashText && !openLayout?.noTrash },
-  );
+  const { choices, unsaved: layoutUnsavedNow } = describeChoices(selected, openLayout, textFile);
   const unsaved = dirtyDrafts(state);
   const unsavedCount = Object.keys(unsaved).length;
   // "Discard all" loses these for good: there is no file to go back to.
@@ -715,12 +717,19 @@ export function usePrayerSession(opts?: {
     const texts = read.value;
     beforeApply?.();
     let next = stateRef.current;
-    const changed: string[] = [];
-    for (const { path, edit } of changes) {
+    const listed = new Set(next.catalog?.entries.map(entry => entry.path));
+    for (const { path } of changes) {
+      if (!listed.has(path)) throw new Error(`${path} is no longer in the Library.`);
       const text = texts.get(path);
       if (!next.drafts[path] && text !== undefined) {
         next = putPrayerFromText(next, path, text, { select: false }).state;
       }
+      if (!next.drafts[path] && !options.skipUnreadable) {
+        throw new Error(`Could not open ${path}.`);
+      }
+    }
+    const changed: string[] = [];
+    for (const { path, edit } of changes) {
       const current = next.drafts[path];
       if (!current) continue;
       const edited = edit(current.prayer);
@@ -1050,6 +1059,27 @@ export function usePrayerSession(opts?: {
       quiet((message) => (problem = message))(state, () => importPrayerText(state, api, name, content)),
     );
     return problem;
+  };
+
+  const deleteQuestion = useRef(0);
+  const setPendingDelete = async (entry: LibraryEntry | null) => {
+    const question = ++deleteQuestion.current;
+    let pending: PrayerSessionState["pendingDelete"] = entry;
+    // A host without a Trash asks just once, before the first press.
+    if (entry && !api.trashText) {
+      try {
+        const read = await inLibrary(async root => ({
+          prayer: stateRef.current.drafts[entry.path]?.diskText ?? await api.readText(root, entry.path),
+          layout: await textAt(api, root, layoutPathFor(entry.path)),
+        }));
+        if (!read || question !== deleteQuestion.current) return;
+        pending = { ...entry, expected: read.value };
+      } catch (err) {
+        if (question === deleteQuestion.current) emit([errorNotice("Cannot delete prayer", err)]);
+        return;
+      }
+    }
+    commit({ state: { ...stateRef.current, pendingDelete: pending, deleteForGood: !!pending?.expected }, notices: [] });
   };
 
   const deleteEntry = async (entry: LibraryEntry) => {
@@ -1537,9 +1567,9 @@ export function usePrayerSession(opts?: {
     ? (library.root.split(/[/\\]/).filter(Boolean).pop() ?? null)
     : null;
 
-  const listEntries = useMemo(() => sidebarEntries(state), [state]);
-  const unusedStyleKeys = useMemo(() => unusedLibraryStyles(state), [state]);
-  const migrationStatus = useMemo(() => libraryMigrationStatus(state), [state]);
+  const listEntries = useMemo(() => sidebarEntries(state), [state.catalog, state.drafts]);
+  const unusedStyleKeys = useMemo(() => unusedLibraryStyles(state), [state.catalog, state.drafts]);
+  const migrationStatus = useMemo(() => libraryMigrationStatus(state), [state.catalog, state.migrationDismissed]);
 
   return {
     library,
@@ -1583,11 +1613,7 @@ export function usePrayerSession(opts?: {
     deleteForGood: state.deleteForGood,
     /** Deleting puts the file in the system's Trash. */
     trashes: api.trashText !== undefined,
-    setPendingDelete: (entry: LibraryEntry | null) => {
-      const next = { ...stateRef.current, pendingDelete: entry, deleteForGood: false };
-      stateRef.current = next;
-      setState(next);
-    },
+    setPendingDelete,
     deleteBusy,
     pendingLeave: state.pendingLeave,
     setPendingLeave: (action: LeaveAction | null) => {

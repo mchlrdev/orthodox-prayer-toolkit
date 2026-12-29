@@ -62,7 +62,7 @@ async function allYields(
   gen: AsyncIterable<LibraryCatalog>,
 ): Promise<LibraryCatalog[]> {
   const out: LibraryCatalog[] = [];
-  for await (const catalog of gen) out.push(catalog);
+  for await (const catalog of gen) out.push(mergeCatalogs(catalog, out.at(-1) ?? null));
   return out;
 }
 
@@ -264,7 +264,7 @@ describe("mergeCatalogs", () => {
       prayer("a", "verse", "Opened"),
     );
     const stubs = { ...scanned, entries: [stubEntry("a.json"), stubEntry("b.json")] };
-    const merged = mergeCatalogs(stubs, scanned);
+    const merged = mergeCatalogs(stubs, { ...scanned, entries: [...scanned.entries, stubEntry("b.json")] });
     expect(merged.entries.find((e) => e.path === "a.json")?.title).toBe(
       "Opened",
     );
@@ -274,7 +274,7 @@ describe("mergeCatalogs", () => {
     );
   });
 
-  it("does not restore omitted paths from the base catalog", () => {
+  it("does not restore a renamed path from a late chunk", () => {
     const morning = patchCatalogPrayer(
       emptyCatalog(true),
       "morning.json",
@@ -285,9 +285,36 @@ describe("mergeCatalogs", () => {
       "evening.json",
       prayer("evening", "verse", "Abend"),
     );
-    const merged = mergeCatalogs(evening, morning, {
-      omitPaths: ["morning.json"],
-    });
+    const merged = mergeCatalogs(morning, evening);
     expect(merged.entries.map((e) => e.path)).toEqual(["evening.json"]);
   });
+});
+
+it("fills only remaining stubs, then refreshes from a new listing", async () => {
+  const { applyCatalogChunk, emptySessionState } = await import("../src/session");
+  const files: Record<string, string> = {};
+  for (let i = 10; i < 70; i++) files[`p${i}.json`] = JSON.stringify(prayer(`p${i}`, "verse"));
+  const scan = scanLibraryCatalog("/lib", fakeToolkit(files), { chunkSize: 30 });
+  const listing = (await scan.next()).value as LibraryCatalog;
+  let state = applyCatalogChunk(emptySessionState(), listing, { replace: true }).state;
+  const first = (await scan.next()).value as LibraryCatalog;
+  expect(first.entries).toHaveLength(30);
+  state = applyCatalogChunk(state, first).state;
+  let catalog = removeCatalogPath(removeCatalogPath(state.catalog!, "p50.json"), "p51.json");
+  catalog = patchCatalogPrayer(catalog, "new.json", prayer("new", "verse"));
+  catalog = patchCatalogPrayer(catalog, "p52.json", prayer("p52", "heading", "Saved"));
+  state = applyCatalogChunk({ ...state, catalog }, (await scan.next()).value).state;
+  const entries = state.catalog!.entries;
+  expect(entries).toHaveLength(59);
+  expect(entries.some(e => ["p50.json", "p51.json"].includes(e.path))).toBe(false);
+  expect(entries.find(e => e.path === "p52.json")).toMatchObject({ title: "Saved", kinds: ["heading"] });
+  delete files["p10.json"];
+  files["p52.json"] = JSON.stringify(prayer("p52", "rubric", "Outside"));
+  let replace = true;
+  for await (const chunk of scanLibraryCatalog("/lib", fakeToolkit(files))) {
+    state = applyCatalogChunk(state, chunk, { replace }).state;
+    replace = false;
+  }
+  expect(state.catalog!.entries.some(e => e.path === "p10.json")).toBe(false);
+  expect(state.catalog!.entries.find(e => e.path === "p52.json")?.title).toBe("Outside");
 });

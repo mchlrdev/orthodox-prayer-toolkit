@@ -200,3 +200,27 @@ fn contents_have_their_title_and_go_over_pages() {
     assert_eq!(targets, expected);
     assert!(targets[0] >= front);
 }
+
+#[test]
+fn export_keeps_the_pages_and_text_at_the_press() {
+    let (mut live, set) = book(&input());
+    set.expect("laid out");
+    let pages = |book: &mut Book| {
+        (0..book.page_count())
+            .map(|i| words(book, i))
+            .collect::<Vec<_>>()
+    };
+    let expected = pages(&mut live);
+    let mut snapshot = live.clone();
+    let mut next = input();
+    next.rows.truncate(1);
+    live.set(next).expect("changed");
+    assert_ne!(pages(&mut live), expected);
+    std::thread::spawn(move || {
+        assert_eq!(pages(&mut snapshot), expected);
+        let pdf = snapshot.pdf(&Options::default()).expect("exported");
+        assert_eq!(pdf.pages, expected.len());
+    })
+    .join()
+    .expect("worker");
+}

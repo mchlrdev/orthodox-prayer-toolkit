@@ -8,7 +8,7 @@ use crate::picture::{bitmap_problem, vector_size};
 type Read = Result<(f32, f32), String>;
 
 /// What was read so far, by data URL: a picture is parsed once.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Sizes(Vec<(String, Read)>);
 
 impl Sizes {

@@ -19,10 +19,13 @@ async function finder(query: string, replaceWith: string, ...texts: string[]) {
   const start: Prayer = { ...samplePrayer(), structure: texts.map((t, i) => block(`b${i + 1}`, t)) };
   let find!: ReturnType<typeof useFindReplace>;
   let prayer!: Prayer;
+  let switchPrayer!: (path: string) => void;
   function Probe() {
     const [current, set] = useState(start);
+    const [path, setPath] = useState("a.json");
+    switchPrayer = setPath;
     prayer = current;
-    find = useFindReplace({ prayer: current, prayerPath: "a.json", visibleVariants: [column], onChange: set, scrollRootRef: { current: null } });
+    find = useFindReplace({ prayer: current, prayerPath: path, visibleVariants: [column], onChange: set, scrollRootRef: { current: null } });
     return null;
   }
   const root = createRoot(document.createElement("div"));
@@ -34,6 +37,8 @@ async function finder(query: string, replaceWith: string, ...texts: string[]) {
   await act(async () => find.patch({ open: true, query, replaceWith }));
   await act(async () => void vi.advanceTimersByTime(200));
   return {
+    get find() { return find; },
+    switchPrayer: () => act(async () => switchPrayer("b.json")),
     replace: () => act(async () => find.replaceCurrent()),
     // A verse keeps lines.
     texts: () => prayer.structure.map((b) => String(b.translations[0]!.lines ?? b.translations[0]!.text)),
@@ -58,4 +63,31 @@ describe("Replace", () => {
     expect(f.texts()).toEqual(["Gott", "und Gott"]);
     expect(f.at()).toEqual(["b1", 0]);
   });
+});
+
+it("cannot replace while the query is settling", async () => {
+  const f = await finder("old", "new", "old word");
+  await act(async () => f.find.patch({ query: "word" }));
+  await f.replace();
+  await act(async () => f.find.requestReplaceAll());
+  expect(f.texts()).toEqual(["old word"]);
+  expect(f.find.replaceAllOpen).toBe(false);
+  await act(async () => void vi.advanceTimersByTime(150));
+  await f.replace();
+  expect(f.texts()).toEqual(["old new"]);
+});
+
+it.each(["query", "text", "Prayer"])("drops confirmation on changed %s", async change => {
+  const f = await finder("old", "new", "old old word");
+  await act(async () => f.find.requestReplaceAll());
+  expect(f.find.replaceAllOpen).toBe(true);
+  if (change === "Prayer") await f.switchPrayer();
+  else if (change === "text") await f.replace();
+  else await act(async () => f.find.patch({ query: "word" }));
+  await act(async () => void vi.advanceTimersByTime(200));
+  expect(f.find.replaceAllOpen).toBe(false);
+  const before = f.texts();
+  await act(async () => f.find.confirmReplaceAll());
+  expect(f.texts()).toEqual(before);
+  expect(f.find.replaceAllOpen).toBe(false);
 });

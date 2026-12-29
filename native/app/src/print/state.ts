@@ -122,6 +122,7 @@ export function toggleBook(): void {
 
 /** Text and pages, keeping the place. */
 export function togglePrintView(): void {
+  if (process.env.PRAYER_EDITOR_TIMING) console.log(`TIMING toggle t ${Date.now()}`);
   flushPendingEdits();
   hitWanted = true;
   if (!untracked(printActive)) {

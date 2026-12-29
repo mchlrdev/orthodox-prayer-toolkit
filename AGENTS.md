@@ -44,7 +44,8 @@ Root [README.md](README.md) is the human landing page. Do not treat `.scratch/` 
 | Draft safety, conflicts and Undo rules | [Drafts and Undo](docs/drafts-and-undo.md) |
 | Assistant wording, targets, operations and sorting | [Import and Assistant](docs/import-and-assistant.md) |
 | Session: open, save, delete, conflicts, undo | `packages/editor/src/session/`, `usePrayerSession.ts` |
-| Writing a Prayer's text or layout; the conflict rule | only `session/savePrayers.ts`; rule in `session/conflict.ts` |
+| Creating a Prayer file | `createPrayerFile` never overwrites an existing file |
+| Saving an existing Prayer's text or layout | `session/savePrayers.ts` applies the conflict rule in `session/conflict.ts` |
 | Recovery copies after a crash | `native/app/src/recovery/`, `ext/toolkit-native/src/recovery.rs` |
 | Edits of Blocks, find and replace, catalog, prefs | `packages/editor/src/{prayerEdit,findReplace,catalog}/`, `*Prefs.ts` |
 | What an app must do for the editor (files, dialogs) | `packages/editor/src/host.ts`, then `native/app/src/platform/api.ts` |

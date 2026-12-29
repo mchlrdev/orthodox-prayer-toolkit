@@ -1,11 +1,9 @@
 import {
+  layoutPathFor,
   validateForWrite,
-  isKindPreset,
-  isValidKindId,
   isLibraryManifest,
   normalizeLibraryManifest,
   prayerFilename,
-  renameStyleKey,
   resolveDisplayTitle,
   type LibraryManifest,
   type Prayer,
@@ -40,7 +38,7 @@ import {
   type ExportFormat,
   type ExportOptions,
 } from "./exportPrayerVariant";
-import { deleteLayoutFile, prayerFileText, layoutNotice, setAsideLayout } from "./persistPrayer";
+import { textAt, deleteLayoutFile, prayerFileText, layoutNotice, setAsideLayout } from "./persistPrayer";
 import { conflicted, isUnsaved } from "./conflict";
 import { plainError } from "./plainError";
 import {
@@ -53,22 +51,8 @@ import {
   type Beside,
   type Turn,
 } from "./history";
-import {
-  kindExistsInLibrary,
-  kindRenameNeedsConfirm,
-  planKindRename,
-  renameKindAcrossLibrary,
-  renamedTemplates,
-} from "./renameKindLibrary";
-import {
-  STYLES_UNREADABLE_MESSAGE,
-  stylesFileUnreadable,
-  changedLibraryFile,
-  writeLibraryStylesFile,
-  writeLibraryTemplatesFile,
-} from "./libraryFiles";
+import { writeLibraryStylesFile } from "./libraryFiles";
 import type {
-  KindRenamePlan,
   LeaveAction,
   PrayerSessionState,
   SessionDraft,
@@ -257,7 +241,7 @@ export function applyCatalogChunk(
     ? catalog
     : mergeCatalogs(catalog, state.catalog);
   const previousForNotices = replace ? null : state.catalog;
-  const { catalog: kept, drafts, selectedPath } = retainDrafts(state, asShown(nextCatalog, state.catalog));
+  const { catalog: kept, drafts, selectedPath } = retainDrafts(state, replace ? asShown(nextCatalog, state.catalog) : nextCatalog);
   return {
     state: { ...state, catalog: kept, drafts, selectedPath },
     notices: catalogOpenNotices(kept, previousForNotices, state.catalog),
@@ -763,28 +747,28 @@ export async function deletePrayer(
   const root = state.catalog.root;
   const trashes = api.trashText !== undefined;
   try {
-    if (trashes && (await api.exists(root, entry.path))) {
-      const expected = state.drafts[entry.path]?.diskText ?? (await api.readText(root, entry.path));
-      const outcome = options.forGood
-        ? (await api.deleteText(root, entry.path, expected))
-          ? "trashed"
-          : "changed"
-        : await api.trashText!(root, entry.path, expected);
+    const changed = (): SessionOpResult => ({
+      state: { ...state, pendingDelete: null, deleteForGood: false },
+      notices: [{ color: "accent", title: "Not deleted", message: `“${prayerName(state, entry.path)}” was changed outside the app.` }],
+    });
+    const confirmed = options.forGood && state.pendingDelete?.path === entry.path ? state.pendingDelete.expected : undefined;
+    if (options.forGood) {
+      if (!confirmed || (await textAt(api, root, layoutPathFor(entry.path))) !== confirmed.layout ||
+          !(await api.deleteText(root, entry.path, confirmed.prayer))) return changed();
+    } else if (api.trashText && (await api.exists(root, entry.path))) {
+      const prayer = state.drafts[entry.path]?.diskText ?? (await api.readText(root, entry.path));
+      const outcome = await api.trashText(root, entry.path, prayer);
       if (outcome === "no-trash") {
-        return { state: { ...state, pendingDelete: entry, deleteForGood: true }, notices: [] };
+        const layout = await textAt(api, root, layoutPathFor(entry.path));
+        const pendingDelete = { ...entry, expected: { prayer, layout } };
+        return { state: { ...state, pendingDelete, deleteForGood: true }, notices: [] };
       }
-      if (outcome === "changed") {
-        return {
-          state: { ...state, pendingDelete: null, deleteForGood: false },
-          notices: [
-            { color: "accent", title: "Not deleted", message: `“${prayerName(state, entry.path)}” was changed outside the app.` },
-          ],
-        };
-      }
+      if (outcome === "changed") return changed();
     } else if (!trashes) {
-      await api.deleteFile(root, entry.path);
+      const expected = state.drafts[entry.path]?.diskText ?? await api.readText(root, entry.path);
+      if (!(await api.deleteText(root, entry.path, expected))) return changed();
     }
-    const layoutStays = await deleteLayoutFile(api, root, entry.path, options.forGood);
+    const layoutStays = await deleteLayoutFile(api, root, entry.path, confirmed?.layout);
     forgetLayout(root, entry.path);
     removePrayerView(root, entry.path);
     const drafts = { ...state.drafts };
@@ -1024,189 +1008,6 @@ export async function exportEntry(
       exportedPath: false,
     };
   }
-}
-
-function renameRefused(state: PrayerSessionState, message: string): SessionOpResult {
-  return {
-    state: { ...state, pendingKindRename: null },
-    notices: [{ color: "accent", title: "Cannot rename kind", message }],
-    refused: true,
-  };
-}
-
-/**
- * Why a library-wide rename cannot be written right now (a library file it
- * would have to rewrite is broken), or null. Checked before anything is
- * written so a rename never applies partially.
- */
-function renameFileIssue(catalog: LibraryCatalog, affectsTemplates: boolean): string | null {
-  const folders = unreadFolders(catalog);
-  if (folders) return `${folders}, so the Kind was not renamed.`;
-  if (catalog.templateErrors.length > 0 && affectsTemplates) {
-    return "The templates file has problems. Fix it first.";
-  }
-  if (stylesFileUnreadable(catalog)) {
-    return STYLES_UNREADABLE_MESSAGE;
-  }
-  return null;
-}
-
-/**
- * Library-wide kind rename: every prayer that uses or declares `from`
- * (blocks + `kinds`, Core `renameKind`), open drafts, all kind templates
- * and the style key (legacy tokens move with it). Prayers are written
- * first, then `templates.json`, then `styles.json`.
- */
-export async function applyKindRename(
-  state: PrayerSessionState,
-  api: PrayerToolkitApi,
-  plan: KindRenamePlan,
-): Promise<SessionOpResult> {
-  if (!state.catalog) return { state, notices: [] };
-  const { from, to } = plan;
-  const templates = renamedTemplates(state.catalog, from, to);
-  const issue = renameFileIssue(
-    state.catalog,
-    templates !== state.catalog.templates || state.catalog.templateErrors.length > 0,
-  );
-  if (issue) return renameRefused(state, issue);
-  // Before the first Prayer: a rename whose styles cannot follow does not start.
-  try {
-    const changed = await changedLibraryFile(api, state.catalog, templates !== state.catalog.templates);
-    if (changed) return renameRefused({ ...state, catalog: changed.catalog }, changed.message);
-  } catch (err) {
-    return renameRefused(state, plainError(err));
-  }
-  let result: Awaited<ReturnType<typeof renameKindAcrossLibrary>>;
-  try {
-    result = await renameKindAcrossLibrary(api, state.catalog, plan, {
-      drafts: state.drafts,
-    });
-  } catch (err) {
-    // Nothing reached the session yet; prayers written before the error are
-    // picked up by the watcher / next scan.
-    return {
-      state: { ...state, pendingKindRename: null },
-      notices: [errorNotice("Kind rename failed", err)],
-      refused: true,
-    };
-  }
-  // From here on the prayer writes are applied to the session no matter what
-  // happens to templates.json / styles.json (each step reports its failure).
-  let catalog = state.catalog;
-  for (const { path, prayer } of result.written) {
-    catalog = patchCatalogPrayer(catalog, path, prayer);
-  }
-  const notices: SessionNotice[] = [];
-
-  if (templates !== catalog.templates) {
-    try {
-      const written = await writeLibraryTemplatesFile(api, catalog, templates);
-      catalog = written.catalog ?? catalog;
-      if (!written.ok) notices.push({ color: "accent", title: "Templates not renamed", message: written.message });
-    } catch (err) {
-      notices.push(errorNotice("Templates not renamed", err));
-    }
-  }
-
-  try {
-    const raw = catalog.libraryStylesRaw;
-    const rawRenamed =
-      typeof raw === "object" && raw !== null && !Array.isArray(raw)
-        ? renameStyleKey(raw as Record<string, unknown>, from, to)
-        : raw;
-    const styles = renameStyleKey(catalog.libraryStyles, from, to);
-    if (styles !== catalog.libraryStyles || rawRenamed !== raw) {
-      const written = await writeLibraryStylesFile(api, catalog, styles, { raw: rawRenamed });
-      catalog = written.catalog ?? catalog;
-      if (!written.ok) {
-        notices.push({
-          color: "accent",
-          title: "Kind style not renamed",
-          message: written.errors.map((e) => plainProblem(e)).join(" "),
-        });
-      }
-    }
-  } catch (err) {
-    notices.push(errorNotice("Kind style not renamed", err));
-  }
-
-  const n = result.written.length;
-  const partly = notices.length > 0 || result.skipped.length > 0;
-  const skippedNote =
-    result.skipped.length > 0
-      ? `, skipped: ${result.skipped.map((s) => `“${prayerName(state, s.path)}” (${s.reason})`).join(", ")}`
-      : "";
-  return {
-    state: {
-      ...state,
-      catalog,
-      drafts: result.drafts,
-      pendingKindRename: null,
-      unfinishedKindRename: partly ? { from, to } : null,
-    },
-    notices: [
-      {
-        color: partly ? "accent" : "dark",
-        title: partly ? "Kind partly renamed" : "Kind renamed",
-        message: `“${from}” is “${to}” in ${n} prayer${n === 1 ? "" : "s"}${skippedNote}`,
-      },
-      ...notices,
-    ],
-  };
-}
-
-
-/**
- * Start a library-wide kind rename. Refuses when `to` is a preset or already
- * exists anywhere in the library (no merging), when a broken library file
- * would make it partial, or when an affected prayer file cannot be
- * rewritten. Asks first (`pendingKindRename`) when more than one prayer or
- * any template is affected; otherwise applies right away.
- */
-export async function requestKindRename(
-  state: PrayerSessionState,
-  api: PrayerToolkitApi,
-  from: string,
-  to: string,
-): Promise<SessionOpResult> {
-  const next = to.trim();
-  const catalog = state.catalog;
-  if (!catalog || from === next || !isValidKindId(next) || isKindPreset(from)) {
-    return { state, notices: [] };
-  }
-  // The new name is in the Library already where this very rename stopped half-way.
-  const finishing = state.unfinishedKindRename?.from === from && state.unfinishedKindRename.to === next;
-  if (!finishing && (await kindExistsInLibrary(api, catalog, next, { drafts: state.drafts }))) {
-    return renameRefused(state, `Kind “${next}” already exists in the library`);
-  }
-  const plan = await planKindRename(api, catalog, from, next, {
-    drafts: state.drafts,
-  });
-  const issue = renameFileIssue(
-    catalog,
-    plan.affectedTemplates.length > 0 || catalog.templateErrors.length > 0,
-  );
-  if (issue) return renameRefused(state, issue);
-  if (plan.blocked.length > 0) {
-    return renameRefused(
-      state,
-      `Fix first: ${plan.blocked.map((b) => `“${prayerName(state, b.path)}” (${b.reason})`).join(", ")}`,
-    );
-  }
-  const pending: KindRenamePlan = {
-    from: plan.from,
-    to: plan.to,
-    affectedPaths: plan.affectedPaths,
-    affectedTemplates: plan.affectedTemplates,
-  };
-  if (!kindRenameNeedsConfirm(pending)) {
-    return applyKindRename(state, api, pending);
-  }
-  return {
-    state: { ...state, pendingKindRename: pending },
-    notices: [],
-  };
 }
 
 export function errorNotice(title: string, err: unknown): SessionNotice {

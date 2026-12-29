@@ -135,10 +135,10 @@ export function FindPanel(props: { finder: Finder }) {
             onBlur={() => findField(false)}
           />
           <View class="flex-row gap-2">
-            <Button size="xs" class="h-7" disabled={count() === 0} onPress={() => find().replaceCurrent()}>
+            <Button size="xs" class="h-7" disabled={count() === 0} onPress={() => { flushPendingEdits(); find().replaceCurrent(); }}>
               Replace
             </Button>
-            <Button size="xs" class="h-7" disabled={count() === 0} onPress={() => find().requestReplaceAll()}>
+            <Button size="xs" class="h-7" disabled={count() === 0} onPress={() => { flushPendingEdits(); find().requestReplaceAll(); }}>
               Replace all
             </Button>
           </View>

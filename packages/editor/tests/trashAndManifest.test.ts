@@ -62,6 +62,7 @@ describe("deleting with a Trash", () => {
 
   it("removes the file with a host that has no Trash", async () => {
     const lib = await opened({ "a.json": PRAYER });
+    delete lib.api.trashText;
     await deletePrayer(lib.state, lib.api, lib.entry);
     expect(lib.files["a.json"]).toBeUndefined();
   });
@@ -148,4 +149,14 @@ describe("saving one field of the Library", () => {
     expect(lib.files["manifest.json"]).toBe("{ not");
     expect(result.notices[0]!.title).toBe("Could not save library settings");
   });
+});
+
+it.each(["Prayer", "layout", "new layout"])("keeps both files when %s changes before permanent deletion", async change => {
+  const lib = await opened({ "a.json": PRAYER, ...(change === "new layout" ? {} : { "a.layout.json": "{}" }) }, "no-trash");
+  const first = await deletePrayer(lib.state, lib.api, lib.entry);
+  lib.files[change === "Prayer" ? "a.json" : "a.layout.json"] = "changed";
+  const before = { ...lib.files };
+  const second = await deletePrayer(first.state, lib.api, lib.entry, { forGood: true });
+  expect(lib.files).toEqual(before);
+  expect(second.notices[0]?.message).toContain("changed outside the app");
 });

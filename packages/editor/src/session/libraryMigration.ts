@@ -16,7 +16,7 @@ import {
   CATALOG_READ_CHUNK_SIZE,
   parseLibraryStyles,
   parseLibraryTemplates,
-  patchCatalogPrayer,
+  patchCatalogPrayers,
 } from "../catalog";
 import type { LibraryCatalog } from "../catalog";
 import {
@@ -260,6 +260,7 @@ export async function migrateLibrary(
   let catalog = { ...catalog0, ...styles, ...templates };
   const drafts: Record<string, SessionDraft> = { ...state.drafts };
 
+  const written: { path: string; prayer: Prayer }[] = [];
   for (const [i, { prayer, changed }] of plan.prayers.entries()) {
     if (!changed) continue;
     const { path, text: read } = disk.prayers[i]!;
@@ -285,7 +286,7 @@ export async function migrateLibrary(
       continue;
     }
     report.written.push(path);
-    catalog = patchCatalogPrayer(catalog, path, checked.prayer);
+    written.push({ path, prayer: checked.prayer });
     if (draft) {
       // Read just now: what the draft had not seen came from outside. Else the step is the update's own.
       const history = sameContent(draft.prayer, checked.prayer)
@@ -296,6 +297,7 @@ export async function migrateLibrary(
   }
 
   const notices: SessionNotice[] = [];
+  catalog = patchCatalogPrayers(catalog, written);
   let templatesOk = true;
   if (plan.templates) {
     try {

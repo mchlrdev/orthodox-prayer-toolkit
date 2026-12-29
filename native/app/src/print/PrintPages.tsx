@@ -12,6 +12,8 @@ import { surfaceWiring, type PrayerSurfaceHandle, type WiringEvents } from "../e
 import type { CellRange, EditorMatch } from "../editor/types";
 import { createPrintFeed, type PrintSource } from "./printFeed";
 
+const timing = !!process.env.PRAYER_EDITOR_TIMING;
+
 export type PagesHandle = PrayerSurfaceHandle & {
   /** The book as it shows, as PDF. */
   pdf(): Promise<Uint8Array>;
@@ -103,8 +105,8 @@ export function PrintPages(
   });
   const handle: PagesHandle = {
     ...wiring.handle,
-    pdf: () => untracked(surface)!.pdf(),
-    coverPdf: () => untracked(surface)!.coverPdf(),
+    pdf: async () => (await untracked(surface)!.snapshot()).pdf(false),
+    coverPdf: async () => (await untracked(surface)!.snapshot()).pdf(true),
     blockBefore: async (x, y) => (await untracked(surface)!.blockBefore(x, y)) ?? null,
   };
 
@@ -115,7 +117,12 @@ export function PrintPages(
     untracked(() => {
       const { message, input } = feed(source);
       props.onInput(input);
-      if (message) target.update(JSON.stringify(message));
+      if (message) {
+        const start = timing ? performance.now() : 0;
+        const json = JSON.stringify(message);
+        if (timing) console.log(`TIMING pages-json ${(performance.now() - start).toFixed(2)} t ${Date.now()}`);
+        target.update(json);
+      }
     });
   });
   effect(() => {

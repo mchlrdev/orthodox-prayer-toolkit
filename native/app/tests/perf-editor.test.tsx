@@ -45,7 +45,7 @@ run(`perf ${name}`, async () => {
   await app.waitFor("role:button[Prayer settings]", { timeout: 30000 });
   await app.wait(800);
   await app.press("id:add-column");
-  await app.wait(400);
+  await app.waitFor("text:English");
   await app.press("text:English");
   await app.wait(1500);
   await app.press("id:prayer:ostergebete");

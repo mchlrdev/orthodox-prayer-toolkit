@@ -53,7 +53,7 @@ export type PrayerToolkitApi = {
   /**
    * Move a file to the system's Trash only while it holds `expected`: "changed"
    * (kept) when it holds something else, "no-trash" (kept) on a disk without
-   * one. A host without this removes files with `deleteFile`.
+   * one. A host without this removes files with `deleteText`.
    */
   trashText?: (libraryRoot: string, relativePath: string, expected: string) => Promise<"trashed" | "changed" | "no-trash">;
   /** What the system calls its Trash, where that is another word ("Recycle Bin"). */

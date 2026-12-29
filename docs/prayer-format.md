@@ -20,7 +20,7 @@ There is **no** top-level canonical `title`. Human-facing titles come from the a
 | Filename | `{id}.json` |
 | `id` | ASCII letters, digits, spaces, `_` and `-`, starting and ending with a letter or digit, at most 120 characters: `^[A-Za-z0-9](?:[A-Za-z0-9 _-]{0,118}[A-Za-z0-9])?$`. Windows device names (`con`, `nul`, `com1` …) are refused. Kebab-case (`vater-unser`) stays the suggestion; `Vater Unser` and `tropar_ton_5` are valid too. |
 | Uniqueness | Ignoring case: macOS and Windows treat `Vater Unser.json` and `vater unser.json` as one file (`prayerIdKey`) |
-| Rename | Changing `id` renames the file; collisions block save (no silent overwrite). A change of case only goes through a temporary name |
+| Rename | Changing `id` renames the file; collisions block save (no silent overwrite). A change of case only goes through a visible temporary name (`{id}.renaming-….json`), so a crash between the two steps hides nothing |
 | Older apps | Up to 0.4.1 the id had to be kebab-case; those versions show a file with spaces, `_` or capitals as invalid |
 
 ## Top-level fields

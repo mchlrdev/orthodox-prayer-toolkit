@@ -108,7 +108,7 @@ impl Seen {
 }
 
 /// The pages of a document, kept up to date edit by edit.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Pages {
     pub spec: PageSpec,
     pub pages: Vec<Page>,

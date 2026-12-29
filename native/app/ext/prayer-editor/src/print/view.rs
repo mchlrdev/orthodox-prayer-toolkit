@@ -660,6 +660,43 @@ fn register(fonts: &Arc<PrintFonts>) {
     }
 }
 
+/// A single export. The surface may change or close while the worker runs.
+#[class]
+pub struct PdfSnapshot {
+    book: Option<prayer_pdf::Book>,
+}
+
+#[class]
+impl PdfSnapshot {
+    /// Write the book or its separate cover off the UI thread.
+    pub async fn pdf(this: Instance<Self>, cover: bool) -> Result<Vec<u8>, String> {
+        let mut book = this.with_mut(|s| s.book.take()).ok_or("already exported")?;
+        blocking(move || {
+            let start = timing().then(Instant::now);
+            let options = Options::default();
+            let printed = if cover {
+                book.cover_pdf(&options)
+            } else {
+                book.pdf(&options)
+            }
+            .map_err(|e| e.to_string())?;
+            if let Some(start) = start {
+                eprintln!(
+                    "TIMING pdf-kernel {:?} {} bytes",
+                    start.elapsed(),
+                    printed.pdf.len()
+                );
+            }
+            for problem in &printed.problems {
+                log::warn!("print: {problem}");
+            }
+            Ok(printed.pdf)
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+}
+
 /// The methods of the pages' ref.
 pub struct PrintApi {
     pages: Rc<Pages>,
@@ -726,30 +763,18 @@ impl PrintApi {
         self.pages.reveal_hit(&block_id, &column, start as u32, end as u32);
     }
 
-    /// The book as PDF: spot colours and CMYK, as for a print shop.
-    pub fn pdf(&self) -> Result<Vec<u8>, String> {
-        let mut editor = self.pages.typing.editor.borrow_mut();
-        let printed = editor
-            .printed(|book| book.pdf(&Options::default()))
-            .ok_or("no pages")?
-            .map_err(|e| e.to_string())?;
-        for problem in &printed.problems {
-            log::warn!("print: {problem}");
-        }
-        Ok(printed.pdf)
-    }
-
-    /// The cover sheet as PDF of its own.
-    pub fn cover_pdf(&self) -> Result<Vec<u8>, String> {
-        let mut editor = self.pages.typing.editor.borrow_mut();
-        let printed = editor
-            .printed(|book| book.cover_pdf(&Options::default()))
-            .ok_or("no pages")?
-            .map_err(|e| e.to_string())?;
-        for problem in &printed.problems {
-            log::warn!("print: {problem}");
-        }
-        Ok(printed.pdf)
+    /// Freeze the settled pages, including text still under the caret.
+    pub fn snapshot(&self) -> Result<Instance<PdfSnapshot>, String> {
+        self.pages
+            .typing
+            .editor
+            .borrow_mut()
+            .printed(|book| {
+                Instance::new(PdfSnapshot {
+                    book: Some(book.clone()),
+                })
+            })
+            .ok_or_else(|| "no pages".into())
     }
 
     /// The find hits (`protocol::Match[]` as JSON).

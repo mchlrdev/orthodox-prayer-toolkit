@@ -189,3 +189,16 @@ describe("the cover in the print input", () => {
     expect(row.image!.maxHeight).toBeGreaterThan(row.image!.width);
   });
 });
+
+it("tracks the editions and order of equally styled columns in cached rows", () => {
+  const variants = ["first", "second"].map(variant => ({
+    ...meta("de", variant), variant, speakers: { priest: { short: variant } },
+  }));
+  const p = { ...prayer, variants, structure: [{ ...prayer.structure[1]!,
+    translations: variants.map(({ lang, variant }) => ({ lang, variant, text: variant })),
+  }] };
+  const cache = new Map();
+  for (const columns of [[variants[0]!], [variants[1]!], variants, [...variants].reverse()]) {
+    expect(printDocumentInput(p, { ...options, columns, cache })).toEqual(printDocumentInput(p, { ...options, columns }));
+  }
+});

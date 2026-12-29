@@ -63,9 +63,15 @@ export function layoutDraftKey(root: string, prayerPath: string): string {
   return `${root}\n${prayerPath}`;
 }
 
+const serialized = new WeakMap<PrayerLayoutFile, string | null>();
+
 /** Text the file would have; null: no file (the layout sets nothing). */
 export function layoutText(file: PrayerLayoutFile): string | null {
-  return isEmptyLayoutFile(file) ? null : layoutFileText(file);
+  const known = serialized.get(file);
+  if (known !== undefined) return known;
+  const text = isEmptyLayoutFile(file) ? null : layoutFileText(file);
+  serialized.set(file, text);
+  return text;
 }
 
 /** One in conflict stays unsaved, whatever Undo brings back. */

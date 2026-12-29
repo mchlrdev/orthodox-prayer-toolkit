@@ -26,13 +26,65 @@ fn parent_of(full: &Path) -> io::Result<()> {
     }
 }
 
-/// The bytes in a new file beside `full`, on the disk; no file when that fails.
+/// Has the file on the disk.
+pub(crate) fn sync(file: &File) -> io::Result<()> {
+    synced(file.sync_all(), file)
+}
+
+/// `sync_all` is F_FULLFSYNC on macOS, which many network shares do not know:
+/// an ordinary fsync then. Every other failure stays one.
+#[cfg(unix)]
+fn synced(full: io::Result<()>, file: &File) -> io::Result<()> {
+    use std::os::fd::AsRawFd;
+    match full {
+        Err(e) if matches!(e.raw_os_error(), Some(libc::ENOTSUP | libc::EINVAL | libc::ENOTTY)) => {
+            // SAFETY: an open descriptor.
+            match unsafe { libc::fsync(file.as_raw_fd()) } {
+                0 => Ok(()),
+                _ => Err(io::Error::last_os_error()),
+            }
+        }
+        other => other,
+    }
+}
+
+#[cfg(not(unix))]
+fn synced(full: io::Result<()>, _file: &File) -> io::Result<()> {
+    full
+}
+
+/// The new file takes the rights of the one it replaces (a shared folder's
+/// group may write) and, on macOS, its extended attributes (Finder tags). A
+/// disk that has neither keeps its defaults.
+#[cfg(unix)]
+fn keep_rights(full: &Path, new: &File) {
+    let Ok(old) = File::open(full) else { return };
+    // First: the rights may take away writing.
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::fd::AsRawFd;
+        // SAFETY: two open descriptors, no state.
+        unsafe { libc::fcopyfile(old.as_raw_fd(), new.as_raw_fd(), std::ptr::null_mut(), libc::COPYFILE_XATTR) };
+    }
+    if let Ok(meta) = old.metadata() {
+        let _ = new.set_permissions(meta.permissions());
+    }
+}
+
+/// Windows: a new file takes its folder's rights; a read-only mark copied here
+/// would stop the rename.
+#[cfg(not(unix))]
+fn keep_rights(_full: &Path, _new: &File) {}
+
+/// The bytes in a new file beside `full`, on the disk and with the rights of
+/// what is there; no file when that fails.
 fn write_temp(full: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
     parent_of(full)?;
     let tmp = temp_path(full);
     let written = File::create_new(&tmp).and_then(|mut file| {
         file.write_all(bytes)?;
-        file.sync_all()
+        keep_rights(full, &file);
+        sync(&file)
     });
     match written {
         Ok(()) => Ok(tmp),
@@ -261,7 +313,7 @@ impl Files {
     /// "changed" or "no-trash". `PRAYER_TOOLKIT_TRASH` names a folder used in
     /// its place (the tests').
     pub fn trash_text(path: String, expected: String) -> Result<String, String> {
-        let folder = std::env::var_os("PRAYER_TOOLKIT_TRASH").map(PathBuf::from);
+        let folder = prayer_env::var("PRAYER_TOOLKIT_TRASH").map(PathBuf::from);
         trash_holding(Path::new(&path), &expected, folder.as_deref())
             .map(str::to_string)
             .map_err(|e| e.to_string())
@@ -321,6 +373,51 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_share_without_a_full_sync_gets_an_ordinary_one() {
+        let dir = folder("sync");
+        let file = File::create(dir.join("a.json")).unwrap();
+        for code in [libc::ENOTSUP, libc::EINVAL, libc::ENOTTY] {
+            synced(Err(io::Error::from_raw_os_error(code)), &file).unwrap();
+        }
+        let full = synced(Err(io::Error::from_raw_os_error(libc::ENOSPC)), &file);
+        assert_eq!(full.unwrap_err().raw_os_error(), Some(libc::ENOSPC));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn saving_keeps_who_may_write() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = folder("rights");
+        let file = dir.join("a.json");
+        fs::write(&file, "one").unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o660)).unwrap();
+        let mode = || fs::metadata(&file).unwrap().permissions().mode() & 0o777;
+        write_atomic(&file, b"two").unwrap();
+        assert_eq!(mode(), 0o660);
+        assert!(replace(&file, Some("two"), b"three").unwrap());
+        assert_eq!(mode(), 0o660);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn saving_keeps_extended_attributes() {
+        let dir = folder("xattr");
+        let file = dir.join("a.json");
+        fs::write(&file, "one").unwrap();
+        let xattr = |args: &[&str]| {
+            let out = std::process::Command::new("/usr/bin/xattr").args(args).arg(&file).output().unwrap();
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+        xattr(&["-w", "org.test.tag", "red"]);
+        assert!(replace(&file, Some("one"), b"two").unwrap());
+        assert_eq!(xattr(&["-p", "org.test.tag"]), "red");
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

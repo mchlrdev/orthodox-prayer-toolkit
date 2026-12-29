@@ -13,6 +13,7 @@ import {
   piecesContent,
   piecesPlain,
   piecesToSpans,
+  singleLine,
   spanSegments,
   spansHaveTypedText,
   splitPieces,
@@ -226,7 +227,7 @@ function plainOf(ctx: ContentContext, spans: DraftSpan[], lines: boolean): strin
   if (!bySpans) plainCache.set(ctx, (bySpans = new WeakMap()));
   let texts = bySpans.get(spans);
   if (!texts) bySpans.set(spans, (texts = []));
-  return (texts[lines ? 1 : 0] ??= piecesPlain(buildPieces(spans, ctx), lines));
+  return (texts[lines ? 1 : 0] ??= singleLine(spans, ctx) ?? piecesPlain(buildPieces(spans, ctx), lines));
 }
 
 function contextOf(draft: ImportDraft): ContentContext {
@@ -244,6 +245,11 @@ function contextOf(draft: ImportDraft): ContentContext {
   return ctx;
 }
 
+/** Source format and text share the draft's segment index. */
+export function draftSegment(draft: ImportDraft, id: string): SourceSegment | undefined {
+  return contextOf(draft).segment(id);
+}
+
 function lineMode(kind: string): boolean {
   return kind === "verse";
 }
@@ -257,7 +263,14 @@ export function draftBlockContent(
   if (block.out) return null;
   const spans = block.content[variantKey];
   if (!spans) return null;
-  return piecesContent(buildPieces(spans, contextOf(draft)), lineMode(block.kind));
+  return spanContent(spans, contextOf(draft), lineMode(block.kind));
+}
+
+function spanContent(spans: DraftSpan[], ctx: ContentContext, lines: boolean) {
+  const line = singleLine(spans, ctx);
+  if (line === undefined) return piecesContent(buildPieces(spans, ctx), lines);
+  if (!line) return null;
+  return lines ? { lines: [line] } : { text: line };
 }
 
 /** Plain text of a block in one Variant, with the offsets Import operations use. */
@@ -353,7 +366,10 @@ export function draftBlockHasTypedText(block: DraftBlock, variantKey: string): b
 
 function isVisible(ctx: ContentContext, block: DraftBlock): boolean {
   if (block.out) return false;
-  return Object.values(block.content).some((spans) => hasVisibleText(buildPieces(spans, ctx)));
+  return Object.values(block.content).some((spans) => {
+    const line = singleLine(spans, ctx);
+    return line === undefined ? hasVisibleText(buildPieces(spans, ctx)) : line.length > 0;
+  });
 }
 
 /** True when the block shows text in some Variant (it is part of the Prayer). */
@@ -421,7 +437,7 @@ function draftBlockToBlock(
   for (const v of draft.variants) {
     const spans = block.content[v.key];
     if (!spans) continue;
-    const payload = piecesContent(buildPieces(spans, ctx), lineMode(block.kind));
+    const payload = spanContent(spans, ctx, lineMode(block.kind));
     if (payload) translations.push({ lang: v.lang, variant: v.variant, ...payload });
   }
   if (translations.length === 0) return null;

@@ -73,7 +73,7 @@ impl ShapedCell {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct CellState {
     /// What is shown: the committed input, or with a composition in it.
     pub input: Arc<Cell>,
@@ -139,7 +139,7 @@ impl CellState {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct RowState {
     pub id: String,
     pub before: f32,
@@ -243,6 +243,7 @@ pub struct Composition {
     pub text: String,
 }
 
+#[derive(Clone)]
 pub struct Document {
     pub(crate) fonts: Arc<FontStore>,
     pub(crate) columns: Vec<Column>,

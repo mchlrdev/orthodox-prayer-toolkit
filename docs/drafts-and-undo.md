@@ -13,7 +13,9 @@ Fields that commit on idle, Enter or leaving register with `onFlushEdits` in `na
 
 ## Leaving a Prayer or Library
 
-Switching Prayer evicts only clean drafts. Reopening the window keeps the session and rereads clean files. A rescan preserves unsaved text and layouts even when the file disappeared. The last Prayer clicked opens. Save and Save my version keep the target of the original press. Typing during a write is kept or rebased.
+Switching Prayer evicts only clean drafts. Reopening the window keeps the session and rereads clean files. A rescan preserves unsaved text and layouts even when the file disappeared. The last Prayer clicked opens. Save and Save my version keep the target of the original press. Typing during a write is kept or rebased. Saves rely on the host finishing the write when the call returns. Two saves are not queued. Save passes the same validation result to the writer and the draft. Layout edits replace the file object so dirty checks can reuse its serialized text.
+
+Before editing several Prayers together, check that every target is still in the Library and can be opened. If one disappears while the others are being read, name it and apply none of the edits. The Assistant can still explicitly skip unreadable files.
 
 Opening a different Library, including Recent, creating one, Refresh, quit, close and restart ask about unsaved work. Cancel keeps it. New Library drops nothing before the folder is chosen. Discard all checks again before acting, including layout files. An Import draft requires explicit discard, including when an agent requests another import. A waiting agent question comes forward on exit. The crash screen still offers questions about drafts, imports and agent actions.
 
@@ -28,7 +30,7 @@ Use `thisLibrary` or `inLibrary` in `usePrayerSession.ts` across waits. The same
 | Kind rename | Check files and drafts, including styles and templates, before writing. Refuse on conflicts, damage or incomplete reads. A partial rename can be requested again. |
 | Format update | Skip unsaved Prayers and report them. A folder or file that cannot be read blocks the update, Kind rename and claims of unused styles. Name unreadable files and folders. |
 | Save, create, import and rename | Check both id and path, including unsaved work and reserved manifest, styles and templates names. Never overwrite a taken name. Read styles, templates and memory again before replacing them. |
-| Delete | Ask about loss of unsaved text and layout. Move the current file to the Trash. Name any leftover layout. Trash it or set it aside before reusing the name. |
+| Delete | Ask about loss of unsaved text and layout. Move the current file to the Trash. If there is no Trash, remember the exact Prayer and layout text, including an absent layout, when asking to delete for good. A change to either cancels deletion. Check each file again as it is removed. Name any leftover layout. Trash it or set it aside before reusing the name. |
 | Missing Library folder | Keep list, drafts and recovery copies. Refuse writes without recreating the folder. Resume when it returns. |
 
 ## Conflicts
@@ -56,7 +58,7 @@ Discard all names how many files are gone or unreadable. It drops unsaved text w
 - A format update keeps history. A Kind rename renames history too. Newly encountered file content in either operation follows the outside-change rule. Undo says when it took back an outside change, even off screen. Agent Undo says it once in the answer. Redo is silent.
 - Agent edits, templates, speaker and Kind edits and Find and replace are ordinary steps. An Assistant or agent Undo across Prayers steps each one, naming any that changed since and were skipped.
 - Undo and Redo bring changed text into view even from the Edit menu. Keep the keys in the cell and the caret outside a letter and its accents. A step without text leaves no pending jump. On pages keep the same lines in view through edits, including long Blocks.
-- Find starts from the caret and reveals the hit’s rectangle. Opening Find, changing the query or options, navigating and Replace move the view. Typing, Undo, Replace all, outside changes and agent edits do not restart the search. Switching Text and Pages shows the hit. Pages search and replace only printed columns. Menu wrappers suppress empty menus.
+- Find searches only while open. It starts from the caret and reveals the hit’s rectangle. Replace waits for hits from the current query. A change to the Prayer, columns, search or replacement cancels a pending Replace all question. Opening Find, changing the query or options, navigating and Replace move the view. Typing, Undo, Replace all, outside changes and agent edits do not restart the search. Switching Text and Pages shows the hit. Pages search and replace only printed columns. Menu wrappers suppress empty menus.
 
 ## Recovery copies
 

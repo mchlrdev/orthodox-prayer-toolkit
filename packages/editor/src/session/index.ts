@@ -44,6 +44,8 @@ export {
 } from "./prayerFileIo";
 export {
   kindExistsInLibrary,
+  applyKindRename,
+  requestKindRename,
   kindRenameConfirmMessage,
   kindRenameNeedsConfirm,
   pathsWithKind,
@@ -93,7 +95,6 @@ export {
   writeLibraryTemplatesFile,
 } from "./libraryFiles";
 export {
-  applyKindRename,
   applyCatalogChunk,
   beginCreatePrayer,
   cancelCreatePrayer,
@@ -122,7 +123,6 @@ export {
   persistLibraryStyles,
   putPrayerFromText,
   redoDraft,
-  requestKindRename,
   requestLeave,
   resetForLibrary,
   saveLibraryManifest,

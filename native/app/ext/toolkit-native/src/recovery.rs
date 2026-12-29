@@ -65,7 +65,7 @@ fn write_private(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
         .open(&tmp)
         .and_then(|mut file| {
             file.write_all(bytes)?;
-            file.sync_all()
+            crate::files::sync(&file)
         })
         .and_then(|()| fs::rename(&tmp, dir.join(name)));
     if written.is_err() {
@@ -334,7 +334,7 @@ pub struct Recovery {
 impl Recovery {
     /// Takes a place among the owners; an error when the folder cannot be used.
     pub fn new(app: String) -> Result<Self, String> {
-        let data = match std::env::var_os("PRAYER_TOOLKIT_DATA") {
+        let data = match prayer_env::var("PRAYER_TOOLKIT_DATA") {
             Some(dir) => PathBuf::from(dir),
             None if app.is_empty() => return Err("no data folder".into()),
             None => PathBuf::from(app),

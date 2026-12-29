@@ -90,8 +90,8 @@ export type PrayerSessionState = {
   /** Kind template stamped into `createDraft` (null = presets only). */
   createTemplateId: string | null;
   pendingLeave: LeaveAction | null;
-  pendingDelete: CatalogEntry | null;
-  /** The Trash refused: the next yes deletes for good. */
+  pendingDelete: (CatalogEntry & { expected?: { prayer: string; layout: string | null } }) | null;
+  /** No Trash available. The next yes deletes the files as read for the question. */
   deleteForGood: boolean;
   pendingKindRename: KindRenamePlan | null;
   /** A rename that left something out: the same one may be run again to finish it. */

@@ -126,7 +126,7 @@ export function findMatchesInPrayer(
   for (const block of prayer.structure) {
     const lineMode = usesLines(block.kind);
     for (const col of visibleVariants) {
-      const tr = getTranslation(prayer, block.id, col);
+      const tr = block.translations.find(t => t.lang === col.lang && t.variant === col.variant);
       const content = translationEditorContent(block.kind, tr);
       const text = editorPlainText(content, lineMode);
       for (const hit of findInText(text, query, options)) {
@@ -257,19 +257,27 @@ export function replaceAllMatchesInPrayer(
   matches: FindMatch[],
   replacement: string,
 ): Prayer {
-  const blockOrder = new Map(
-    prayer.structure.map((block, index) => [block.id, index]),
-  );
-  const sorted = [...matches].sort((a, b) => {
-    const blockDelta =
-      (blockOrder.get(b.blockId) ?? 0) - (blockOrder.get(a.blockId) ?? 0);
-    if (blockDelta !== 0) return blockDelta;
-    return b.start - a.start;
+  if (!matches.length) return prayer;
+  const byBlock = new Map<string, FindMatch[]>();
+  for (const hit of matches) {
+    const group = byBlock.get(hit.blockId);
+    if (group) group.push(hit);
+    else byBlock.set(hit.blockId, [hit]);
+  }
+  // Keep the normal commit rules, with just this Block in the working copy.
+  let changed = false;
+  const structure = prayer.structure.map(block => {
+    const group = byBlock.get(block.id);
+    if (!group) return block;
+    let local = { ...prayer, structure: [block] };
+    for (const hit of group.sort((a, b) => b.start - a.start)) {
+      local = replaceMatchInPrayer(local, hit, replacement);
+    }
+    const next = local.structure[0]!;
+    if (next !== block) changed = true;
+    return next;
   });
-  return sorted.reduce(
-    (next, match) => replaceMatchInPrayer(next, match, replacement),
-    prayer,
-  );
+  return changed ? { ...prayer, structure } : prayer;
 }
 
 export function summarizeReplaceAll(matches: FindMatch[]): {

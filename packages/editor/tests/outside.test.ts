@@ -404,6 +404,15 @@ describe("an edit of several Prayers at once", () => {
     await act(async () => void (await app!.session.editPrayersAt(changes(), undefined, { skipUnreadable: true })));
     expect(textOf(prayer())).toBe("theirs");
   });
+
+  it("treats a file that is no Prayer like one that cannot be read", async () => {
+    await start(two);
+    app!.toolkit.files["b.json"] = "{";
+    await act(async () => void (await expect(app!.session.editPrayersAt(changes())).rejects.toThrow("b.json")));
+    expect(textOf(prayer())).toBe("Herr, erbarme dich.");
+    await act(async () => void (await app!.session.editPrayersAt(changes(), undefined, { skipUnreadable: true })));
+    expect(textOf(prayer())).toBe("theirs");
+  });
 });
 
 describe("the one Undo list", () => {

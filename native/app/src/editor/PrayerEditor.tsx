@@ -12,6 +12,8 @@ import { contentRuns } from "./content";
 import { surfaceWiring, type WiringEvents } from "./wiring";
 import type { CellRange, EditorColumn, EditorRow, PrayerEditorProps } from "./types";
 
+const timing = !!process.env.PRAYER_EDITOR_TIMING;
+
 export type { PrayerSurfaceHandle } from "./wiring";
 
 /** What today's editor does beyond the first contract. */
@@ -137,7 +139,12 @@ export function PrayerEditor(props: PrayerEditorProps & PrayerSurfaceExtras) {
         for (const id of sent.keys()) if (!live.has(id)) sent.delete(id);
       }
       if (changed.length > 0) update.rows = changed;
-      if (Object.keys(update).length > 0) target.update(JSON.stringify(update));
+      if (Object.keys(update).length > 0) {
+        const start = timing ? performance.now() : 0;
+        const json = JSON.stringify(update);
+        if (timing) console.log(`TIMING text-json ${(performance.now() - start).toFixed(2)} t ${Date.now()}`);
+        target.update(json);
+      }
     });
   });
 

@@ -16,6 +16,7 @@ export {
   entriesUsingKind,
   mergeCatalogs,
   patchCatalogPrayer,
+  patchCatalogPrayers,
   patchCatalogText,
   removeCatalogPath,
 } from "./patch";

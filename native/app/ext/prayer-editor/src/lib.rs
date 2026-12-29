@@ -23,6 +23,9 @@ use nsh_core::prelude::*;
 /// What TSX imports from `prayer-editor`.
 #[native_module("prayer-editor")]
 fn native(registry: &mut Registry) {
+    if view::timing() {
+        eprintln!("TIMING host {} t {:.1}", std::process::id(), view::epoch_ms());
+    }
     // Reading the system's fonts takes a moment: not on the first frame.
     std::thread::spawn(view::fonts);
     registry.register::<view::PrayerSurface>();

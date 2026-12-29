@@ -1,0 +1,8 @@
+[package]
+name = "prayer-env"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The environment variables that move the app's folders, for tests and dev runs"
+
+[dependencies]

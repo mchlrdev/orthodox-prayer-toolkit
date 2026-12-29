@@ -672,7 +672,16 @@ impl SurfaceApi {
         if update.prayer.is_some() || update.geometry.is_some() || update.setup.is_some() {
             self.surface.reach.set(OVERSCAN);
         }
-        act(&self.surface, |e| e.update(update));
+        act(&self.surface, |e| {
+            e.update(update);
+            if let Some(start) = started {
+                eprintln!(
+                    "TIMING model {:.2} t {:.1}",
+                    start.elapsed().as_secs_f64() * 1e3,
+                    epoch_ms()
+                );
+            }
+        });
         if moved {
             self.surface.hold(anchor);
         }

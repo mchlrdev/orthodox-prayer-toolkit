@@ -249,3 +249,12 @@ describe("queued kind rename", () => {
     expect((t.lib.json("b.json") as Prayer).kinds).toEqual([{ id: "kehrvers" }]);
   });
 });
+
+it("a manifest write keeps styles and templates read meanwhile", async () => {
+  const { mergeLibraryOpResult } = await import("../src/session/libraryOpMerge");
+  const catalog = await collectCatalog(scanLibraryCatalog("/lib", memoryToolkit({}).api));
+  const start = { ...emptySessionState(), catalog };
+  const current = { ...start, catalog: { ...catalog, templates: [hymns], libraryStylesRaw: { hymn: {} } } };
+  const result = { ...start, catalog: { ...catalog, manifest: { description: "Library" } } };
+  expect(mergeLibraryOpResult(current, start, result).catalog).toEqual({ ...current.catalog, manifest: result.catalog.manifest });
+});

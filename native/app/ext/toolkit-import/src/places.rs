@@ -8,7 +8,7 @@ use nsh_core::prelude::module;
 /// The app's own folder for downloads: TSX passes `process.dataDir` (Rust can
 /// read it only at some moments). `PRAYER_TOOLKIT_DATA` moves it (tests).
 pub fn data(app: &str) -> Result<PathBuf, String> {
-    if let Some(dir) = std::env::var_os("PRAYER_TOOLKIT_DATA") {
+    if let Some(dir) = prayer_env::var("PRAYER_TOOLKIT_DATA") {
         return Ok(PathBuf::from(dir));
     }
     // Only the headless test host has none: nothing there is meant to stay.
@@ -23,11 +23,11 @@ pub fn data(app: &str) -> Result<PathBuf, String> {
 /// it (tests). An app running on another data folder than this computer's own
 /// (a test) does not look for it.
 pub fn other_app(app: &str) -> Option<PathBuf> {
-    if let Some(dir) = std::env::var_os("PRAYER_TOOLKIT_SEED") {
+    if let Some(dir) = prayer_env::var("PRAYER_TOOLKIT_SEED") {
         return Some(PathBuf::from(dir));
     }
     // Only APFS clones files for free.
-    if !cfg!(target_os = "macos") || std::env::var_os("PRAYER_TOOLKIT_DATA").is_some() {
+    if !cfg!(target_os = "macos") || prayer_env::var("PRAYER_TOOLKIT_DATA").is_some() {
         return None;
     }
     let support = Path::new(&std::env::var_os("HOME")?).join("Library/Application Support");
@@ -37,26 +37,24 @@ pub fn other_app(app: &str) -> Option<PathBuf> {
     Some(support.join("Orthodox Prayer Toolkit"))
 }
 
-/// A helper program: beside the app's own program in a package, else where
-/// `cargo build --release` in `native/import` leaves it.
+/// A helper program: beside the app's own program, as in a package.
 pub fn helper(name: &str) -> PathBuf {
     let name = format!("{name}{}", std::env::consts::EXE_SUFFIX);
-    if let Some(dir) = std::env::var_os("PRAYER_TOOLKIT_HELPERS") {
+    if let Some(dir) = prayer_env::var("PRAYER_TOOLKIT_HELPERS") {
         return PathBuf::from(dir).join(name);
     }
     let own = std::env::current_exe().ok();
-    let beside = own
-        .as_deref()
-        .and_then(Path::parent)
-        .map(|dir| dir.join(&name));
-    match beside {
-        Some(path) if path.exists() => path,
-        // A package has its helpers or it has none: never a developer's build.
-        Some(path) if path.to_string_lossy().contains(".app/Contents/") => path,
-        _ => Path::new(env!("CARGO_MANIFEST_DIR"))
+    let beside = own.as_deref().and_then(Path::parent).map(|dir| dir.join(&name));
+    // Debug builds also look where `cargo build --release` in `native/import`
+    // leaves it. A release build names no folder of its maker's, and a package
+    // has its helpers or it has none.
+    #[cfg(debug_assertions)]
+    if !beside.as_ref().is_some_and(|path| path.exists() || prayer_env::packaged(path)) {
+        return Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../target-import/release")
-            .join(name),
+            .join(name);
     }
+    beside.unwrap_or_else(|| name.into())
 }
 
 #[cfg(target_os = "macos")]

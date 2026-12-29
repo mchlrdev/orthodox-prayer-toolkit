@@ -62,7 +62,7 @@ export function useFindReplace({
       createDefaultFindReplaceState()
     );
   });
-  const [replaceAllOpen, setReplaceAllOpen] = useState(false);
+
   /** Search actions asked for: opening, the query and its options, next, previous, Replace. */
   const [asked, setAsked] = useState(0);
   const seek = useCallback(() => setAsked((n) => n + 1), []);
@@ -86,13 +86,16 @@ export function useFindReplace({
 
   const [debouncedQuery] = useDebouncedValue(state.query, 150);
 
+  // Until the typed query is searched, the last hits stay on screen, but nothing may be replaced.
+  const ready = state.open && state.query === debouncedQuery;
   const matches = useMemo(
     () =>
-      findMatchesInPrayer(prayer, visibleVariants, debouncedQuery, {
+      state.open ? findMatchesInPrayer(prayer, visibleVariants, debouncedQuery, {
         matchCase: state.matchCase,
         wholeWord: state.wholeWord,
-      }),
+      }) : [],
     [
+      state.open,
       prayer,
       visibleVariants,
       debouncedQuery,
@@ -206,7 +209,7 @@ export function useFindReplace({
   }, [activeIndex, matches.length, persistState, seek, state]);
 
   const replaceCurrent = useCallback(() => {
-    if (!currentMatch) return;
+    if (!ready || !currentMatch) return;
     const nextPrayer = replaceMatchInPrayer(
       prayer,
       currentMatch,
@@ -215,22 +218,29 @@ export function useFindReplace({
     onChange(nextPrayer);
     const left = findMatchesInPrayer(nextPrayer, visibleVariants, debouncedQuery, { matchCase: state.matchCase, wholeWord: state.wholeWord });
     patch({ from: null, currentIndex: Math.max(matchAfter(nextPrayer, visibleVariants, left, currentMatch, state.replaceWith), 0) });
-  }, [currentMatch, debouncedQuery, onChange, patch, prayer, state.matchCase, state.replaceWith, state.wholeWord, visibleVariants]);
+  }, [currentMatch, debouncedQuery, onChange, patch, prayer, ready, state.matchCase, state.replaceWith, state.wholeWord, visibleVariants]);
 
+  const columns = state.open ? JSON.stringify(visibleVariants) : "";
+  // A stale question must not retain an entire Prayer or become valid again after Undo.
+  const search = useMemo(() => Symbol(), [prayer, prayerPath, columns, state]);
+  const [question, setQuestion] = useState<typeof search | null>(null);
+  const replaceAllOpen = ready && question === search && matches.length > 0;
+  const latest = useRef<symbol | null>(null);
+  latest.current = replaceAllOpen ? question : null;
   const requestReplaceAll = useCallback(() => {
-    if (matches.length === 0) return;
-    setReplaceAllOpen(true);
-  }, [matches.length]);
+    if (ready && matches.length > 0) setQuestion(search);
+  }, [matches.length, ready, search]);
 
   const confirmReplaceAll = useCallback(() => {
+    if (!replaceAllOpen || latest.current !== question) return;
     const nextPrayer = replaceAllMatchesInPrayer(
       prayer,
       matches,
       state.replaceWith,
     );
     onChange(nextPrayer);
-    setReplaceAllOpen(false);
-  }, [matches, onChange, prayer, state.replaceWith]);
+    setQuestion(null);
+  }, [matches, onChange, prayer, question, replaceAllOpen, state.replaceWith]);
 
   const replaceAllSummary = useMemo(
     () => summarizeReplaceAll(matches),
@@ -327,7 +337,7 @@ export function useFindReplace({
     replaceCurrent,
     requestReplaceAll,
     confirmReplaceAll,
-    cancelReplaceAll: () => setReplaceAllOpen(false),
+    cancelReplaceAll: () => setQuestion(null),
   };
 }
 

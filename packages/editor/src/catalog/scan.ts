@@ -9,6 +9,7 @@ import {
   type StyleMap,
   type ValidationError,
 } from "@orthodox-prayer-toolkit/core";
+import { mergeCatalogs } from "./patch";
 import type { PrayerToolkitApi } from "../host";
 import {
   entryFromText,
@@ -93,6 +94,7 @@ export function parseLibraryTemplates(
   return { templates, templateErrors: errors, templatesRaw: parsed };
 }
 
+/** First the listing, then only newly read entries. Merge each chunk before using the indexes. */
 export async function* scanLibraryCatalog(
   root: string,
   api: PrayerToolkitApi,
@@ -132,7 +134,7 @@ export async function* scanLibraryCatalog(
     return;
   }
 
-  let catalog = recomputeCatalogIndex({
+  const catalog = recomputeCatalogIndex({
     ...shell,
     entries: prayerFiles.map(stubEntry),
     collisions: [],
@@ -142,28 +144,17 @@ export async function* scanLibraryCatalog(
   yield catalog;
 
   const paths = catalog.entries.map((e) => e.path);
-  let entries = catalog.entries;
 
   for (let i = 0; i < paths.length; i += chunkSize) {
     const chunk = paths.slice(i, i + chunkSize);
     // A file that cannot be read is left out of the answer and marked: the scan always ends.
     const texts = await api.readTexts(root, chunk).catch(() => []);
     const byPath = new Map(texts.map((row) => [row.path, row.text]));
-    for (const path of chunk) {
+    const entries = chunk.map(path => {
       const text = byPath.get(path);
-      entries = upsertEntry(
-        entries,
-        text === undefined ? unreadableEntry(path) : entryFromText(path, text, preferred, styles.libraryStylesRaw),
-      );
-    }
-    catalog = recomputeCatalogIndex({
-      ...shell,
-      entries,
-      collisions: [],
-      variants: [],
-      scanComplete: i + chunkSize >= paths.length,
+      return text === undefined ? unreadableEntry(path) : entryFromText(path, text, preferred, styles.libraryStylesRaw);
     });
-    yield catalog;
+    yield { ...catalog, entries, scanComplete: i + chunkSize >= paths.length };
   }
 }
 
@@ -172,7 +163,7 @@ export async function collectCatalog(
 ): Promise<LibraryCatalog> {
   let last: LibraryCatalog | undefined;
   for await (const catalog of gen) {
-    last = catalog;
+    last = last ? mergeCatalogs(catalog, last) : catalog;
   }
   if (!last) {
     throw new Error("Library catalog scan produced no result");

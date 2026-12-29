@@ -65,3 +65,16 @@ describe("print layouts are saved with their Prayer", () => {
     expect(Object.keys(files)).toEqual([]);
   });
 });
+
+it("serializes an immutable layout once across dirty checks", async () => {
+  const { parseLayout, layoutText } = await import("../src/layoutDrafts");
+  const file = parseLayout(LAYOUT).file;
+  const stringify = vi.spyOn(JSON, "stringify");
+  try {
+    layoutText(file);
+    layoutText(file);
+    expect(stringify).not.toHaveBeenCalled();
+  } finally {
+    stringify.mockRestore();
+  }
+});

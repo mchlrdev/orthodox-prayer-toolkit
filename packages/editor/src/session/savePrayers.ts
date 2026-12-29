@@ -3,16 +3,16 @@
  * Save, Save all, "Save my version", leaving, an agent's save. A Prayer in
  * conflict (`conflict.ts`) is left out whole, neither text nor layout.
  */
-import { resolveDisplayTitle, type Prayer } from "@orthodox-prayer-toolkit/core";
-import { patchCatalogPrayer, removeCatalogPath } from "../catalog";
+import { resolveDisplayTitle, type ValidationError, type Prayer } from "@orthodox-prayer-toolkit/core";
+import { entryFromPrayer, recomputeCatalogIndex } from "../catalog/build";
 import type { PrayerToolkitApi } from "../host";
 import { trashWord } from "../trashWord";
 import { dirtyLayouts, getLayoutDraft, isLayoutDirty, keepLayout, moveLayoutDraft, saveLayout } from "../layoutDrafts";
 import type { ActiveVariant } from "../variant";
 import { movePrayerView, savePrayerView } from "../viewPrefs";
 import { canWrite, textFileState } from "./choices";
+import { validateDraft } from "./draftEdit";
 import { conflicted, conflictOf } from "./conflict";
-import { validationFor } from "./draftEdit";
 import { STYLES_UNREADABLE_MESSAGE, stylesFileUnreadable } from "./libraryFiles";
 import { prayerName, prayerNames } from "./names";
 import { setDraftErrors } from "./operations";
@@ -77,21 +77,21 @@ function applyPersistedPath(
   prayer: Prayer,
   visibleVariants: ActiveVariant[],
   diskText: string,
+  warnings: ValidationError[],
 ): PrayerSessionState {
   if (!state.catalog) return state;
-  let catalog = state.catalog;
+  const catalog = state.catalog;
   const drafts = { ...state.drafts };
   if (toPath !== fromPath) {
-    catalog = removeCatalogPath(catalog, fromPath);
     delete drafts[fromPath];
     movePrayerView(catalog.root, fromPath, toPath);
     moveLayoutDraft(catalog.root, fromPath, toPath);
   }
-  catalog = patchCatalogPrayer(catalog, toPath, prayer);
   const previous = state.drafts[fromPath];
   drafts[toPath] = {
     prayer,
     errors: [],
+    warnings,
     visibleVariants,
     dirty: false,
     history: previous?.history,
@@ -102,8 +102,6 @@ function applyPersistedPath(
   const selectedPath = state.selectedPath === fromPath ? toPath : state.selectedPath;
   return { ...state, catalog, drafts, selectedPath };
 }
-
-/** Saved, but a file beside it (the print layout) could not follow. */
 
 /** A Prayer in conflict waits for the user's choice; save leaves it alone. */
 function conflictNotice(title: string, state: PrayerSessionState, paths: string[]): SessionNotice {
@@ -125,6 +123,8 @@ async function write(
   overMine: boolean,
 ): Promise<SessionOpResult> {
   let next = state;
+  // Collision checks see earlier writes immediately, even before the final sort.
+  const entries = new Map(state.catalog!.entries.map(entry => [entry.path, entry]));
   const saved: string[] = [];
   /** Left out: the Prayer's file is in conflict, or only its layout's. */
   const held: string[] = [];
@@ -134,7 +134,10 @@ async function write(
   const movedPaths: Record<string, string> = {};
   const cannot = how === "one" ? "Cannot save" : "Cannot save all";
   const result = (notices: SessionNotice[]): SessionOpResult => ({
-    state: next,
+    state: saved.length ? {
+      ...next,
+      catalog: recomputeCatalogIndex({ ...next.catalog!, entries: [...entries.values()] }),
+    } : next,
     notices,
     dropCatalogPaths: dropCatalogPaths.length > 0 ? dropCatalogPaths : undefined,
     movedPaths: dropCatalogPaths.length > 0 ? movedPaths : undefined,
@@ -208,11 +211,13 @@ async function write(
 
     let current = draft();
     if (!current?.dirty || skipText) continue;
-    const { errors, warnings: found } = validationFor(current.prayer);
+    const checked = validateDraft(current.prayer);
+    const errors = checked.ok ? [] : checked.errors;
+    const found = checked.warnings;
     if (how === "one") next = setDraftErrors(next, path, errors, found);
     if (damaged) {
       // Trash first, then write; only where the write can be made.
-      const refused = writeRefusal(path, current.prayer, next.catalog!.entries);
+      const refused = writeRefusal(path, current.prayer, entries.values(), checked);
       if (refused) return stop(cannot, refused);
       const stays = `“${prayerName(next, path)}”: the damaged file could not be moved to the ${trashWord(api)}.`;
       let outcome: "trashed" | "changed" | "no-trash";
@@ -236,7 +241,7 @@ async function write(
       next = { ...next, drafts: { ...next.drafts, [path]: rest } };
       current = rest;
     }
-    const written = await persistPrayer(api, root, path, current.prayer, current.diskText ?? null, next.catalog!.entries);
+    const written = await persistPrayer(api, root, path, current.prayer, current.diskText ?? null, entries.values(), checked);
     if (!written.ok) {
       if (written.disk) {
         next = setConflict(next, path, written.disk.text);
@@ -251,7 +256,9 @@ async function write(
       movedPaths[path] = written.path;
       for (const listener of movedListeners) listener(root, path, written.path);
     }
-    next = applyPersistedPath(next, path, written.path, current.prayer, current.visibleVariants, written.text);
+    if (written.path !== path) entries.delete(path);
+    entries.set(written.path, entryFromPrayer(written.path, current.prayer, next.catalog!.manifest?.defaultVariant ?? null));
+    next = applyPersistedPath(next, path, written.path, current.prayer, current.visibleVariants, written.text, found);
     saved.push(how === "one" ? resolveDisplayTitle(current.prayer) : path);
     if (written.warning) warnings.push(warningNotice(written.warning));
   }

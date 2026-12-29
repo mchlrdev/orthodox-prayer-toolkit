@@ -66,6 +66,20 @@ function pushChars(out: Piece[], span: DraftSpan, ctx: ContentContext): void {
   }
 }
 
+/** The usual Reader paragraph needs no per-character objects. Undefined
+ * means the full piece rules are needed, an empty string means no text. */
+export function singleLine(spans: readonly DraftSpan[], ctx: ContentContext): string | undefined {
+  const span = spans[0];
+  if (spans.length !== 1 || !span || span.note) return undefined;
+  let text: string;
+  if (isSegSpan(span)) {
+    if (ctx.excluded.has(span.seg)) return "";
+    if (span.start < 0 || span.end < span.start) return undefined;
+    text = ctx.segment(span.seg)?.text.slice(span.start, span.end) ?? "";
+  } else text = span.text;
+  return /[\r\n]/.test(text) || DROPPED.test(text) ? undefined : text.trim();
+}
+
 /** Spans → pieces: one char per code unit, line breaks as `sep`, lines trimmed. */
 export function buildPieces(spans: readonly DraftSpan[], ctx: ContentContext): Piece[] {
   const raw: Piece[] = [];

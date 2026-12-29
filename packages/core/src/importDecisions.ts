@@ -10,6 +10,7 @@ import {
   applyImportOps,
   draftBlockPlainText,
   draftBlockVisible,
+  draftSegment,
   type DraftBlock,
   type ImportDraft,
   type ImportOp,
@@ -206,11 +207,8 @@ function oneLine(text: string, max = 240): string {
 function blockLook(draft: ImportDraft, block: DraftBlock, variant: string): string {
   const first = block.content[variant]?.find((s) => "seg" in s);
   if (!first || !("seg" in first)) return "";
-  for (const source of draft.sources) {
-    const seg = source.segments.find((s) => s.id === first.seg);
-    if (seg) return describeLook(seg.look);
-  }
-  return "";
+  const segment = draftSegment(draft, first.seg);
+  return segment ? describeLook(segment.look) : "";
 }
 
 /** "Priester:" at the start: a label of up to ~6 words, then the words. */

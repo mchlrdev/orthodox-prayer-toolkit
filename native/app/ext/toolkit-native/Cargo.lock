@@ -977,6 +977,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "prayer-env"
+version = "0.1.0"
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1412,9 +1416,11 @@ name = "toolkit-native"
 version = "0.1.0"
 dependencies = [
  "fontdb",
+ "libc",
  "notify",
  "nsh-core",
  "objc2-core-foundation",
+ "prayer-env",
  "trash",
 ]
 

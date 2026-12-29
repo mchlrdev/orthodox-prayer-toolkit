@@ -125,3 +125,30 @@ describe("a session that unmounts", () => {
     vi.useRealTimers();
   });
 });
+
+it("refuses the whole edit when an open Prayer disappears during another read", async () => {
+  const s = await startSession({ [PATH]: prayerFileText(a), "b.json": prayerFileText(samplePrayer("b", "b")) });
+  await s.open(PATH);
+  const read = s.toolkit.api.readText;
+  s.toolkit.api.readText = async (root, path) => {
+    if (path === "b.json") await s.session.deleteEntry(s.session.sidebarEntries.find(e => e.path === PATH)!);
+    return read(root, path);
+  };
+  const edit = vi.fn((p: typeof a) => withText(p, "edited"));
+  await act(async () => {
+    await expect(s.session.editPrayersAt([{ path: PATH, edit }, { path: "b.json", edit }])).rejects.toThrow("a.json");
+  });
+  expect(edit).not.toHaveBeenCalled();
+});
+
+it("checks the original question on a host without a Trash", async () => {
+  const s = await startSession({ [PATH]: prayerFileText(a) }, toolkit => { delete toolkit.api.trashText; });
+  const entry = s.session.sidebarEntries[0]!;
+  await act(async () => s.session.setPendingDelete(entry));
+  expect(s.session.pendingDelete?.path).toBe(PATH);
+  s.toolkit.files["a.layout.json"] = "new";
+  await act(async () => s.session.deleteEntry(entry));
+  expect(s.toolkit.files[PATH]).toBe(prayerFileText(a));
+  expect(s.toolkit.files["a.layout.json"]).toBe("new");
+  expect(s.notices.at(-1)?.message).toContain("changed outside the app");
+});

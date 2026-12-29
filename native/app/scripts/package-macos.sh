@@ -28,6 +28,17 @@ esac
 version=$(node -p "require('../../package.json').version")
 export CARGO_TARGET_DIR="$PWD/target"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
+# What ships names no folder of the machine that built it (source paths in Rust
+# panics and C's __FILE__): the home, the checkout and Cargo's are renamed.
+repo=$(cd ../.. && pwd)
+rust_flags=""
+c_flags=""
+for map in "$HOME=/home" "${CARGO_HOME:-$HOME/.cargo}=/cargo" "$repo=/src"; do
+  rust_flags="${rust_flags:+$rust_flags$(printf '\037')}--remap-path-prefix=$map"
+  c_flags="$c_flags -ffile-prefix-map=$map"
+done
+export CARGO_ENCODED_RUSTFLAGS="$rust_flags"
+export CFLAGS="${CFLAGS:-}$c_flags" CXXFLAGS="${CXXFLAGS:-}$c_flags"
 out="$PWD/target/package"
 app="$out/$NAME.app"
 dmg="$out/$SLUG-$version-$arch.dmg"
@@ -40,8 +51,9 @@ mkdir -p "$out"
 rm -rf "$app" "$dmg" "$zip" "$archive"
 
 # Import's helper programs (native/import): built for the app's oldest macOS
-# (nsh.json), in a target of their own.
-helpers="$PWD/../target-import"
+# (nsh.json), in a target of their own, which the flags above do not make the
+# tests' builds rebuild.
+helpers="$PWD/../target-import/package"
 cross=""
 if [ "$target" != "$(uname -m)" ]; then
   cross="$([ "$arch" = arm64 ] && echo aarch64 || echo x86_64)-apple-darwin"
@@ -75,6 +87,11 @@ codesign --verify --deep --strict "$app"
 for helper in prayer-reader prayer-model; do
   codesign --verify --strict "$app/Contents/MacOS/$helper"
 done
+if grep -raqF -e "$HOME/" -e "$repo/" "$app"; then
+  echo "The package names folders of this machine:" >&2
+  grep -ralF -e "$HOME/" -e "$repo/" "$app" >&2
+  exit 1
+fi
 COPYFILE_DISABLE=1 tar -czf "$archive" -C "$out" "$NAME.app"
 
 if [ -n "${NOTARY_PROFILE:-}" ]; then

@@ -46,6 +46,7 @@ impl PrintFonts {
     }
 
     fn load(folder: Option<&Path>) -> Self {
+        let start = crate::view::timing().then(std::time::Instant::now);
         let mut store = FontStore::new();
         let mut aliased = HashSet::new();
         let mut files = Vec::new();
@@ -77,6 +78,9 @@ impl PrintFonts {
             }
         }
         store.add_system_fonts();
+        if let Some(start) = start {
+            eprintln!("TIMING print-fonts {:?} t {:.1}", start.elapsed(), crate::view::epoch_ms());
+        }
         Self {
             store: Arc::new(store),
             aliased,

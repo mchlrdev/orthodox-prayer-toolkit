@@ -24,7 +24,7 @@ run("perf print lorem-1170", async () => {
   await mkdir(`${dir}/.orthodox-prayer-toolkit`, { recursive: true });
   await writeFile(`${dir}/${styles}`, await readFile(`${EXAMPLES}/${styles}`, "utf8"));
   // A release build ignores PRAYER_TOOLKIT_LIBRARY: open it as a recent one.
-  const app = await open("../App.tsx", {
+  const app = await open("./PerfLibraryApp.tsx", {
     width: 1280,
     height: 840,
     colorScheme: "light",
@@ -37,18 +37,21 @@ run("perf print lorem-1170", async () => {
   await app.wait(1000);
   await app.press(`text:${dir.split("/").pop()}`);
   await app.waitFor("text:Select a prayer.", { timeout: 15000 });
-  await app.press("text:lorem-1170");
+  await app.press("id:prayer:lorem-1170");
   await app.waitFor("role:button[Prayer settings]", { timeout: 30000 });
   await app.wait(1000);
-  await app.press("text:Add");
-  await app.wait(400);
+  await app.press("id:add-column");
+  await app.waitFor("text:English");
   await app.press("text:English");
   await app.wait(2000);
 
-  const toggle = () => app.press("role:button[Pages]");
+  const toggle = () => app.press("role:button[Pages] >> nth=0");
   mark("print-open");
   await toggle();
   await app.wait(4000);
+  mark("book-pdf");
+  await app.press("id:export-pdf");
+  await app.waitFor("text:Exported");
   await app.press("role:button[Expand content sidebar]");
   await app.waitFor("id:print-pane");
   await app.wait(1500);
