@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
+import { readImportInput } from "../src/importDraft/readInput";
 import { readDocxElements } from "../src/importDraft/docxSegments";
 import { pageInfo, readHtmlDocument, staticElementInfo } from "../src/importDraft/htmlSegments";
 import { docxSource, htmlSource, scanImageSource, scanPdfSource } from "../src/importDraft/nativeSources";
@@ -115,4 +116,11 @@ describe("recognised scans", () => {
     expect(source.format).toBe("pdf");
     expect(source.segments[0]!.area).toMatchObject({ page: 1, x: 50, width: 135 });
   });
+});
+
+it("pasted text loses control characters; a vertical tab is a line break", async () => {
+  const none = async () => Promise.reject(new Error("unused"));
+  const input = { text: "Uno\u000bDue\u0001\u000c\u001fTre", html: null, fileName: null };
+  const { source } = await readImportInput(input, { readHtml: none, fetchSource: none });
+  expect(source.segments.map((s) => s.text)).toEqual(["Uno\nDueTre"]);
 });

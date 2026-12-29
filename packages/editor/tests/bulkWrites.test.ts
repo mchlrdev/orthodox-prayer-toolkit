@@ -70,6 +70,18 @@ describe("bulk writes compare with what was read", () => {
     expect(result.skipped).toEqual([{ path: "a.json", reason: "changed outside the app" }]);
   });
 
+  it("Kind rename keeps what this version cannot read of a print layout", async () => {
+    toolkit.files["a.json"] = prayer("a", "refrain");
+    toolkit.files["a.layout.json"] = text({
+      formatVersion: 1,
+      editions: [{ id: "main", name: "Main", ribbon: 1, kinds: { refrain: { glow: 2, fonts: { de: "A" } } } }],
+    });
+    await renameRefrain();
+    const saved = JSON.parse(toolkit.files["a.layout.json"]!).editions[0];
+    expect(saved.ribbon).toBe(1);
+    expect(saved.kinds).toEqual({ chorus: { glow: 2, fonts: { de: "A" } } });
+  });
+
   it("Kind rename leaves a print layout changed meanwhile and names it", async () => {
     toolkit.files["a.json"] = prayer("a", "refrain");
     toolkit.files["a.layout.json"] = layout("refrain");

@@ -86,7 +86,12 @@ function addressError(message: string, host: string): string {
 
 /** The name a file fetched from an address is shown and saved under. */
 function pdfName(address: URL): string {
-  const last = decodeURIComponent(address.pathname.split("/").pop() ?? "").replace(/[/\\:]/g, "");
+  let last = "";
+  try {
+    last = decodeURIComponent(address.pathname.split("/").pop() ?? "").replace(/[/\\:]/g, "");
+  } catch {
+    // Not UTF-8 (older sites write windows-1251): the host names it.
+  }
   return /\.pdf$/i.test(last) ? last : `${last || address.hostname}.pdf`;
 }
 

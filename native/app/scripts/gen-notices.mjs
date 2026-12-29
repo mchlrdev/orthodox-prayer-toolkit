@@ -1,11 +1,15 @@
 // Writes native/app/THIRD_PARTY_NOTICES.txt, which the app ships and opens from
-// App settings → About: every Rust crate built into the macOS app and its two
+// App settings → About: every Rust crate built into the app and its two
 // Import helpers, the C and C++ libraries in them, the npm packages in the
 // bundle, the icons and the fonts, with their licence texts.
 // Writing also updates runner.Cargo.lock, the crate versions it lists.
 //
+// Each system's build has its own crates. The committed file is that of macOS;
+// package-desktop.mjs writes the one of Windows or Linux into its build.
+//
 //   node scripts/gen-notices.mjs           write the file
 //   node scripts/gen-notices.mjs --check   fail when it is out of date
+//   … --platform windows|linux|macos       not that of this system
 //
 // The crates are those of nsh's runner (.nsh/rust), which exists after one
 // `nsh package`: package-macos.sh checks the file and packages again when it changed.
@@ -17,13 +21,20 @@ import { fileURLToPath } from "node:url";
 const app = dirname(dirname(fileURLToPath(import.meta.url)));
 const repo = join(app, "..", "..");
 const out = join(app, "THIRD_PARTY_NOTICES.txt");
-const runner = join(app, ".nsh", "rust", "macos-app", "Cargo.toml");
-const TARGETS = ["aarch64-apple-darwin", "x86_64-apple-darwin"];
+const PLATFORMS = {
+  macos: ["aarch64-apple-darwin", "x86_64-apple-darwin"],
+  windows: ["x86_64-pc-windows-msvc"],
+  linux: ["x86_64-unknown-linux-gnu"],
+};
+const asked = process.argv.indexOf("--platform");
+const platform = asked > 0 ? process.argv[asked + 1] : { darwin: "macos", win32: "windows" }[process.platform] ?? "linux";
+const TARGETS = PLATFORMS[platform];
+const runner = join(app, ".nsh", "rust", `${platform}-app`, "Cargo.toml");
 /** What `nsh package` builds the runner with, for this app. */
 const FEATURES = "js,updater,svg";
 
 if (!existsSync(runner)) {
-  console.error("gen-notices: no .nsh/rust yet. Package the app once: sh scripts/package-macos.sh");
+  console.error("gen-notices: no .nsh/rust yet. Package the app once.");
   process.exit(1);
 }
 
@@ -208,6 +219,6 @@ if (process.argv.includes("--check")) {
 } else {
   writeFileSync(out, content);
   // The versions just listed, for checkouts that have none yet (prepare-nsh.mjs).
-  copyFileSync(join(app, ".nsh", "rust", "Cargo.lock"), join(app, "runner.Cargo.lock"));
+  if (platform === "macos") copyFileSync(join(app, ".nsh", "rust", "Cargo.lock"), join(app, "runner.Cargo.lock"));
   console.log(`gen-notices: ${crates.length} crates, ${npmRows.length} packages, ${texts.size} texts, ${(content.length / 1024).toFixed(0)} KB`);
 }

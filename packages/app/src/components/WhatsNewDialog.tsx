@@ -1,5 +1,6 @@
 import { Button, Group, Modal, Stack, Text } from "@mantine/core";
 import type { ReleaseNotesEntry } from "@orthodox-prayer-toolkit/editor/releaseNotes";
+import { notesHeading } from "@orthodox-prayer-toolkit/editor/versionLabel";
 
 type Props = {
   opened: boolean;
@@ -23,7 +24,7 @@ export function WhatsNewDialog({ opened, entries, onDismiss }: Props) {
         {entries.map((entry) => (
           <Stack key={entry.version} gap="xs">
             <Text fw={600} size="sm">
-              v{entry.version}
+              {notesHeading(entry.version)}
             </Text>
             {/* Plain list: Mantine List keeps li nowrap + inside markers, which clips wrapped lines. */}
             <ul className="whats-new-list">

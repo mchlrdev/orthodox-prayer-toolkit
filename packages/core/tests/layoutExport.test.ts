@@ -286,3 +286,16 @@ describe("exportLayoutDocxParallel", () => {
     expect(document).toContain("Holy God");
   });
 });
+
+it("Word export: a vertical tab breaks the line, other control characters are left out", async () => {
+  const prayer = fixturePrayer("html-export-sample.json");
+  const block = prayer.structure[0]!;
+  const tr = block.translations.find((t) => t.lang === "de")!;
+  delete tr.lines;
+  tr.text = "Uno\u000bDue\u0001\u000c\u001fTre";
+  const bytes = await exportLayoutDocx(prayer, { lang: "de", variant: "standard" });
+  const xml = unzipTexts(bytes)["word/document.xml"]!;
+  expect(xml).not.toMatch(/[\x00-\x08\x0B\x0C\x0E-\x1F]/);
+  expect(xml).toContain("Uno</w:t>");
+  expect(xml).toContain("DueTre");
+});

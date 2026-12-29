@@ -79,7 +79,7 @@ In development, the `examples/` sample library loads automatically (not a produc
 | `pnpm typecheck` | TypeScript across the monorepo |
 | `pnpm build` | Build all packages |
 | `pnpm dist:dir` | Local unpacked macOS app (smoke test) |
-| `pnpm release` | Bump version → tag → push (CI builds installers) |
+| `pnpm release` | Today's version → tag → push (CI builds installers) |
 
 ## Packages
 

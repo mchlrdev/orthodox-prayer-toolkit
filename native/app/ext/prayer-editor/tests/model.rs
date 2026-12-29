@@ -152,6 +152,14 @@ fn typing_commits_after_the_pause_only() {
 }
 
 #[test]
+fn pasted_control_characters_go_and_a_vertical_tab_breaks_the_line() {
+    let mut e = sample();
+    e.focus_cell("c", "de::a", -1, -1);
+    e.paste("Uno\u{b}Due\u{1}\u{c}\u{1f}\tTre");
+    assert_eq!(typed(&e), "Uno\nDue\tTre");
+}
+
+#[test]
 fn leaving_a_cell_commits_without_empty_lines() {
     let mut e = sample();
     e.focus_cell("b", "de::a", -1, -1);

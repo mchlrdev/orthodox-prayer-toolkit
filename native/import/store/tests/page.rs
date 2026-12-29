@@ -39,6 +39,15 @@ fn serve() -> String {
                     held.push(stream);
                     continue;
                 }
+                // Head at once, the body later.
+                "/late.pdf" | "/late" => {
+                    let kind = if path == "/late" { "text/html" } else { "application/pdf" };
+                    let head = format!("HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: 10\r\nConnection: close\r\n\r\n");
+                    let _ = stream.write_all(head.as_bytes());
+                    std::thread::sleep(Duration::from_millis(600));
+                    let _ = stream.write_all(&[1; 10]);
+                    continue;
+                }
                 _ => ("404 Not Found".into(), Vec::new()),
             };
             let head = format!(
@@ -88,4 +97,12 @@ fn limits_size_and_time_and_reports_the_answer() {
     assert_eq!((pdf.bytes.len(), pdf.content_type.as_str()), (10, "application/pdf"));
     // A PDF has a limit of its own.
     assert!(matches!(fetch_page(&format!("{url}/pdf"), 1000, 5, Duration::from_millis(1500)), Err(PageError::Refused(m)) if m.contains("too large")));
+}
+
+#[test]
+fn a_pdf_that_arrives_has_longer_than_a_page() {
+    let url = serve();
+    let limit = Duration::from_millis(300);
+    assert_eq!(fetch_page(&format!("{url}/late"), 1000, 20, limit).unwrap_err(), PageError::TooSlow);
+    assert_eq!(fetch_page(&format!("{url}/late.pdf"), 1000, 20, limit).unwrap().bytes.len(), 10);
 }

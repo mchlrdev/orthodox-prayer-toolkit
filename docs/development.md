@@ -114,7 +114,7 @@ Found in nsh 0.11.0 on macOS; check them again after an upgrade.
 | `pnpm --filter @orthodox-prayer-toolkit/core build` | Core dist (needed before app typecheck in clean clones) |
 | `pnpm dist:dir` | Unpacked macOS app under `packages/app/release/` |
 | `pnpm --filter @orthodox-prayer-toolkit/typeset build:addon` | Print engine (Typst addon); needs Rust — see [print-view.md](print-view.md) |
-| `pnpm release` | Interactive version bump + tag + push (see [RELEASE.md](RELEASE.md)) |
+| `pnpm release` | Today's version + tag + push (see [RELEASE.md](RELEASE.md)) |
 
 ## Package responsibilities
 

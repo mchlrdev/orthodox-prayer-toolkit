@@ -8,6 +8,7 @@ import {
   EMPTY_LAYOUT_FILE,
   isEmptyLayoutFile,
   layoutFileText,
+  layoutWriteText,
   layoutPathFor,
   renameLayoutFileKind,
   sanitizeLayoutFile,
@@ -343,12 +344,12 @@ export async function saveLayout(root: string, prayerPath: string): Promise<void
   if (!draft || !isLayoutDirty(draft)) return;
   const api = getToolkitApi();
   const path = layoutPathFor(prayerPath);
-  const text = layoutText(draft.file);
   let expected = draft.savedText;
   if (!draft.conflict && expected !== null && parseLayout(expected).unreadable === "damaged") {
     await binDamaged(root, prayerPath, expected);
     expected = null;
   }
+  const text = layoutWriteText(draft.file, expected);
   let done = false;
   if (!draft.conflict) {
     if (text !== null) done = await api.replaceText(root, path, expected, text);
@@ -362,7 +363,7 @@ export async function saveLayout(root: string, prayerPath: string): Promise<void
     putLayoutDraft({ ...now, conflict: true });
     throw new Error("The print layout changed outside the app. Choose a version, then save.");
   }
-  putLayoutDraft({ ...now, savedText: text, cleanText: text, conflict: false, restored: undefined, unreadable: undefined });
+  putLayoutDraft({ ...now, savedText: text, cleanText: layoutText(draft.file), conflict: false, restored: undefined, unreadable: undefined });
 }
 
 /** The layouts with unsaved changes. */

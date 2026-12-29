@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 use url::Url;
 
 const MAX_HOPS: u32 = 10;
+/// Once a PDF arrives, a whole book has this many times the time of a page.
+const PDF_TIME: u32 = 10;
 
 #[derive(Debug)]
 pub struct Page {
@@ -65,7 +67,10 @@ pub fn fetch_page(address: &str, max_bytes: u64, max_pdf_bytes: u64, timeout: Du
         let agent = super::agent_builder()
             .max_redirects(0)
             .max_redirects_will_error(false)
-            .timeout_global(Some(left))
+            .timeout_global(Some(left + timeout * (PDF_TIME - 1)))
+            .timeout_resolve(Some(left))
+            .timeout_connect(Some(left))
+            .timeout_recv_response(Some(left))
             .user_agent("Mozilla/5.0 (compatible; OrthodoxPrayerToolkit)")
             .build()
             .new_agent();
@@ -102,18 +107,19 @@ pub fn fetch_page(address: &str, max_bytes: u64, max_pdf_bytes: u64, timeout: Du
             {
                 return Err(too_large());
             }
-            response
-                .into_body()
-                .into_reader()
-                .take(max_bytes + 1)
-                .read_to_end(&mut bytes)
-                .map_err(|e| {
-                    if started.elapsed() >= timeout {
-                        PageError::TooSlow
-                    } else {
-                        PageError::Refused(format!("The page could not be loaded ({e})"))
-                    }
-                })?;
+            let limit = if pdf { timeout * PDF_TIME } else { timeout };
+            let mut body = response.into_body().into_reader().take(max_bytes + 1);
+            let mut chunk = [0; 16 * 1024];
+            loop {
+                let read = body.read(&mut chunk);
+                if started.elapsed() >= limit {
+                    return Err(PageError::TooSlow);
+                }
+                match read.map_err(|e| PageError::Refused(format!("The page could not be loaded ({e})")))? {
+                    0 => break,
+                    n => bytes.extend_from_slice(&chunk[..n]),
+                }
+            }
             if bytes.len() as u64 > max_bytes {
                 return Err(too_large());
             }

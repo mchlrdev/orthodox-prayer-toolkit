@@ -1,4 +1,4 @@
-import { readText, type Source } from "@orthodox-prayer-toolkit/core";
+import { readText, withoutControls, type Source } from "@orthodox-prayer-toolkit/core";
 import type { FetchedSource } from "../host";
 import type { ReadHtmlOptions } from "./htmlSegments";
 
@@ -50,7 +50,7 @@ export async function readImportInput(
   const id = options.id !== undefined ? { id: options.id } : {};
   if (input.html !== null) {
     const name = input.fileName ?? "Pasted text";
-    return { source: await readHtml(input.html, { ...id, name }), originHint: input.fileName };
+    return { source: await readHtml(withoutControls(input.html), { ...id, name }), originHint: input.fileName };
   }
   const url = inputUrl(input.text);
   if (url) {
@@ -58,13 +58,13 @@ export async function readImportInput(
     const final = new URL(page.url || url.href);
     const name = pageName(final);
     const source = /^text\/plain/i.test(page.contentType)
-      ? readText(page.text, { ...id, name })
-      : await readHtml(page.text, { ...id, name });
+      ? readText(withoutControls(page.text), { ...id, name })
+      : await readHtml(withoutControls(page.text), { ...id, name });
     if (source.segments.length === 0) throw new Error("The page has no text");
     return { source, originHint: final.hostname };
   }
   return {
-    source: readText(input.text, input.fileName ? { ...id, name: input.fileName } : id),
+    source: readText(withoutControls(input.text), input.fileName ? { ...id, name: input.fileName } : id),
     originHint: input.fileName,
   };
 }

@@ -1,7 +1,7 @@
-import { splitLines } from "./textRuns.js";
+import { splitLines, toRuns, withoutControls } from "./textRuns.js";
 import { paragraphStyleName, styleNameWithPrefix } from "./stylePrefix.js";
 import { resolveBlockDir } from "./resolveDir.js";
-import type { Prayer, StyleMap, Translation, VariantMeta } from "./types.js";
+import type { InlineContent, Prayer, StyleMap, Translation, VariantMeta } from "./types.js";
 import {
   blockSpeakerLabel,
   resolveParallelSpeakerExport,
@@ -171,7 +171,7 @@ function layoutSpeaker(
   if (label === null) return undefined;
   return {
     id: block.speaker!,
-    label,
+    label: withoutControls(label),
     styleName: speakerStyleName(prefixStem, block.speaker!),
   };
 }
@@ -189,8 +189,10 @@ function characterStylesOf(
 
 function linesFromTranslation(tr: Translation | null): LayoutRun[][] {
   if (!tr) return [[]];
-  if (Array.isArray(tr.lines)) return tr.lines.flatMap((line) => splitLines(line));
-  return tr.text !== undefined ? splitLines(tr.text) : [[]];
+  const split = (content: InlineContent) =>
+    splitLines(toRuns(content).map((r) => ({ t: r.t, v: withoutControls(r.v) })));
+  if (Array.isArray(tr.lines)) return tr.lines.flatMap(split);
+  return tr.text !== undefined ? split(tr.text) : [[]];
 }
 
 /**

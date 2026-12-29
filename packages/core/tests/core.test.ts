@@ -421,3 +421,10 @@ describe("style prefix", () => {
     expect(paragraphStyleName("", "verse", "rtl")).toBe("verse_rtl");
   });
 });
+
+it("resolveStyles: a Kind named like an Object property gets a whole style", async () => {
+  const { resolveStyles, FALLBACK_KIND_STYLE } = await import("../src/index.js");
+  const styles = resolveStyles({ discoveredKinds: ["constructor", "toString"], libraryOverrides: {} });
+  expect(styles["constructor"]).toEqual(FALLBACK_KIND_STYLE);
+  expect(styles["toString"]).toEqual(FALLBACK_KIND_STYLE);
+});

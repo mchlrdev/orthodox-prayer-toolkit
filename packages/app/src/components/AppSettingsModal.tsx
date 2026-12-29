@@ -1,4 +1,5 @@
 import { updateStatusMessage } from "@orthodox-prayer-toolkit/editor/updateStatus";
+import { versionLabel } from "@orthodox-prayer-toolkit/editor/versionLabel";
 import { useEffect, useState } from "react";
 import {
   Button,
@@ -338,7 +339,7 @@ export function AppSettingsModal({
           <div {...section("about")}>
             <Stack gap={6}>
               <Text size="sm">
-                {version ? `Version ${version}` : "Loading version…"}
+                {version ? `Version ${versionLabel(version)}` : "Loading version…"}
               </Text>
               {statusText ? (
                 <Group gap={8} wrap="nowrap" align="flex-start">

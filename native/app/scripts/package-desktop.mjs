@@ -26,7 +26,10 @@ const env = { ...process.env, CARGO_TARGET_DIR: join(app, "target"), CARGO_BUILD
 const run = (file, args, more = {}) => execFileSync(file, args, { cwd: app, env, stdio: "inherit", ...more });
 
 const helpers = join(app, "..", "target-import", "package");
-run("cargo", ["build", "--release", "--manifest-path", "../import/Cargo.toml", "-p", "prayer-reader", "-p", "prayer-model"], {
+// From their own workspace: native/app's .cargo patches a crate that prepare-nsh.mjs
+// only makes below.
+run("cargo", ["build", "--release", "-p", "prayer-reader", "-p", "prayer-model"], {
+  cwd: join(app, "..", "import"),
   env: { ...env, CARGO_TARGET_DIR: helpers, CARGO_INCREMENTAL: "0" },
 });
 
@@ -34,11 +37,13 @@ run("node", ["scripts/prepare-nsh.mjs"]);
 const pack = () =>
   run("nsh", ["package", "--target", windows ? "windows" : "linux", "--app-version", version, "-o", build]);
 pack();
-// The licences come from what was just built; a changed file goes into a second build.
+// The committed notices are those of the macOS build: write this system's and
+// build again with them.
 try {
   run("node", ["scripts/gen-notices.mjs", "--check"]);
 } catch {
-  console.warn("package-desktop: the licence notices are those of the macOS build (gen-notices.mjs).");
+  run("node", ["scripts/gen-notices.mjs"]);
+  pack();
 }
 
 const folder = join(build, NAME);

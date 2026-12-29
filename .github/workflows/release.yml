@@ -294,13 +294,15 @@ jobs:
           node scripts/check-release.mjs dist "${GITHUB_REF_NAME#v}"
 
       # A draft until every file is there: installed apps read the latest
-      # release and must never see half of one. Safe to run again.
+      # release and must never see half of one. Safe to run again. With the
+      # repository variable RELEASE_DRAFT=true it stays a draft (a rehearsal).
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_DRAFT: ${{ vars.RELEASE_DRAFT }}
         run: |
           set -eu
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
             gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes ""
           gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          test "$RELEASE_DRAFT" = "true" || gh release edit "$GITHUB_REF_NAME" --draft=false --latest

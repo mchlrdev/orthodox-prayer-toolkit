@@ -7,6 +7,7 @@ import {
   shouldShowWhatsNew,
 } from "@orthodox-prayer-toolkit/editor/releaseNotes";
 import { loadLastSeenWhatsNew, saveLastSeenWhatsNew } from "@orthodox-prayer-toolkit/editor/whatsNewPrefs";
+import { notesHeading } from "@orthodox-prayer-toolkit/editor/versionLabel";
 import { loadRecentLibraries } from "@orthodox-prayer-toolkit/editor/recentLibraries";
 import { flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { dirtyLayoutPaths } from "@orthodox-prayer-toolkit/editor/layoutDrafts";
@@ -168,7 +169,7 @@ function WhatsNew() {
         <Each of={shown()} key={(e) => e.version}>
           {(entry) => (
             <View class="gap-1.5">
-              <Text class="text-sm font-semibold leading-[21.7px] text-popover-foreground">{`v${entry().version}`}</Text>
+              <Text class="text-sm font-semibold leading-[21.7px] text-popover-foreground">{notesHeading(entry().version)}</Text>
               <View class="gap-1.5">
                 <Each of={entry().items}>
                   {(item) => (

@@ -1,17 +1,15 @@
 #!/usr/bin/env node
 /**
- * One-shot release: SemVer bump → commit → tag → push. The tag starts the
- * Release workflow, which builds and publishes everything (docs/RELEASE.md).
+ * One-shot release: today's version (version.mjs) → commit → tag → push. The tag
+ * starts the Release workflow, which builds and publishes everything (docs/RELEASE.md).
  *
  * Usage: pnpm release
- *        pnpm release -- patch
- *        pnpm release -- minor
- *        pnpm release -- major
  */
 import { execSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { nextVersion, stampNotes } from "./version.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const notesPath = resolve(root, "packages/editor/src/releaseNotes.ts");
@@ -25,29 +23,6 @@ function git(cmd) {
 
 function readPackageVersion() {
   return JSON.parse(readFileSync(packagePath, "utf8")).version;
-}
-
-function parseXyz(version) {
-  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
-  if (!match) return null;
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
-}
-
-function compareSemver(a, b) {
-  const pa = parseXyz(a);
-  const pb = parseXyz(b);
-  if (!pa || !pb) return null;
-  for (let i = 0; i < 3; i++) {
-    if (pa[i] !== pb[i]) return pa[i] - pb[i];
-  }
-  return 0;
-}
-
-function isOnePatchAhead(newer, base) {
-  const a = parseXyz(newer);
-  const b = parseXyz(base);
-  if (!a || !b) return false;
-  return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] + 1;
 }
 
 function parseReleaseNotes(src) {
@@ -82,7 +57,7 @@ function assertUniqueVersions(notes) {
   }
 }
 
-function assertNotesMatchCurrentVersion() {
+function readNotes() {
   const src = readFileSync(notesPath, "utf8");
   const notes = parseReleaseNotes(src);
   if (!notes) {
@@ -90,51 +65,19 @@ function assertNotesMatchCurrentVersion() {
     process.exit(1);
   }
   assertUniqueVersions(notes);
-  const pkgVersion = readPackageVersion();
-  const newest = notes[0].version;
-  if (newest === pkgVersion || isOnePatchAhead(newest, pkgVersion)) return;
-  const cmp = compareSemver(newest, pkgVersion);
-  if (cmp !== null && cmp < 0) {
-    console.error(
-      `Newest RELEASE_NOTES version (${newest}) is behind the package version (${pkgVersion}).`,
-    );
-  } else {
-    console.error(
-      `Newest RELEASE_NOTES version (${newest}) must equal the package version (${pkgVersion}) or be ahead by one patch.`,
-    );
+  if (notes.slice(1).some((n) => n.version === "next")) {
+    console.error(`The "next" row of RELEASE_NOTES must be the newest (${notesPath}).`);
+    process.exit(1);
   }
-  console.error("Update packages/editor/src/releaseNotes.ts before releasing.");
-  process.exit(1);
+  return { src, notes };
 }
 
+/** The "next" row takes the version being released. */
 function syncNotesVersion() {
-  const pkgVersion = readPackageVersion();
-  const src = readFileSync(notesPath, "utf8");
-  const notes = parseReleaseNotes(src);
-  if (!notes) {
-    console.error(`Could not parse RELEASE_NOTES in ${notesPath}.`);
-    process.exit(1);
-  }
-  assertUniqueVersions(notes);
-  const newest = notes[0];
-  if (newest.version === pkgVersion) return;
-  if (notes.some((n) => n.version === pkgVersion)) {
-    console.error(
-      `RELEASE_NOTES already has ${pkgVersion} but it is not the newest entry.`,
-    );
-    process.exit(1);
-  }
-  const next = src.replace(
-    /(export const RELEASE_NOTES[^=]*=\s*\[)/,
-    `$1\n  {\n    version: "${pkgVersion}",\n    items: [],\n  },`,
-  );
-  if (next === src) {
-    console.error(
-      `Could not prepend RELEASE_NOTES entry for ${pkgVersion} in ${notesPath}.`,
-    );
-    process.exit(1);
-  }
-  writeFileSync(notesPath, next);
+  const version = readPackageVersion();
+  const { src, notes } = readNotes();
+  if (notes[0].version === version) return;
+  writeFileSync(notesPath, stampNotes(src, version));
   execSync(`git add -- "${notesPath}"`);
 }
 
@@ -179,8 +122,17 @@ if (status) {
   process.exit(1);
 }
 
-assertNotesMatchCurrentVersion();
+if (process.argv.length > 2) {
+  console.error("pnpm release takes no arguments: the version is today's date.");
+  process.exit(1);
+}
+
+readNotes();
 assertSigningSecret();
+
+// The other releases of today may only be on GitHub.
+spawnSync("git", ["fetch", "--tags", "--quiet"], { cwd: root, stdio: "inherit" });
+const version = nextVersion(new Date(), git("tag -l").split("\n").map((t) => t.replace(/^v/, "")));
 
 // bumpp without --all runs `git commit <bumped package.json files>`; a pathspec
 // commit ignores everything else in the index, so the notes file staged by
@@ -191,6 +143,7 @@ const result = spawnSync(
   [
     "exec",
     "bumpp",
+    version,
     "-r",
     "--yes",
     "--all",
@@ -201,7 +154,6 @@ const result = spawnSync(
     "--push",
     "--execute",
     "node ./scripts/release.mjs --sync-notes",
-    ...process.argv.slice(2),
   ],
   { stdio: "inherit" },
 );

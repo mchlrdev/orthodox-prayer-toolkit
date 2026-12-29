@@ -5,15 +5,14 @@ export type ReleaseNotesEntry = { version: string; items: string[] };
  * entry whose version is ≤ the running app (`getAppInfo().version`);
  * auto-open uses unseen entries only (`version > lastSeen`).
  *
- * Before every push: prepend a block for the next tag if needed, add tiny
- * bullets for user-visible UI/export changes, never delete older rows.
- * `pnpm release` leaves a matching newest row alone, or prepends an empty
- * row for the new tag so history is not overwritten.
+ * Before every push: add tiny bullets for user-visible UI/export changes to the
+ * `next` row on top (prepend it if the last release took it), never delete
+ * older rows. `pnpm release` names that row after the version it releases.
  */
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
   {
-    // Next tag. Add bullets here before pushing user-visible UI/export work.
-    version: "0.4.3",
+    // The next release. Add bullets here before pushing user-visible UI/export work.
+    version: "next",
     items: [
       "A completely new app: the old one offers to install it, and your settings and recent libraries come along",
       "Deleted prayers go to the Trash, and removing a language can be undone",
@@ -55,6 +54,9 @@ export const RELEASE_NOTES: ReleaseNotesEntry[] = [
       "⌘J goes to the next thing to check, ⇧⌘J confirms it; a scan shows the unclear word in its picture",
       "The assistant finds words in quotes in every language and changes nothing when they are not there",
       "Import takes a PDF from a web address, and a new file or text always wins over one still loading",
+      "Versions are now dates, such as 29.12.2026",
+      "Stray control characters from pasted or imported text no longer stop Word from opening an export",
+      "Larger PDFs have time to download, also those with older non-English file names",
     ],
   },
   {
@@ -160,9 +162,9 @@ export function compareSemver(a: string, b: string): number | null {
   return 0;
 }
 
-/** Newest seeded row (array is newest-first), or `""` if the list is empty. */
+/** Newest released row (array is newest-first), or `""` if there is none. */
 export function newestNotesVersion(notes: readonly ReleaseNotesEntry[]): string {
-  return notes[0]?.version ?? "";
+  return notes.find((entry) => entry.version !== "next")?.version ?? "";
 }
 
 /** Entries with version ≤ `runningVersion` and at least one item, newest first. */

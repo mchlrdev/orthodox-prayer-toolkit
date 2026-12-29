@@ -1114,7 +1114,10 @@ impl Editor {
     }
 
     pub fn paste(&mut self, text: &str) {
-        let text = text.replace("\r\n", "\n").replace('\r', "\n");
+        // A vertical tab is a line break (Word's clipboard); other control
+        // characters would break the Word export.
+        let text = text.replace("\r\n", "\n").replace(['\r', '\u{b}'], "\n");
+        let text = text.replace(|c: char| c < ' ' && c != '\n' && c != '\t', "");
         if text.is_empty() || !self.focused {
             return;
         }

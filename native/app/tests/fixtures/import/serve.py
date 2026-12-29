@@ -20,6 +20,8 @@ PAGES = {
     "/scan.pdf": ("application/pdf", blank_pdf()),
     "/ru.html": ("text/html; charset=windows-1251", RUSSIAN.encode("cp1251")),
     "/page.html": ("text/html; charset=utf-8", "<!doctype html><title>x</title><h2>Erfundene Seite</h2><p>Aus dem Netz gelesen.</p><p>Amen.</p>".encode()),
+    # A name in windows-1251, as the address carries it.
+    "/%EC%EE%EB.pdf": ("application/pdf", (pathlib.Path(__file__).parent / "page.pdf").read_bytes()),
     "/page.pdf": ("application/pdf", (pathlib.Path(__file__).parent / "page.pdf").read_bytes()),
 }
 

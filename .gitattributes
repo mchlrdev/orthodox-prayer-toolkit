@@ -1,0 +1,2 @@
+# Applied with `git apply` (prepare-nsh.mjs): CRLF, as a Windows checkout makes it, does not apply.
+native/patches/*.patch text eol=lf

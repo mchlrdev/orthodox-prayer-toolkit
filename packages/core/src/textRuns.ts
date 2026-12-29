@@ -30,6 +30,14 @@ export function toRuns(content: InlineContent): TextRun[] {
   return content.map((r) => ({ t: r.t, v: r.v }));
 }
 
+/**
+ * Control characters that pasted and PDF text brings and Word cannot open: a
+ * vertical tab is a line break, the others go.
+ */
+export function withoutControls(text: string): string {
+  return text.replace(/\u000B/g, "\n").replace(/[\x00-\x08\x0C\x0E-\x1F]/g, "");
+}
+
 /** A "\n" in any run is a line break: the runs of each line, every run keeping its role. */
 export function splitLines(content: InlineContent): TextRun[][] {
   const lines: TextRun[][] = [[]];

@@ -405,6 +405,17 @@ describe("with a model", () => {
     expect(await readFile(`${dir}/aus-dem-pdf.json`, "utf8")).toContain("http://127.0.0.1:48765/page.pdf");
   }, 60_000);
 
+  run("a PDF with a windows-1251 name is read", async () => {
+    const { app } = await openExamples(open);
+    await app.press("role:button[Library menu]");
+    await app.press("text:Import…");
+    await app.type("id:import-text", "http://127.0.0.1:48765/%EC%EE%EB.pdf");
+    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
+    await app.press("id:import-submit");
+    await app.waitFor("id:import-workspace", { timeout: 30_000 });
+    expect(app.texts("id:import-workspace").join(" ")).toContain("127.0.0.1.pdf");
+  }, 60_000);
+
   for (const [name, address] of [
     ["a redirect that leaves the web", "http://127.0.0.1:48765/moved"],
     ["a page that is not there", "http://127.0.0.1:48765/nothing"],

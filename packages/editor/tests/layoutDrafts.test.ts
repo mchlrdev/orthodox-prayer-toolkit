@@ -52,6 +52,38 @@ describe("print layouts are saved with their Prayer", () => {
     expect("p.layout.json" in files).toBe(false);
   });
 
+  it("keeps what this version cannot read", async () => {
+    const newer = JSON.stringify({
+      formatVersion: EMPTY_LAYOUT_FILE.formatVersion,
+      later: 1,
+      editions: [{
+        id: "main",
+        name: "Main",
+        ribbon: { silk: true },
+        page: { format: "A6", bleedShape: "round" },
+        kinds: { prayer: { glow: 2 } },
+        inserts: [{ id: "a", type: "hologram", after: null }, { id: "b", type: "pageBreak", after: null, tilt: 3 }],
+      }],
+    });
+    const { files, drafts } = await setup({ "p.layout.json": newer });
+    await drafts.loadLayout("/lib", "p.json");
+    drafts.changeLayoutFile("/lib", "p.json", (f) => ({ ...f, editions: [{ ...f.editions[0]!, page: { format: "A5" } }] }));
+    await drafts.saveLayout("/lib", "p.json");
+    const saved = JSON.parse(files["p.layout.json"]!);
+    expect(saved.later).toBe(1);
+    expect(saved.editions[0].ribbon).toEqual({ silk: true });
+    expect(saved.editions[0].page).toEqual({ format: "A5", bleedShape: "round" });
+    expect(saved.editions[0].kinds).toEqual({ prayer: { glow: 2 } });
+    expect(saved.editions[0].inserts).toEqual([{ id: "b", type: "pageBreak", after: null, tilt: 3 }, { id: "a", type: "hologram", after: null }]);
+    expect(drafts.hasDirtyLayouts()).toBe(false);
+
+    // Nothing left that this version set: the file stays for the rest.
+    drafts.changeLayoutFile("/lib", "p.json", (f) => ({ ...f, editions: [{ id: "main", name: "Main" }] }));
+    await drafts.saveLayout("/lib", "p.json");
+    expect(JSON.parse(files["p.layout.json"]!).editions[0].page).toEqual({ bleedShape: "round" });
+    expect(drafts.hasDirtyLayouts()).toBe(false);
+  });
+
   it("writes nothing for a deleted Prayer", async () => {
     const { api, files, drafts } = await setup({ "p.json": "{}", "p.layout.json": LAYOUT });
     const { deletePrayer } = await import("../src/session/operations");

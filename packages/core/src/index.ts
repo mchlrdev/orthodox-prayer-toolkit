@@ -41,6 +41,7 @@ export {
   toggleNoteLines,
   unmarkNoteAt,
   unmarkRange,
+  withoutControls,
 } from "./textRuns.js";
 
 export { validate, validateForWrite } from "./validate.js";
@@ -429,6 +430,8 @@ export {
   setLayoutInserts,
   isLayoutPath,
   layoutFileText,
+  layoutWriteText,
+  renameLayoutTextKind,
   layoutFonts,
   layoutPathFor,
   renameLayoutKind,

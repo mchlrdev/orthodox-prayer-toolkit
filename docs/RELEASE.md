@@ -8,12 +8,18 @@ builds and publishes everything to **GitHub Releases**.
 On `main`, with a clean tree, CI green:
 
 ```bash
-pnpm release            # or: pnpm release -- patch | minor | major
+pnpm release
 ```
 
+The version is the day of the release, `YEAR.MMDD.BUILD` without leading
+zeros: `2026.1229.1`, a second release that day `2026.1229.2`, 5 January 2027
+`2027.105.1`. It is higher than every `0.x` one, and the app shows it as
+`29.12.2026` or `29.12.2026 (2)`.
+
 It checks What's new and that the repository has the `NATIVE_UPDATE_KEY`
-secret, bumps every `package.json` and `native/app/nsh.json`, commits, tags
-`vX.Y.Z` and pushes. Then watch the run under Actions.
+secret, takes the next version from the date and the tags, sets it in every
+`package.json` and `native/app/nsh.json`, commits, tags `vYEAR.MMDD.BUILD` and
+pushes. Then watch the run under Actions.
 
 | Job | Builds | If it fails |
 |-----|--------|-------------|
@@ -23,7 +29,8 @@ secret, bumps every `package.json` and `native/app/nsh.json`, commits, tags
 | `publish` | Signs `latest.json`, checks the files (`scripts/check-release.mjs`), publishes | Nothing is published |
 
 The release stays a draft until every file is uploaded. A failed run can be
-re-run from Actions.
+re-run from Actions. For a rehearsal, set the repository variable
+`RELEASE_DRAFT=true`: the release then stays a draft.
 
 ## What a release holds
 
@@ -104,7 +111,7 @@ unseen entry: `lastSeen` is null, or the entry’s version is greater than
 
 When open, the dialog lists **all** entries with version ≤ `runningVersion`
 (newest first), not only the unseen slice. Title is “What’s new”; each
-section is headed `vX.Y.Z`.
+section is headed with its date (`0.x` ones with `vX.Y.Z`).
 
 `runningVersion` comes from `getAppInfo()` (Electron `app.getVersion()`,
 browser-dev Vite define). If that IPC fails the renderer falls back to the
@@ -113,14 +120,10 @@ startup — the packaged renderer is built by
 `packages/app/scripts/build-electron.mjs` (`configFile: false`), which is a
 separate Vite config from `vite.config.ts`.
 
-The newest `RELEASE_NOTES` row may equal the **current** package version or
-be **ahead by one patch** (notes for the next tag, e.g. 0.3.5 while the
-package is 0.3.4). `pnpm release` fails before bumping if the newest row is
-behind the package, two rows share a version, or the file is unparseable.
-After bumpp, if the newest row already matches the new package version its
-items stay; if it still matches the previous package version, an empty
-`{ version: newTag, items: [] }` row is prepended — older rows are never
-overwritten.
+The newest row is `next`: the notes of the release to come, which has no number
+yet. The app does not show it. `pnpm release` names it after the version it
+releases (without one it adds an empty row) and fails before that if two rows
+share a version, `next` is not on top or the file is unparseable.
 
 ### Before every push
 
@@ -130,13 +133,11 @@ the push.
 
 Review `releaseNotes.ts`:
 
-- Prepend a new `{ version, items }` block for the **next** tag if that
-  row is not there yet (one patch ahead of root `package.json`). Never
-  delete older rows.
+- Prepend a `{ version: "next", items }` block if it is not there yet.
+  Never delete older rows.
 - Add or update short bullets on the newest row for **user-visible** UI /
   export changes in this push. Internal-only / test-only pushes may skip
-  new bullets; still confirm the newest row is the next tag, not a
-  shipped version.
+  new bullets.
 - Keep each version’s list tiny. Short English fragments or imperatives;
   glossary terms (Block, Kind, Speaker, Word table); no marketing.
 - GitHub Release body is not a substitute. In-app What’s new reads only

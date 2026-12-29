@@ -4,10 +4,10 @@ import {
   isValidKindId,
   renameStyleKey,
   kindDisplayLabel,
-  layoutFileText,
   layoutPathFor,
   rawPrayerKinds,
   renameLayoutFileKind,
+  renameLayoutTextKind,
   sanitizeLayoutFile,
   renameKind,
   renameTemplateKind,
@@ -70,7 +70,7 @@ async function renameKindInLayout(
     const before = await api.readText(root, path);
     const { file, newer, problems } = sanitizeLayoutFile(JSON.parse(before));
     if (newer || problems.length > 0 || !file.editions.some((e) => e.kinds?.[from])) return untouched;
-    const after = layoutFileText(renameLayoutFileKind(file, from, to));
+    const after = renameLayoutTextKind(before, from, to);
     return (await api.replaceText(root, path, before, after))
       ? { written: { before, after }, failed: null }
       : { written: null, failed: CHANGED_OUTSIDE };

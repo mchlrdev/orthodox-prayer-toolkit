@@ -1,4 +1,5 @@
 import type { AppUpdateCheckResult } from "./host";
+import { versionLabel } from "./versionLabel";
 
 /** What App settings → About says about an update check. */
 export function updateStatusMessage(result: AppUpdateCheckResult): string {
@@ -8,9 +9,9 @@ export function updateStatusMessage(result: AppUpdateCheckResult): string {
     case "up-to-date":
       return "You're up to date.";
     case "available":
-      return `Version ${result.latestVersion} is available.`;
+      return `Version ${versionLabel(result.latestVersion)} is available.`;
     case "ready":
-      return `Version ${result.latestVersion} is ready to install.`;
+      return `Version ${versionLabel(result.latestVersion)} is ready to install.`;
     case "error":
       return result.message;
   }

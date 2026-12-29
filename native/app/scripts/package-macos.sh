@@ -59,8 +59,10 @@ cross=""
 if [ "$target" != "$(uname -m)" ]; then
   cross="$([ "$arch" = arm64 ] && echo aarch64 || echo x86_64)-apple-darwin"
 fi
-MACOSX_DEPLOYMENT_TARGET=14.0 CARGO_TARGET_DIR="$helpers" CARGO_INCREMENTAL=0 \
-  cargo build --release --manifest-path ../import/Cargo.toml -p prayer-reader -p prayer-model ${cross:+--target "$cross"}
+# From their own workspace: native/app's .cargo patches a crate that prepare-nsh.mjs
+# only makes later.
+(cd ../import && MACOSX_DEPLOYMENT_TARGET=14.0 CARGO_TARGET_DIR="$helpers" CARGO_INCREMENTAL=0 \
+  cargo build --release -p prayer-reader -p prayer-model ${cross:+--target "$cross"})
 built="$helpers/${cross:+$cross/}release"
 pack() {
   sh scripts/locked.sh nsh package --target macos --arch "$target" --app-version "$version" --sign "${SIGN:--}" -o "$out"

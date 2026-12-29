@@ -251,6 +251,65 @@ export function layoutFileText(file: PrayerLayoutFile): string {
   return `${JSON.stringify({ formatVersion: LAYOUT_FORMAT_VERSION, editions: file.editions }, null, 2)}\n`;
 }
 
+const record = (v: unknown): Record<string, unknown> => (isObject(v) ? v : {});
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const nothing = (v: unknown) => v === undefined || (Array.isArray(v) ? v.length : Object.keys(record(v)).length) === 0;
+
+/** `edited` with what `raw` holds beyond `known`, the part of it this version can read. */
+function keepUnread(raw: unknown, known: unknown, edited: unknown): unknown {
+  if (Array.isArray(raw)) {
+    // Editions and inserts, matched by id; one removed here goes whole.
+    const byId = (items: unknown, id: unknown) => list(items).find((x) => record(x).id === id);
+    const kept = list(edited).map((x) => keepUnread(byId(raw, record(x).id), byId(known, record(x).id), x));
+    const unread = raw.filter((x) => !byId(known, record(x).id) && !byId(edited, record(x).id));
+    return [...kept, ...unread];
+  }
+  if (!isObject(raw) || (edited !== undefined && !isObject(edited))) return edited;
+  const out: Record<string, unknown> = {};
+  for (const key of new Set([...Object.keys(raw), ...Object.keys(record(edited))])) {
+    const now = record(edited)[key];
+    const read = Object.hasOwn(record(known), key);
+    if (!Object.hasOwn(raw, key)) out[key] = now;
+    else if (now !== undefined) out[key] = keepUnread(raw[key], record(known)[key], now);
+    else if (!read) out[key] = raw[key];
+    else if (typeof raw[key] === "object") {
+      const rest = keepUnread(raw[key], record(known)[key], undefined);
+      if (!nothing(rest)) out[key] = rest;
+    }
+  }
+  return out;
+}
+
+/**
+ * The text to write over `previous` (null: no file): what this version cannot
+ * read of it stays. Null: nothing to keep, no file.
+ */
+export function layoutWriteText(file: PrayerLayoutFile, previous: string | null): string | null {
+  const empty = isEmptyLayoutFile(file);
+  let raw: unknown = null;
+  try {
+    if (previous !== null) raw = JSON.parse(previous);
+  } catch {
+    // Damaged: there is nothing to keep.
+  }
+  if (!isObject(raw)) return empty ? null : layoutFileText(file);
+  const out = keepUnread(raw, sanitizeLayoutFile(raw).file, file) as PrayerLayoutFile;
+  if (empty && Object.keys(out).length === 2 && isEmptyLayoutFile(out)) return null;
+  return `${JSON.stringify({ ...out, formatVersion: LAYOUT_FORMAT_VERSION }, null, 2)}\n`;
+}
+
+/** The text of a readable layout file with Kind `from` renamed; what this version cannot read moves along. */
+export function renameLayoutTextKind(text: string, from: string, to: string): string {
+  const raw: unknown = JSON.parse(text);
+  const { file } = sanitizeLayoutFile(raw);
+  const editions = list(record(raw).editions).map((entry) => {
+    const { [from]: moved, ...kinds } = record(record(entry).kinds);
+    return moved === undefined ? entry : { ...record(entry), kinds: { ...kinds, [to]: moved } };
+  });
+  const renamed = JSON.stringify({ ...record(raw), editions });
+  return layoutWriteText(renameLayoutFileKind(file, from, to), renamed) ?? text;
+}
+
 /** True when the layout sets nothing. */
 export function isEmptyLayout(layout: PrayerLayout): boolean {
   return Object.keys(layout).every((k) => k === "id" || k === "name");

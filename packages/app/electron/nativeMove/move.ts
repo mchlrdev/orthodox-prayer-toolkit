@@ -5,6 +5,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { versionLabel } from "@orthodox-prayer-toolkit/editor/versionLabel";
 import { installLinux, installWindows, macInstallProblem, macInstallScript } from "./install";
 import { downloadAsset, fetchNativeAsset, platformKey, type NativeAsset, type ReleaseSource } from "./release";
 
@@ -129,7 +130,7 @@ export function createNativeMove(deps: MoveDeps) {
     const where = mac ? "takes this app's place" : "is installed beside this one, which you can remove afterwards";
     const pressed = await choose(
       NEW_APP,
-      `Orthodox Prayer Toolkit ${asset.version} is a new app; this one gets no new features. It ${where}.\n\n` +
+      `Orthodox Prayer Toolkit ${versionLabel(asset.version)} is a new app; this one gets no new features. It ${where}.\n\n` +
         "Your Libraries stay where they are. Settings and recent Libraries come along. Agent access must be set up again.",
       ["Install now", "Later", PAGE],
     );

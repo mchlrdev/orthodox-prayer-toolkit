@@ -72,8 +72,9 @@ export function resolveStyles(options: ResolveStylesOptions): StyleMap {
 
   const resolved: StyleMap = {};
   for (const kind of kindSet) {
-    const base = DEFAULT_KIND_STYLES[kind] ?? defaultPreset;
-    const override = libraryOverrides?.[kind];
+    // A Kind may be called "constructor": own entries only.
+    const base = Object.hasOwn(DEFAULT_KIND_STYLES, kind) ? DEFAULT_KIND_STYLES[kind]! : defaultPreset;
+    const override = libraryOverrides && Object.hasOwn(libraryOverrides, kind) ? libraryOverrides[kind] : undefined;
     resolved[kind] = override ? { ...base, ...override } : { ...base };
   }
 
