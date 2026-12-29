@@ -6,7 +6,7 @@ import { expect, open, test } from "nsh/test";
 import { readFile, writeFile } from "fs/promises";
 import { APP, pressCell, cells } from "./helpers";
 
-const SEEN = { "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "99.0.0" }) };
+const SEEN = { "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }) };
 
 test("Find starts with the words selected in the text", async () => {
   if (!process.env.PRAYER_TOOLKIT_LIBRARY) throw new Error("set PRAYER_TOOLKIT_LIBRARY to a copy of examples");

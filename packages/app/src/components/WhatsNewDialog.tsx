@@ -1,5 +1,5 @@
 import { Button, Group, Modal, Stack, Text } from "@mantine/core";
-import type { ReleaseNotesEntry } from "@orthodox-prayer-toolkit/editor/releaseNotes";
+import { noteGroups, type ReleaseNotesEntry } from "@orthodox-prayer-toolkit/editor/releaseNotes";
 import { notesHeading } from "@orthodox-prayer-toolkit/editor/versionLabel";
 
 type Props = {
@@ -26,12 +26,17 @@ export function WhatsNewDialog({ opened, entries, onDismiss }: Props) {
             <Text fw={600} size="sm">
               {notesHeading(entry.version)}
             </Text>
-            {/* Plain list: Mantine List keeps li nowrap + inside markers, which clips wrapped lines. */}
-            <ul className="whats-new-list">
-              {entry.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
+            {noteGroups(entry).map((group) => (
+              <Stack key={group.heading ?? ""} gap={4}>
+                {group.heading ? <Text size="sm">{group.heading}</Text> : null}
+                {/* Plain list: Mantine List keeps li nowrap + inside markers, which clips wrapped lines. */}
+                <ul className="whats-new-list">
+                  {group.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </Stack>
+            ))}
           </Stack>
         ))}
         <Group justify="flex-end">

@@ -9,7 +9,7 @@ import { cells, openPrayer, pressCell } from "./helpers";
 
 const ID = "tropar-prokopios";
 const dir = process.env.PRAYER_TOOLKIT_LIBRARY;
-const SEEN = { "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "99.0.0" }) };
+const SEEN = { "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }) };
 
 (dir ? test : test.skip)("edit a cell, save", async () => {
   const app = await open("../App.tsx", { width: 1280, height: 840, storage: SEEN });

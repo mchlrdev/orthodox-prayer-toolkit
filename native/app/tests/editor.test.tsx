@@ -11,7 +11,7 @@ import { APP, frames, still } from "./helpers";
 const ID = "ostergebete";
 const run = process.env.PRAYER_TOOLKIT_LIBRARY ? test : test.skip;
 const OUT = `${APP}/.nsh/shots`;
-const SEEN = { "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "99.0.0" }) };
+const SEEN = { "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }) };
 
 async function openPrayer() {
   const dir = process.env.PRAYER_TOOLKIT_LIBRARY;

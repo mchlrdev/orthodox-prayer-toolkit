@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RELEASE_NOTES } from "@orthodox-prayer-toolkit/editor/releaseNotes";
+import { notesMarkdown, RELEASE_NOTES } from "@orthodox-prayer-toolkit/editor/releaseNotes";
 
 const app = dirname(dirname(fileURLToPath(import.meta.url)));
 const [version, folder = join(app, "target", "package")] = process.argv.slice(2);
@@ -46,10 +46,10 @@ try {
   writeFileSync(join(entry, "nsh.json"), JSON.stringify({ name, id, version, updater }));
   writeFileSync(join(entry, "App.tsx"), "export default 1;\n");
 
-  const items = RELEASE_NOTES.find((e) => e.version === version)?.items ?? [];
+  const entryNotes = notesMarkdown(RELEASE_NOTES.find((e) => e.version === version) ?? { version });
   const notes = [];
-  if (items.length > 0) {
-    writeFileSync(join(work, "notes.md"), items.map((item) => `- ${item}\n`).join(""));
+  if (entryNotes) {
+    writeFileSync(join(work, "notes.md"), entryNotes);
     notes.push("--notes", join(work, "notes.md"));
   } else {
     console.warn(`releaseNotes.ts has nothing for ${version}: the manifest has no notes.`);

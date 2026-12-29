@@ -29,7 +29,7 @@ async function openPages({ pages = true, change, entry = "../App.tsx" }: Opening
     height: 840,
     colorScheme: "light",
     storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "99.0.0" }),
+      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
       "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
       "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
     },

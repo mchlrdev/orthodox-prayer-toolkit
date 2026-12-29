@@ -65,7 +65,7 @@ export async function start(dir: string, options: Options = {}): Promise<App> {
     platform: "macos",
     width: 1280,
     height: 840,
-    storage: { "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "99.0.0" }), ...options.storage },
+    storage: { "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }), ...options.storage },
     modules: {
       "nsh/desktop": {
         "FileDialog.openFolder": options.folder ?? (() => dir),

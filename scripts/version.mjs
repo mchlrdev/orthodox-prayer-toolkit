@@ -10,6 +10,12 @@ export function nextVersion(date, versions) {
   return `${day}${Math.max(0, ...builds) + 1}`;
 }
 
+/** The versions of releaseNotes.ts's rows, newest first. The notes themselves are not read. */
+export function noteVersions(src) {
+  const block = src.match(/export const RELEASE_NOTES[^=]*=\s*\[([\s\S]*?)\n\];/);
+  return block ? [...block[1].matchAll(/\bversion:\s*"([^"]+)"/g)].map((m) => m[1]) : [];
+}
+
 /** releaseNotes.ts with its `next` row named `version`; without one, an empty row is added. */
 export function stampNotes(src, version) {
   const next = /version:\s*"next"/;

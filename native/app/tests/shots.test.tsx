@@ -17,7 +17,7 @@ type Theme = "light" | "dark";
 
 async function start(theme: Theme, lib: "a" | "d" | `${"m" | "c" | "f" | "g" | "n" | "p"}-${Theme}` | null, size: { width?: number; seen?: string } = {}) {
   const storage: Record<string, string> = {
-    "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: size.seen ?? "99.0.0" }),
+    "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: size.seen ?? "9999.0.0" }),
     "orthodox-prayer-toolkit.appearance-prefs": JSON.stringify({ colorScheme: theme }),
   };
   if (lib) {
@@ -218,9 +218,12 @@ for (const theme of ["light", "dark"] as const) {
   });
 
   picture(`${theme}: what's new`, async () => {
-    const app = await start(theme, null, { seen: "0.0.0" });
+    const app = await start(theme, null, { seen: "0.4.1" });
     await app.waitFor("id:whats-new");
     await shot(app, theme, "16-whats-new", null);
+    await app.press("id:release:0.4.1");
+    await app.wait(400);
+    await shot(app, theme, "16b-whats-new-older", null);
   });
 
   picture(`${theme}: column menus, invalid, duplicate ids`, async () => {
@@ -419,7 +422,7 @@ async function onCopy(theme: Theme, extra: Record<string, string> = {}) {
     height: 840,
     colorScheme: theme,
     storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "99.0.0" }),
+      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
       "orthodox-prayer-toolkit.appearance-prefs": JSON.stringify({ colorScheme: theme }),
       "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
       "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
@@ -606,7 +609,7 @@ for (const theme of ["light", "dark"] as const) {
       height: 840,
       colorScheme: theme,
       storage: {
-        "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "99.0.0" }),
+        "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
         "orthodox-prayer-toolkit.appearance-prefs": JSON.stringify({ colorScheme: theme }),
         "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
         "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),

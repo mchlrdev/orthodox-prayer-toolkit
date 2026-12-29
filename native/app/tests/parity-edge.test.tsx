@@ -52,7 +52,7 @@ describe("loading", () => {
   test("a recent Library that is gone: toast, and it keeps its entry", async () => {
     const storage = {
       "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: `${APP}/target/weg`, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "99.0.0" }),
+      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
     };
     const app = await open("../App.tsx", { platform: "macos", width: 1280, height: 840, storage });
     await app.waitFor("role:button[Open library…]");

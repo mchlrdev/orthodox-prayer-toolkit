@@ -1,14 +1,5 @@
-/** Unsaved changes, delete, Kind rename and What's new. */
-import { signal, Text, View } from "nsh";
-import {
-  newestNotesVersion,
-  notesForRunning,
-  RELEASE_NOTES,
-  shouldShowWhatsNew,
-} from "@orthodox-prayer-toolkit/editor/releaseNotes";
-import { loadLastSeenWhatsNew, saveLastSeenWhatsNew } from "@orthodox-prayer-toolkit/editor/whatsNewPrefs";
-import { notesHeading } from "@orthodox-prayer-toolkit/editor/versionLabel";
-import { loadRecentLibraries } from "@orthodox-prayer-toolkit/editor/recentLibraries";
+/** Unsaved changes and delete. */
+import { Text, View } from "nsh";
 import { flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { dirtyLayoutPaths } from "@orthodox-prayer-toolkit/editor/layoutDrafts";
 import { Button } from "../../ui/Button";
@@ -16,6 +7,7 @@ import { ConfirmDialog, Modal } from "../../ui/Modal";
 import { pick, session } from "../../app/store";
 import { api } from "../../platform/api";
 import { TRASH } from "../../platform/shortcut";
+import { WhatsNew } from "./WhatsNew";
 
 export function UnsavedChanges() {
   const pending = pick((s) => s.pendingLeave);
@@ -119,75 +111,6 @@ function DeletePrayer() {
         void session().deleteEntry(entry);
       }}
     />
-  );
-}
-
-function WhatsNew() {
-  const open = signal(false);
-  const version = signal("");
-  const older = signal(false);
-  void api
-    .getAppInfo()
-    .then((info) => info.version)
-    .catch(() => newestNotesVersion(RELEASE_NOTES))
-    .then((running) => {
-      version.set(running);
-      const lastSeen = loadLastSeenWhatsNew();
-      // The very first start: nothing is new to whoever has not used the app.
-      if (lastSeen === null && loadRecentLibraries().length === 0) return saveLastSeenWhatsNew(running);
-      open.set(shouldShowWhatsNew({ lastSeen, runningVersion: running, notes: RELEASE_NOTES }));
-    });
-  const dismiss = () => {
-    saveLastSeenWhatsNew(version());
-    open.set(false);
-  };
-  const entries = () => (version() ? notesForRunning(RELEASE_NOTES, version()) : []);
-  const shown = () => (older() ? entries() : entries().slice(0, 1));
-  return (
-    <Modal
-      open={open() && entries().length > 0}
-      rank="waits"
-      title="What’s new"
-      size="md"
-      cap={576}
-      onClose={dismiss}
-      footer={
-        <>
-          <If when={!older() && entries().length > 1}>
-            <Button variant="subtle" testID="older-versions" onPress={() => older.set(true)}>
-              Show older versions
-            </Button>
-          </If>
-          <View class="flex-1" />
-          <Button variant="filled" onPress={dismiss}>
-            Got it
-          </Button>
-        </>
-      }
-    >
-      <View testID="whats-new" class="gap-4">
-        <Each of={shown()} key={(e) => e.version}>
-          {(entry) => (
-            <View class="gap-1.5">
-              <Text class="text-sm font-semibold leading-[21.7px] text-popover-foreground">{notesHeading(entry().version)}</Text>
-              <View class="gap-1.5">
-                <Each of={entry().items}>
-                  {(item) => (
-                    <View class="flex-row">
-                      {/* The browser's list disc, rounder and larger than the "•" glyph. */}
-                      <View class="h-[20.3px] w-4 justify-center pl-[3px]">
-                        <View class="size-[5px] rounded-full bg-muted-foreground" />
-                      </View>
-                      <Text class="min-w-0 flex-1 text-sm leading-[20.3px] text-popover-foreground">{item()}</Text>
-                    </View>
-                  )}
-                </Each>
-              </View>
-            </View>
-          )}
-        </Each>
-      </View>
-    </Modal>
   );
 }
 

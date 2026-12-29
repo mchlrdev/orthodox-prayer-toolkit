@@ -9,7 +9,7 @@ import { execSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { nextVersion, stampNotes } from "./version.mjs";
+import { nextVersion, noteVersions, stampNotes } from "./version.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const notesPath = resolve(root, "packages/editor/src/releaseNotes.ts");
@@ -25,58 +25,30 @@ function readPackageVersion() {
   return JSON.parse(readFileSync(packagePath, "utf8")).version;
 }
 
-function parseReleaseNotes(src) {
-  const block = src.match(
-    /export const RELEASE_NOTES[^=]*=\s*\[([\s\S]*?)\n\];/,
-  );
-  if (!block) return null;
-  const body = block[1];
-  const entries = [];
-  const objRe =
-    /\{\s*version:\s*"([^"]+)"\s*,\s*items:\s*\[([\s\S]*?)\]\s*,?\s*\}/g;
-  let match;
-  while ((match = objRe.exec(body))) {
-    const items = [...match[2].matchAll(/"((?:\\.|[^"\\])*)"/g)].map(
-      (m) => m[1],
-    );
-    entries.push({ version: match[1], items });
-  }
-  if (entries.length === 0) return null;
-  return entries;
-}
-
-function assertUniqueVersions(notes) {
-  const versions = notes.map((n) => n.version);
-  const seen = new Set();
-  for (const version of versions) {
-    if (seen.has(version)) {
-      console.error(`RELEASE_NOTES has duplicate version ${version}.`);
-      process.exit(1);
-    }
-    seen.add(version);
-  }
-}
-
 function readNotes() {
   const src = readFileSync(notesPath, "utf8");
-  const notes = parseReleaseNotes(src);
-  if (!notes) {
+  const versions = noteVersions(src);
+  if (versions.length === 0) {
     console.error(`Could not parse RELEASE_NOTES in ${notesPath}.`);
     process.exit(1);
   }
-  assertUniqueVersions(notes);
-  if (notes.slice(1).some((n) => n.version === "next")) {
+  const twice = versions.find((version, i) => versions.indexOf(version) !== i);
+  if (twice) {
+    console.error(`RELEASE_NOTES has duplicate version ${twice}.`);
+    process.exit(1);
+  }
+  if (versions.indexOf("next") > 0) {
     console.error(`The "next" row of RELEASE_NOTES must be the newest (${notesPath}).`);
     process.exit(1);
   }
-  return { src, notes };
+  return { src, versions };
 }
 
 /** The "next" row takes the version being released. */
 function syncNotesVersion() {
   const version = readPackageVersion();
-  const { src, notes } = readNotes();
-  if (notes[0].version === version) return;
+  const { src, versions } = readNotes();
+  if (versions[0] === version) return;
   writeFileSync(notesPath, stampNotes(src, version));
   execSync(`git add -- "${notesPath}"`);
 }

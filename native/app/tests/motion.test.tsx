@@ -18,7 +18,7 @@ async function held(options: { reducedMotion?: boolean; width?: number; prayers?
     reducedMotion: options.reducedMotion,
     clock: {},
     storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "99.0.0" }),
+      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
       "orthodox-prayer-toolkit.appearance-prefs": JSON.stringify({ colorScheme: "light" }),
       "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
       "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),

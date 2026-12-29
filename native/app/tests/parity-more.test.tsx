@@ -24,7 +24,7 @@ describe("files", () => {
       platform: "macos",
       width: 1280,
       height: 840,
-      storage: { "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "99.0.0" }) },
+      storage: { "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }) },
     });
     await app.waitFor("id:prayer:ostergebete");
     await app.wait(300);

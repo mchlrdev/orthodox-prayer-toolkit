@@ -32,7 +32,7 @@ Root [README.md](README.md) is the human landing page. Do not treat `.scratch/` 
 4. **No empty translation keys** — missing variant = omit entry.
 5. **Id ↔ filename** — `{id}.json`; never silently overwrite on id collision.
 6. **Vocabulary** — Library, Block, Kind, Variant, Session draft (see glossary). Avoid “vault”, “buffer”, “cwd” for those concepts.
-7. **What’s new on push** — before every `git push` of user-visible UI or export work, update [`packages/editor/src/releaseNotes.ts`](packages/editor/src/releaseNotes.ts) using [docs/RELEASE.md](docs/RELEASE.md) → What’s new notes. The newest row is `next` (add it on top if the last release took it; `pnpm release` names it). Add a tiny English bullet for each user-visible change in this push. Older rows stay.
+7. **What’s new on push** — before every `git push` of user-visible UI or export work, update [`packages/editor/src/releaseNotes.ts`](packages/editor/src/releaseNotes.ts) using [docs/RELEASE.md](docs/RELEASE.md) → What’s new notes. The newest row is `next` (add it on top if the last release took it; `pnpm release` names it). Put a short English line for each user-visible change under its `new`, `better` or `fixed`; at most 5, 5 and 4 per release, the most noticeable ones. Older rows stay.
 
 ## Where to change what
 
@@ -93,7 +93,7 @@ It runs what does not disturb each other side by side, holds the display awake, 
 
 Run the app: `PRAYER_TOOLKIT_LIBRARY="$TMPDIR/lib" sh scripts/locked.sh nsh run`. Package: `sh scripts/package-macos.sh`.
 
-**Push gate:** if this work is going to `git push` and includes user-visible UI or export changes, `packages/editor/src/releaseNotes.ts` newest `version` is `next` and that row has a bullet for each of those changes. Done = that file matches the push; older rows unchanged.
+**Push gate:** if this work is going to `git push` and includes user-visible UI or export changes, `packages/editor/src/releaseNotes.ts` newest `version` is `next` and that row’s `new` / `better` / `fixed` name those changes (within the limits of rule 7). Done = that file matches the push; older rows unchanged.
 
 ## nsh: what to know before touching `native/app`
 

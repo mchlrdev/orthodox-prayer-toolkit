@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error a plain script of the repository
-import { nextVersion, stampNotes } from "../../../scripts/version.mjs";
+import { nextVersion, noteVersions, stampNotes } from "../../../scripts/version.mjs";
 import { newestNotesVersion, notesForRunning, shouldShowWhatsNew } from "../src/releaseNotes";
 import { notesHeading, versionLabel } from "../src/versionLabel";
 
@@ -16,6 +16,13 @@ describe("versions by date", () => {
     expect(stampNotes(src, "2026.1229.1")).toBe(src.replace('"next"', '"2026.1229.1"'));
     const none = src.replace('"next"', '"0.4.2"');
     expect(stampNotes(none, "2026.1229.1")).toContain('[\n  {\n    version: "2026.1229.1",\n    items: [],\n  },\n  {');
+  });
+
+  it("the release reads every row's version, grouped or flat", () => {
+    const src =
+      'export type E = { version: string };\nexport const RELEASE_NOTES: E[] = [\n  {\n    version: "next",\n    new: ["A [1]"],\n    fixed: ["B"],\n  },\n  { version: "0.4.2", items: [] },\n];\n';
+    expect(noteVersions(src)).toEqual(["next", "0.4.2"]);
+    expect(noteVersions("nothing")).toEqual([]);
   });
 
   it("is shown as the date, old versions as they were", () => {

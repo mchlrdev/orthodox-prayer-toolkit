@@ -1,62 +1,65 @@
-export type ReleaseNotesEntry = { version: string; items: string[] };
+/** A release's notes, grouped. Releases before the native app have one flat `items` list. */
+export type ReleaseNotesEntry = {
+  version: string;
+  new?: string[];
+  better?: string[];
+  fixed?: string[];
+  items?: string[];
+};
+
+export type NoteGroup = { heading: "New" | "Better" | "Fixed" | null; items: string[] };
+
+/** What a release shows: its groups in this order, the empty ones left out. */
+export function noteGroups(entry: ReleaseNotesEntry): NoteGroup[] {
+  const groups: NoteGroup[] = [
+    { heading: null, items: entry.items ?? [] },
+    { heading: "New", items: entry.new ?? [] },
+    { heading: "Better", items: entry.better ?? [] },
+    { heading: "Fixed", items: entry.fixed ?? [] },
+  ];
+  return groups.filter((group) => group.items.length > 0);
+}
+
+/** A release's notes as the update manifest carries them; `""` if it has none. */
+export function notesMarkdown(entry: ReleaseNotesEntry): string {
+  return noteGroups(entry)
+    .map(({ heading, items }) => `${heading ? `${heading}\n` : ""}${items.map((item) => `- ${item}\n`).join("")}`)
+    .join("\n");
+}
 
 /**
  * User-facing What’s new history, newest first. The dialog lists every
  * entry whose version is ≤ the running app (`getAppInfo().version`);
  * auto-open uses unseen entries only (`version > lastSeen`).
  *
- * Before every push: add tiny bullets for user-visible UI/export changes to the
- * `next` row on top (prepend it if the last release took it), never delete
- * older rows. `pnpm release` names that row after the version it releases.
+ * Before every push: add a short line for each user-visible UI/export change to
+ * `new`, `better` or `fixed` of the `next` row on top (prepend it if the last
+ * release took it), never delete older rows. `pnpm release` names that row
+ * after the version it releases.
  */
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
   {
-    // The next release. Add bullets here before pushing user-visible UI/export work.
+    // The next release. Add lines here before pushing user-visible UI/export work (docs/RELEASE.md).
     version: "next",
-    items: [
-      "A completely new app: the old one offers to install it, and your settings and recent libraries come along",
-      "Deleted prayers go to the Trash, and removing a language can be undone",
-      "Import also takes prayer files (Data (JSON)) from elsewhere; they are copied into the library",
-      "“Add translation” sits next to the columns, with a list of languages to pick from",
-      "Export starts with PDF, then Word; HTML tags and other rarely used choices are under Advanced",
-      "Menus open from the keyboard with Shift+F10, and text contrast is higher in light and dark",
-      "Shorter, clearer wording throughout, with one name for each thing",
-      "Adding a translation asks for its title; two translations of one language are told apart",
-      "Problems are said in plain words, and built-in speaker names no longer raise warnings",
-      "A new speaker takes any name, in any script",
-      "“Save a copy…” in the row and File menus; menu entries that cannot act are dimmed",
-      "The print view is now called Pages",
-      "Dense PDF pages in Import: every paragraph can be picked",
-      "Updating a library to the new file format says plainly what it does",
-      "Saving, quitting or switching right after typing in a settings field no longer loses the text",
-      "Unsaved changes are kept when their file is deleted or renamed outside the app",
-      "A changed file asks which version to keep: “Save my version” or “Use the other version”",
-      "New library asks about unsaved changes before it creates the folder",
-      "An empty title is listed under the problems to fix",
-      "License and source that nobody filled in show as empty fields",
-      "A prayer changed outside the app writes neither its text nor its print layout until you choose a version",
-      "Updating from Library settings names the prayers it left out, and why",
-      "New desktop app: unsaved changes are kept aside and offered again after a crash",
-      "A library folder that is not there (a stick taken out, a renamed folder) is said; your work stays until it is back",
-      "A library on a USB stick or network drive is no longer disturbed by the system’s own files",
-      "Kind rename stops and names files it cannot read",
-      "A prayer cannot take the names the app uses for its own files (manifest, styles, templates)",
-      "A Kind rename that stopped half-way can be finished",
-      "Library memory changed outside the app is no longer written over",
-      "In dark mode the field you type in no longer looks like one with an error",
-      "Find no longer pulls the view away while you type, only a new search moves it",
-      "On the pages, Undo goes to what it changed, and editing a long block keeps your place",
-      "Undo from the Edit menu scrolls to what it changed, and switching between text and Pages shows the Find hit",
-      "Import with two languages: “Pair in order from here on” puts shifted lines right in one go, and each paragraph shows its partner",
-      "The assistant marks the first pair it doubts and checks again after a correction; it never parts pairs itself",
-      "What you decide in an import stays: no later answer of the assistant changes it, and Undo takes back only your own steps",
-      "A stopped sorting can be continued, and Save says when something is not sorted or checked yet",
-      "⌘J goes to the next thing to check, ⇧⌘J confirms it; a scan shows the unclear word in its picture",
-      "The assistant finds words in quotes in every language and changes nothing when they are not there",
-      "Import takes a PDF from a web address, and a new file or text always wins over one still loading",
-      "Versions are now dates, such as 29.12.2026",
-      "Stray control characters from pasted or imported text no longer stop Word from opening an export",
-      "Larger PDFs have time to download, also those with older non-English file names",
+    new: [
+      "A completely new app; settings and libraries come along",
+      "Pages shows a prayer as it prints, with its own layout",
+      "Unsaved changes come back after a crash",
+      "Import also takes prayer files and PDF web addresses",
+      "“Save a copy…” for any prayer",
+    ],
+    better: [
+      "Export starts with PDF; rare choices are under Advanced",
+      "Deleted prayers go to the Trash",
+      "Removing a language can be undone",
+      "Two-language imports realign shifted lines in one go",
+      "Clearer wording and higher text contrast",
+    ],
+    fixed: [
+      "Changes made outside the app are not overwritten",
+      "Text typed just before saving or quitting is not lost",
+      "Find no longer moves the view while you type",
+      "Pasted control characters no longer break Word exports",
     ],
   },
   {
@@ -167,14 +170,14 @@ export function newestNotesVersion(notes: readonly ReleaseNotesEntry[]): string 
   return notes.find((entry) => entry.version !== "next")?.version ?? "";
 }
 
-/** Entries with version ≤ `runningVersion` and at least one item, newest first. */
+/** Entries with version ≤ `runningVersion` and at least one note, newest first. */
 export function notesForRunning(
   notes: readonly ReleaseNotesEntry[],
   runningVersion: string,
 ): ReleaseNotesEntry[] {
   return notes
     .filter((entry) => {
-      if (entry.items.length === 0) return false;
+      if (noteGroups(entry).length === 0) return false;
       const cmp = compareSemver(entry.version, runningVersion);
       return cmp !== null && cmp <= 0;
     })
@@ -215,4 +218,18 @@ export function shouldShowWhatsNew(args: {
     runningVersion.length > 0 &&
     unseenNotes(notes, lastSeen, runningVersion).length > 0
   );
+}
+
+/**
+ * The versions the dialog shows opened: the unseen ones. Who has seen none
+ * (or saw them all) gets the newest only, not the whole history.
+ */
+export function openVersions(
+  notes: readonly ReleaseNotesEntry[],
+  lastSeen: string | null,
+  runningVersion: string,
+): string[] {
+  const all = notesForRunning(notes, runningVersion);
+  const unseen = lastSeen && parseXyz(lastSeen) ? unseenNotes(notes, lastSeen, runningVersion) : [];
+  return (unseen.length > 0 ? unseen : all.slice(0, 1)).map((entry) => entry.version);
 }

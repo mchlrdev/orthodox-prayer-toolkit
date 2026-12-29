@@ -98,20 +98,29 @@ Source of truth is one file shipped with the app:
 [`packages/editor/src/releaseNotes.ts`](../packages/editor/src/releaseNotes.ts).
 
 ```ts
-export type ReleaseNotesEntry = { version: string; items: string[] };
+export type ReleaseNotesEntry = {
+  version: string;
+  new?: string[];
+  better?: string[];
+  fixed?: string[];
+  items?: string[]; // releases before the native app, flat; not used for new ones
+};
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [ /* newest first */ ];
 ```
 
 Auto-open when `runningVersion` is nonempty **and** there is at least one
 unseen entry: `lastSeen` is null, or the entry’s version is greater than
-`lastSeen` by semver, **and** that version is ≤ `runningVersion`. Empty
-`items` rows are skipped. Dismiss (Got it / overlay / Escape) stores
+`lastSeen` by semver, **and** that version is ≤ `runningVersion`. Rows without
+notes are skipped. Dismiss (Got it / close / Escape) stores
 `lastSeenWhatsNew = runningVersion` in localStorage
 (`orthodox-prayer-toolkit.whats-new`).
 
-When open, the dialog lists **all** entries with version ≤ `runningVersion`
-(newest first), not only the unseen slice. Title is “What’s new”; each
-section is headed with its date (`0.x` ones with `vX.Y.Z`).
+The dialog holds **all** entries with version ≤ `runningVersion`, newest first.
+The unseen ones are open (only the newest if `lastSeen` is null); the older ones
+are rows that open in place. Each release is headed with its date (`0.x` ones
+with `vX.Y.Z`), its notes under “New”, “Better” and “Fixed”; an empty group is
+not shown. The Electron app shows every release open. The update manifest
+(`latest.json`) carries the released row with the same headings.
 
 `runningVersion` comes from `getAppInfo()` (Electron `app.getVersion()`,
 browser-dev Vite define). If that IPC fails the renderer falls back to the
@@ -133,19 +142,22 @@ the push.
 
 Review `releaseNotes.ts`:
 
-- Prepend a `{ version: "next", items }` block if it is not there yet.
+- Prepend a `{ version: "next" }` block if it is not there yet.
   Never delete older rows.
-- Add or update short bullets on the newest row for **user-visible** UI /
-  export changes in this push. Internal-only / test-only pushes may skip
-  new bullets.
-- Keep each version’s list tiny. Short English fragments or imperatives;
-  glossary terms (Block, Kind, Speaker, Word table); no marketing.
+- Put each **user-visible** UI / export change of this push under `new`,
+  `better` or `fixed` of the newest row. Internal-only / test-only pushes may
+  skip this. A fault in something that is itself unreleased needs no line.
+- Write for people who use the app: short lines, the most noticeable first, at
+  most 5 `new`, 5 `better` and 4 `fixed` per release. When a group is full,
+  merge or drop the least noticeable line.
+- Short plain English; glossary terms (Block, Kind, Speaker, Word table); no
+  marketing.
 - GitHub Release body is not a substitute. In-app What’s new reads only
   this file.
 
-Do not invent bullets for uncommitted WIP. No separate CHANGELOG.md — this
+Do not invent lines for uncommitted WIP. No separate CHANGELOG.md — this
 file is enough. A placeholder like “UI fixes and improvements” is not a
-bullet: name the user-visible change, or leave `items` empty until there
+line: name the user-visible change, or leave the groups out until there
 is one.
 
 ### Local smoke test (macOS only)
@@ -263,4 +275,4 @@ links stay correct. In Actions, `GITHUB_REPOSITORY` is also used.
 | Electron apps never see updates | Tag not `vX.Y.Z`, or a `latest*.yml` missing |
 | `Cannot download …-mac.zip, status 404` | Electron file names with spaces; `artifactName` in `electron-builder.yml` must stay space-free |
 | macOS/Windows: `packaging/signing` fails on an empty `CSC_LINK` | The workflow unsets empty signing variables; keep that |
-| What's new missing after update | No unseen row with items in `releaseNotes.ts` of the tagged commit |
+| What's new missing after update | No unseen row with notes in `releaseNotes.ts` of the tagged commit |
