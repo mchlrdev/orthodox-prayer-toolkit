@@ -99,7 +99,7 @@ describe("importPrayerFile", () => {
     const api = stubApi({ writeText, pickPrayerJson: async () => ({ name: "blank.json", content: JSON.stringify(prayer) }) });
     const state = { ...emptySessionState(), catalog: catalogOf({}) };
     const result = await importPrayerFile(state, api);
-    expect(result.notices).toEqual([{ color: "accent", title: "Cannot import", message: "The German title is empty." }]);
+    expect(result.notices).toEqual([{ color: "accent", title: "Cannot import", message: "The de / standard title is empty." }]);
     expect(writeText).not.toHaveBeenCalled();
   });
 

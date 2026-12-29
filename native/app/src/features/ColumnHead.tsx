@@ -4,8 +4,7 @@
  * language the Prayer has, or asks for a new one.
  */
 import { Text, View } from "nsh";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
-import { sameVariant, variantKey, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
+import { sameVariant, variantKey, variantLabel, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
 import { Button, IconButton } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
@@ -33,7 +32,7 @@ export function ColumnName(props: { index: number }) {
   const entries = (): MenuEntry[] => [
     { heading: "Show instead" },
     ...variants().map((v): MenuEntry => ({
-      label: variantName(v, variants()),
+      label: variantLabel(v),
       detail: v.title || undefined,
       disabled: sameVariant(v, col()!),
       onSelect: () => {
@@ -52,7 +51,7 @@ export function ColumnName(props: { index: number }) {
       <View class="min-w-0 shrink flex-row items-center">
         <If
           when={variants().length > 1}
-          else={<Text class="line-clamp-1 shrink px-1.5 text-xs font-semibold text-muted-foreground">{variantName(col()!, variants())}</Text>}
+          else={<Text class="line-clamp-1 shrink px-1.5 text-xs font-semibold text-muted-foreground">{variantLabel(col()!)}</Text>}
         >
           <Menu
             width={240}
@@ -60,8 +59,8 @@ export function ColumnName(props: { index: number }) {
             trigger={
               <ColumnTitle
                 testID={`chip:${variantKey(col()!)}`}
-                label={`Language of column ${props.index + 1}: ${variantName(col()!, variants())}`}
-                name={variantName(col()!, variants())}
+                label={`Language of column ${props.index + 1}: ${variantLabel(col()!)}`}
+                name={variantLabel(col()!)}
               />
             }
           />
@@ -70,7 +69,7 @@ export function ColumnName(props: { index: number }) {
           <IconButton
             icon="x"
             iconSize={12}
-            label={`Hide ${variantName(col()!, variants())} column`}
+            label={`Hide ${variantLabel(col()!)} column`}
             tip="Hide column"
             onPress={() => session().setVisibleVariants(visible().filter((_, i) => i !== props.index))}
           />
@@ -87,7 +86,7 @@ export function AddTranslation() {
 
   const entries = (): MenuEntry[] => [
     ...hidden().map((v): MenuEntry => ({
-      label: variantName(v, variants()),
+      label: variantLabel(v),
       detail: v.title || undefined,
       onSelect: () => session().setVisibleVariants([...visible(), ref(v)]),
     })),

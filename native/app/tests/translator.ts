@@ -42,7 +42,7 @@ export async function translate(
   await add(lines.join("\n\n"));
   await app.press("id:import-language");
   await otherLanguage(app);
-  await app.type("Language code", "el");
+  await app.type("id:import-language-code", "el");
   await submitImport(app);
   await app.waitUntil(() => !app.shows("id:import-text"), { timeout: 10_000 });
   await added(app);

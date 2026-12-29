@@ -37,8 +37,8 @@ run("perf print lorem-1170", async () => {
   await app.waitFor("role:button[Prayer settings]", { timeout: 30000 });
   await app.wait(1000);
   await app.press("id:add-column");
-  await app.waitFor("text:English");
-  await app.press("text:English");
+  await app.waitFor("text:en / standard");
+  await app.press("text:en / standard");
   await app.wait(2000);
 
   const toggle = () => app.press("role:button[Pages] >> nth=0");

@@ -3,6 +3,7 @@
  * the editor's host) on nsh: the Built-in model in its own process, the OCR
  * language packs and fetching a web page, over the `toolkit-import` extension.
  */
+import { readAssistantOn } from "@orthodox-prayer-toolkit/editor/assistantPrefs";
 import { subscribe } from "./api";
 import { ModelProcess, PackStore, Web } from "toolkit-import";
 import type { ImportHostApi, ModelDeviceInfo, ModelJobMessage, ModelStatus, OcrLanguageStatus } from "@orthodox-prayer-toolkit/import/host";
@@ -50,9 +51,13 @@ let model: Pack | null = null;
 const modelPack = (): Pack =>
   (model ??= { store: new PackStore(dataDir(), "models", JSON.stringify(BUILT_IN_MODEL)), running: null });
 
-const modelStatus = (): ModelStatus => JSON.parse(modelPack().store.status()) as ModelStatus;
+/** The Assistant turned off: the model counts as absent, whatever lies on disk. */
+function modelStatus(): ModelStatus {
+  const status = JSON.parse(modelPack().store.status()) as ModelStatus;
+  return readAssistantOn() ? status : { ...status, state: "absent", received: 0 };
+}
 const modelChanged = () => emit(modelListeners, modelStatus());
-const modelFile = (): string | null => modelPack().store.installedFiles()[0] ?? null;
+const modelFile = (): string | null => (readAssistantOn() ? (modelPack().store.installedFiles()[0] ?? null) : null);
 
 let process_: ModelProcess | null = null;
 const modelProcess = (): ModelProcess => (process_ ??= new ModelProcess());
@@ -101,6 +106,16 @@ function sendJob(job: number, request: Record<string, unknown>): void {
   open.add(job);
   modelProcess().run(job, JSON.stringify({ ...request, job, modelPath }));
   void readMessages();
+}
+
+/** The Assistant was turned off: the download pauses, the process ends; the file stays. */
+export function stopBuiltInModel(): void {
+  model?.store.cancel();
+  process_?.stop();
+  // Who waits for an answer is told that none comes.
+  for (const job of open) emit(decisionListeners, { type: "error", job, message: "The Assistant was turned off" });
+  open.clear();
+  modelChanged();
 }
 
 // --- Language packs -----------------------------------------------------

@@ -17,8 +17,8 @@ describe("popups stay inside the window", () => {
       if (app.shows("role:button[Expand library sidebar]")) await app.press("role:button[Expand library sidebar]");
       await openPrayer(app, ID);
       await app.press("id:add-column");
-      inside(app, width, "text:English");
-      await app.press("text:English");
+      inside(app, width, "text:en / standard");
+      await app.press("text:en / standard");
 
       const right = cells(app).reduce((a, b) => (b.x > a.x ? b : a));
       await app.hover(`id:${right.id}`);

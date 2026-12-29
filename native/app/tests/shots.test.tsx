@@ -7,7 +7,7 @@
  */
 import { open, test, type App } from "nsh/test";
 import { readFile, rename, writeFile } from "fs/promises";
-import { APP, copyLibrary, frames, recentStorage } from "./helpers";
+import { APP, copyLibrary, frames, recentStorage, ASSISTANT_ON } from "./helpers";
 
 const OUT = `${APP}/.nsh/shots`;
 const LIBS = `${APP}/target/shots-libs`;
@@ -51,7 +51,7 @@ async function openPrayer(app: App, id = ID) {
 
 async function twoColumns(app: App) {
   await app.press("id:add-column");
-  await app.press("text:English");
+  await app.press("text:en / standard");
   await app.wait(500);
 }
 
@@ -168,7 +168,7 @@ for (const theme of ["light", "dark"] as const) {
     const app = await inPrayer(theme);
     await app.press("role:button[Library menu]");
     await app.press("text:App settings");
-    for (const pane of ["appearance", "fonts", "model", "agent", "about"]) {
+    for (const pane of ["appearance", "fonts", "assistant", "agent", "about"]) {
       await app.press(`id:nav:${pane}`);
       await shot(app, theme, `16-app-settings-${pane}`, null);
     }
@@ -233,7 +233,7 @@ for (const theme of ["light", "dark"] as const) {
     await openPrayer(app);
     await app.press("id:add-column");
     await shot(app, theme, "17-add-translation-menu", null);
-    await app.press("text:English");
+    await app.press("text:en / standard");
     await app.press("id:chip:de::standard");
     await shot(app, theme, "17-switch-column-menu", null);
     await app.keyboard.press("escape");
@@ -415,13 +415,13 @@ const BROKEN = "{ half a file";
 const NEWER_LAYOUT = JSON.stringify({ formatVersion: 99, editions: [] });
 
 /** A fresh copy of the examples, opened on the Prayer. */
-async function onCopy(theme: Theme, extra: Record<string, string> = {}) {
+async function onCopy(theme: Theme, extra: Record<string, string> = {}, settings: Record<string, string> = {}) {
   const dir = await copyLibrary(extra);
   const app = await open("../App.tsx", {
     width: 1280,
     height: 840,
     colorScheme: theme,
-    storage: recentStorage(dir, theme),
+    storage: { ...recentStorage(dir, theme), ...settings },
   });
   await app.wait(400);
   await openLibrary(app);
@@ -498,7 +498,7 @@ for (const theme of ["light", "dark"] as const) {
   }
 
   picture(`round 11: a banner without a button, the chat's example ${theme}`, async () => {
-    const { app, dir } = await onCopy(theme);
+    const { app, dir } = await onCopy(theme, {}, ASSISTANT_ON);
     await app.press("id:mode:assistant");
     await app.wait(800);
     await shot(app, theme, "chat-library-example", null);
@@ -658,5 +658,32 @@ for (const theme of ["light", "dark"] as const) {
     await app.keyboard.press("mod+shift+8");
     await app.waitFor("id:crash");
     await shot(app, theme, "r14-crash-page", null);
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  picture(`translations and the Assistant setting ${theme}`, async () => {
+    const { app } = await onCopy(theme);
+    await openPrayer(app);
+    await app.press("id:add-column");
+    await shot(app, theme, "editions-add-menu", null);
+    // The picture may have closed the menu.
+    if (!app.shows("text:New translation…")) await app.press("id:add-column");
+    await app.press("text:en / standard");
+    await shot(app, theme, "editions-column-heads");
+    await app.press("id:add-column");
+    if (app.shows("text:New translation…")) await app.press("text:New translation…");
+    await app.waitFor("id:new-translation-add");
+    await shot(app, theme, "editions-new-translation", null);
+    await app.press("role:button[Close]");
+    await app.press("role:button[Library menu]");
+    await app.press("text:App settings");
+    await app.press("id:nav:assistant");
+    await shot(app, theme, "editions-assistant-off", null);
+    await app.press("id:assistant-on");
+    await app.waitFor("id:download-model");
+    await shot(app, theme, "editions-assistant-on", null);
+    await app.press("id:nav:fonts");
+    await shot(app, theme, "editions-fonts", null);
   });
 }

@@ -26,8 +26,7 @@ import {
   SPINE_TEXT_MIN_MM,
   type PrintDocumentInput,
 } from "@orthodox-prayer-toolkit/core";
-import { variantKey } from "@orthodox-prayer-toolkit/editor/variant";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
+import { variantKey, variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
 import { FLUSH_EDITS_EVENT, flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { api } from "../platform/api";
 import { painted } from "../platform/readers";
@@ -374,7 +373,7 @@ export function PrintView() {
     const p = prayer();
     if (!p) return out;
     for (const variant of visible().slice(2)) {
-      out.push({ text: `${variantName(variant, p.variants)} is not printed: pages hold two languages` });
+      out.push({ text: `${variantLabel(variant)} is not printed: pages hold two languages` });
     }
     const edition = layout();
     const print = resolvePrint(edition, { ...DEFAULT_KIND_STYLES, ...styles() });

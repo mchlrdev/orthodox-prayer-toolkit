@@ -19,7 +19,7 @@ import {
   type ImportDraft,
 } from "@orthodox-prayer-toolkit/core";
 import { IconChevronRight } from "@tabler/icons-react";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
+import { variantName } from "../languageName";
 
 type VariantFields = Pick<DraftVariant, "title" | "license" | "source">;
 

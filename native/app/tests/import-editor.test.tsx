@@ -134,9 +134,9 @@ describe("a new speaker in the Import preview", () => {
 
     // Rename the first, remove the second: both reach their Blocks.
     await app.press("id:speaker:erster");
-    await fill(app, "label:Name (German)", "Lehrer ");
+    await fill(app, "label:Name (de / standard)", "Lehrer ");
     await app.waitFor("text:Lehrer");
-    expect(app.value("label:Name (German)")).toBe("Lehrer ");
+    expect(app.value("label:Name (de / standard)")).toBe("Lehrer ");
     await app.press("id:speaker:zweiter");
     await app.press("id:remove-speaker:zweiter");
     await app.waitFor("text:Remove from 1 block");
@@ -161,15 +161,15 @@ describe("names per language", () => {
     await app.type("id:import-text", "TROPARION IN ENGLISH\n\nTone 4\n\nYour witness sang.\n\nShe did not fear.\n\nSave our souls.");
     await app.press("id:import-language");
     await otherLanguage(app);
-    await app.type("label:Language code", "en");
+    await app.type("id:import-language-code", "en");
     await submitImport(app);
     await app.waitUntil(() => !app.shows("id:import-text"), { timeout: 10_000 });
     await app.wait(600);
 
     await contextMore(app, 2, "Speaker");
     await addSpeaker(app, "starez");
-    await fill(app, "label:Name (English)", "Elder");
-    await fill(app, "label:Short (German)", "St");
+    await fill(app, "label:Name (en / standard)", "Elder");
+    await fill(app, "label:Short (de / standard)", "St");
     await close(app);
 
     await app.press("id:save-to-library");

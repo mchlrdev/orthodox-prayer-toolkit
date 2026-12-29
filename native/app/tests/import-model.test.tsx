@@ -5,11 +5,15 @@
  */
 import { describe, expect, open, test, type App } from "nsh/test";
 import { mkdir, readFile, unlink, writeFile } from "fs/promises";
-import { APP, copyLibrary, fill, openExamples, otherLanguage, scratchDir, chooseImport, submitImport } from "./helpers";
+import { APP, copyLibrary, fill, openExamples as openPlain, ASSISTANT_ON, otherLanguage, scratchDir, chooseImport, submitImport } from "./helpers";
 import { FAULTS, translate } from "./translator";
 
 const run = process.env.PRAYER_TOOLKIT_REAL_INPUT === "fake-model" ? test : test.skip;
 const url = (name: string) => `file://${encodeURI(`${APP}/tests/fixtures/import/${name}`)}`;
+
+/** With the Assistant turned on. */
+const openExamples: typeof openPlain = (open, options = {}, extra = {}) =>
+  openPlain(open, { ...options, storage: { ...ASSISTANT_ON, ...(options.storage as object | undefined) } }, extra);
 
 async function draft(app: App, file = "text.txt"): Promise<void> {
   await chooseImport(app);
@@ -44,11 +48,25 @@ async function instruct(app: App, text: string): Promise<void> {
 }
 
 describe("with a model", () => {
+  run("the Assistant off: an import goes without the installed model, and the file stays", async () => {
+    const { app } = await openPlain(open);
+    await draft(app);
+    await app.wait(1500);
+    expect(app.shows("id:model-banner")).toBe(false);
+    expect(app.shows("id:mode:assistant")).toBe(false);
+    await app.press("role:button[Library menu]");
+    await app.press("text:App settings");
+    await app.press("id:nav:assistant");
+    await app.press("id:assistant-on");
+    await app.waitFor("id:delete-model");
+    expect(shown(app, "id:model-status")).toContain("Installed");
+  });
+
   run("App settings show it installed, and where it runs", async () => {
     const { app } = await openExamples(open);
     await app.press("role:button[Library menu]");
     await app.press("text:App settings");
-    await app.press("id:nav:model");
+    await app.press("id:nav:assistant");
     await app.waitFor("id:delete-model");
     expect(shown(app, "id:model-status")).toContain("Installed");
     // Nothing is loaded yet: the probe's answer.
@@ -458,7 +476,7 @@ describe("with a model", () => {
     await app.type("id:import-text", "Lord, have mercy.\n\nAmen.");
     await app.press("id:import-language");
     await otherLanguage(app);
-    await app.type("Language code", "en");
+    await app.type("id:import-language-code", "en");
     await submitImport(app);
     await app.waitFor("id:checking-pairs", { timeout: 20_000 });
     expect(app.shows("id:continue-sorting")).toBe(true);
@@ -518,7 +536,7 @@ describe("with a model", () => {
     await app.type("id:import-text", "HELD extra (9).\n\nOne (1).");
     await app.press("id:import-language");
     await otherLanguage(app);
-    await app.type("Language code", "en");
+    await app.type("id:import-language-code", "en");
     await submitImport(app);
     await app.waitFor("id:checking-pairs", { timeout: 20_000 });
     expect(shown(app, "id:checking-pairs")).toContain("Checking pairs…");

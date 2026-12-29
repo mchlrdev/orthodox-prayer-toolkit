@@ -1,7 +1,7 @@
 /** "Save to Library" (ImportSaveModal.tsx): the form of a new Prayer, filled from the draft. */
+import { variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
 import { shownMeta } from "@orthodox-prayer-toolkit/editor/prayerEdit/variants";
 import { effect, Text, untracked, View } from "nsh";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
 import { draftChecks, importDefaults } from "@orthodox-prayer-toolkit/core";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
@@ -93,7 +93,7 @@ export function SaveDialog() {
         <PrayerForm
           form={form}
           name="save"
-          languages={variants().map((v) => ({ key: v.key, label: variantName(v, variants()) }))}
+          languages={variants().map((v) => ({ key: v.key, label: variantLabel(v) }))}
           onSubmit={submit}
         />
       </If>

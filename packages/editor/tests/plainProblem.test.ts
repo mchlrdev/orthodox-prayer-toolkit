@@ -21,11 +21,11 @@ describe("plainProblem", () => {
   });
 
   it("names places and languages, never paths or codes", () => {
-    expect(say("/structure/0/translations/0/text", "must be string")).toBe("Block 1, German (Church): “text” cannot be read.");
+    expect(say("/structure/0/translations/0/text", "must be string")).toBe("Block 1, de / church: “text” cannot be read.");
     expect(say("/variants/1/speakers/priest", "Speaker “Priest” has no name in de / church")).toBe(
-      "No name for Priester in German (Church).",
+      "No name for Priester in de / church.",
     );
-    expect(say("/variants/1", 'Duplicate variant lang="de" variant="church"')).toBe("German (Church) is listed twice.");
+    expect(say("/variants/1", 'Duplicate variant lang="de" variant="church"')).toBe("de / church is listed twice.");
   });
 
   it("covers the other files' messages", () => {

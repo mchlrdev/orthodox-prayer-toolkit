@@ -3,15 +3,13 @@ import type { Prayer, VariantMeta } from "@orthodox-prayer-toolkit/core";
 import { patchVariantMeta } from "@orthodox-prayer-toolkit/editor/prayerEdit/variantMeta";
 import { removeVariant, restoreVariant, variantTouched } from "@orthodox-prayer-toolkit/editor/prayerEdit/variants";
 import { plainError } from "@orthodox-prayer-toolkit/editor/session/plainError";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
-import { sameVariant, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
+import { sameVariant, variantLabel, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
 import { AccordionItem } from "../../ui/Accordion";
 import { Button } from "../../ui/Button";
 import { toast } from "../../ui/Feedback";
 import { notDone, session, stillHere } from "../../app/store";
-import { libraryVariants } from "../../import/ui";
 import { addTranslation } from "../forms/addTranslation";
-import { LanguagePicker } from "../forms/LanguagePicker";
+import { LanguageFields } from "../forms/LanguageFields";
 import { VariantMetaFields } from "../forms/VariantMeta";
 import { TitleField } from "../forms/TitleField";
 
@@ -21,7 +19,7 @@ import { TitleField } from "../forms/TitleField";
  */
 function takeBack(path: string, removed: Prayer, before: Prayer, ref: ActiveVariant): void {
   if (session().draftAt(path)?.prayer === removed && session().stepPrayerAt(path, "undo")) return;
-  const name = variantName(ref, before.variants);
+  const name = variantLabel(ref);
   const put = async (replace?: boolean) => {
     let written = false;
     const still = stillHere("library");
@@ -55,7 +53,6 @@ function takeBack(path: string, removed: Prayer, before: Prayer, ref: ActiveVari
 
 export function Languages(props: { prayer: Prayer }) {
   const open = signal<number | null>(null);
-  const library = libraryVariants();
   const adding = signal(false);
   const chosen = signal<ActiveVariant | null>(null);
   const title = signal("");
@@ -96,7 +93,7 @@ export function Languages(props: { prayer: Prayer }) {
     open.update((at) => (at === null || at === index ? null : at > index ? at - 1 : at));
     toast({
       color: "dark",
-      title: `${variantName(ref, before.variants)} removed`,
+      title: `${variantLabel(ref)} removed`,
       message: "",
       autoClose: 10_000,
       action: { label: "Undo", onPress: () => takeBack(path, next, before, ref) },
@@ -108,7 +105,7 @@ export function Languages(props: { prayer: Prayer }) {
       <View class="gap-4">
         <Each of={props.prayer.variants} key="index">
           {(variant, index) => {
-            const label = () => variantName(variant(), props.prayer.variants);
+            const label = () => variantLabel(variant());
             return (
               <AccordionItem
                 testID={`language:${index()}`}
@@ -153,10 +150,11 @@ export function Languages(props: { prayer: Prayer }) {
         }
       >
         <View class="gap-2">
-          <LanguagePicker
-            value={null}
+          <LanguageFields
+            size="xs"
             testID="new-translation"
-            library={library()}
+            edition="standard"
+            autoFocus
             taken={props.prayer.variants}
             onChange={(value) => chosen.set(value)}
           />

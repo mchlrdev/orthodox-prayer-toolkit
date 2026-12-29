@@ -51,7 +51,7 @@ describe("problems", () => {
     await app.press("role:button[Pages]");
     await app.waitFor("id:page:1");
     await app.press("id:print-problems");
-    expect(app.shows("Latin is not printed: pages hold two languages")).toBe(true);
+    expect(app.shows("la / standard is not printed: pages hold two languages")).toBe(true);
   });
 
   test("margins that leave no room set no book, and lead to the margins", async () => {
@@ -78,7 +78,7 @@ describe("problems", () => {
     const { app, dir } = await openPages({ [`${ID}.json`]: JSON.stringify(prayer) });
     await app.press("id:section:Languages");
     await pressProblem(app, "Some text has no print font: “\u{0378}” (U+0378)");
-    expect(paneText(app)).toContain("German size");
+    expect(paneText(app)).toContain("de size");
     // Gone from the text, gone from the list.
     await writeFile(`${dir}/${ID}.json`, JSON.stringify(await example()));
     await app.wait(2000);
@@ -130,7 +130,7 @@ describe("pages and settings", () => {
     const { app } = await openExamples(open, {}, { [`${ID}.json`]: JSON.stringify(prayer) });
     await openPrayer(app, ID);
     // A Prayer opens with one column: the editor adds the other two.
-    for (const name of ["English", "French"]) {
+    for (const name of ["en / standard", "fr / standard"]) {
       await app.press("id:add-column");
       await app.press(`text:${name}`);
       await app.wait(500);

@@ -2,6 +2,10 @@
 
 A Source holds the original paragraphs. An Import draft arranges them in Blocks, with one Variant for each language column. The Reader starts with one verse per paragraph. Its rules run first, then Library memory, then the optional Built-in model.
 
+## The Assistant setting
+
+In the native app the Assistant and the Built-in model are off until turned on (App settings → Assistant, stored by `assistantPrefs.ts`). While off there is no Assistant entry or Memory pane, the model counts as absent (`platform/importHost.ts`), so no process starts and nothing offers a download; an import goes as without a model. A downloaded model file stays. Agent access does not depend on it.
+
 ## Decisions
 
 Core’s `importDraft.ts` owns `mayDecide`. Before changing a Block, check the whole proposed change. A Kind or speaker chosen by a person or agent stands, including an explicit choice of no speaker. A fixed memory decision stands too. A rule cannot hide a line someone decided to keep. A suggestion needs a press, so it can offer to replace a machine choice. Dismissing that suggestion is separate.

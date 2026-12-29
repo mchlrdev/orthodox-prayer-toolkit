@@ -86,19 +86,22 @@ export function Switch(props: {
       accessibilityLabel={props.label}
       accessibilityHint={props.description}
       onChange={({ checked }) => props.onChange(checked)}
-      class={`cursor-pointer disabled:cursor-default min-h-6 flex-row items-start gap-3 rounded-md ${RING}`}
+      class={`cursor-pointer disabled:cursor-default min-h-6 flex-row rounded-md ${RING}`}
     >
-      <SwitchTrack
-        checked={props.checked}
-        class={`h-5 w-[38px] ${props.checked ? "border-brand bg-brand" : "border-input bg-segment-track"}`}
-        thumbClass="size-3.5"
-        travel={18}
-      />
-      <View class="min-w-0 flex-1">
-        <Text class="text-sm text-foreground">{props.label}</Text>
-        <If when={props.description}>
-          <Text class="text-xs text-muted-foreground">{props.description}</Text>
-        </If>
+      {/* One child: the base puts an empty one of its own before it, which a gap would show. */}
+      <View class="min-w-0 flex-1 flex-row items-start gap-3">
+        <SwitchTrack
+          checked={props.checked}
+          class={`h-5 w-[38px] ${props.checked ? "border-brand bg-brand" : "border-input bg-segment-track"}`}
+          thumbClass="size-3.5"
+          travel={18}
+        />
+        <View class="min-w-0 flex-1">
+          <Text class="text-sm text-foreground">{props.label}</Text>
+          <If when={props.description}>
+            <Text class="text-xs text-muted-foreground">{props.description}</Text>
+          </If>
+        </View>
       </View>
     </BaseSwitch>
   );

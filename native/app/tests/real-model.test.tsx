@@ -6,7 +6,7 @@
  */
 import { describe, expect, open, test, type App } from "nsh/test";
 import { readFile, writeFile } from "fs/promises";
-import { APP, cells, copyLibrary, fill, frames, pressCell, still, recentStorage, chooseImport } from "./helpers";
+import { APP, cells, copyLibrary, fill, frames, pressCell, still, recentStorage, chooseImport, ASSISTANT_ON } from "./helpers";
 
 /** "real-model", or "real-model:13" for the first and third case alone. */
 const [input, only] = (process.env.PRAYER_TOOLKIT_REAL_INPUT ?? "").split(":");
@@ -211,7 +211,7 @@ async function openExamples(): Promise<{ app: App; dir: string }> {
   const app = await open("../App.tsx", {
     width: 1280,
     height: 840,
-    storage: recentStorage(dir),
+    storage: { ...recentStorage(dir), ...ASSISTANT_ON },
   });
   const name = `text:${dir.split("/").at(-1)}`;
   await app.waitFor(name, { timeout: 15_000 });
@@ -505,7 +505,7 @@ describe("with the real model", () => {
     if (app.shows("id:check-pair")) {
       await app.press("id:check-pair >> nth=0");
       await app.wait(300);
-      await inOrder(17, "the marked pair", () => app.press("text:No English"));
+      await inOrder(17, "the marked pair", () => app.press("text:No en / standard"));
     }
 
     await openSave(app);

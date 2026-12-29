@@ -4,7 +4,7 @@
  * Each case types and takes the way at once, without leaving the field.
  */
 import { describe, expect, open, test, type App } from "nsh/test";
-import { copyLibrary, onDisk, openExamples, openPrayer, prayerOnDisk, chooseImport, submitImport } from "./helpers";
+import { ASSISTANT_ON, copyLibrary, onDisk, openExamples, openPrayer, prayerOnDisk, chooseImport, submitImport } from "./helpers";
 
 type Open = (entry: string, options: object) => Promise<App>;
 const withUpdate: Open = (_entry, options) => open("./dialogs-entry.tsx", options);
@@ -89,17 +89,6 @@ const FIELDS: Field[] = [
     written: async (dir) => String((await json(dir, "manifest.json")).description).endsWith("x"),
   },
   {
-    name: "the default language typed as a code",
-    type: async (app) => {
-      await library(app);
-      await app.press("id:default-language");
-      await app.type("label:Search Default language", "zz");
-      await app.press("text:Other language…");
-      await app.type("id:language-code", "cu");
-    },
-    written: async (dir) => (await json(dir, "manifest.json")).defaultVariant?.lang === "cu",
-  },
-  {
     name: "a Kind template's name",
     type: async (app) => {
       await library(app, "templates");
@@ -166,7 +155,8 @@ describe("what was just typed is written", () => {
   for (const way of WAYS) {
     for (const field of FIELDS) {
       test(`${way.name}: ${field.name}`, async () => {
-        const { app, dir } = await openExamples(open);
+        // The memory pane shows only with the Assistant on.
+        const { app, dir } = await openExamples(open, { storage: ASSISTANT_ON });
         await field.type(app);
         await way.take(app);
         await arrives(app, field, dir);

@@ -14,7 +14,7 @@ import {
 } from "@orthodox-prayer-toolkit/core";
 import { orderKinds } from "@orthodox-prayer-toolkit/editor/prayerEdit/translations";
 import { migrationPromptText } from "@orthodox-prayer-toolkit/editor/session";
-import type { ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
+import { parseVariantKey, variantKey, variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
 import { AccordionItem } from "../../ui/Accordion";
 import { Button, IconButton } from "../../ui/Button";
 import { ConfirmButton } from "../../ui/ConfirmButton";
@@ -24,7 +24,7 @@ import { TextField } from "../../ui/Field";
 import { SettingsHub } from "../../ui/SettingsHub";
 import { draftField } from "../../ui/draftField";
 import { pick, session } from "../../app/store";
-import { libraryPane, librarySettings, type LibraryPane } from "../../app/ui";
+import { assistantOn, libraryPane, librarySettings, type LibraryPane } from "../../app/ui";
 import { KindStyleFields } from "./KindStyle";
 import { AddKind } from "./AddKind";
 import { MemoryPane } from "./Memory";
@@ -33,9 +33,8 @@ import { libraryVariants } from "../../import/ui";
 import { plainProblem } from "@orthodox-prayer-toolkit/editor/plainProblem";
 import { ShowFile } from "../ShowFile";
 import { Leftovers, LEFTOVERS_TITLE, runMigration, type MigrationResult } from "../dialogs/Migration";
-import { LanguagePicker } from "../forms/LanguagePicker";
+import { Select } from "../../ui/Select";
 import { recoveryHolds } from "../../recovery";
-import { onFlushEdits } from "../../app/flush";
 
 /** Each field is saved on its own, when it is left: there is no Save button. */
 function LibraryPaneView() {
@@ -62,12 +61,15 @@ function LibraryPaneView() {
   );
   const advanced = signal(false);
   const left = signal<MigrationResult | null>(null);
-  let language: ActiveVariant | null | undefined;
-  const saveLanguage = () => {
-    if (language !== undefined) save({ defaultVariant: language ?? undefined });
-    language = undefined;
+  /** The Library's languages, and the default when no Prayer has it any more. */
+  const languages = () => {
+    const own = variants().map((v) => ({ value: variantKey(v), label: variantLabel(v) }));
+    const chosen = manifest()?.defaultVariant;
+    if (chosen && !own.some((o) => o.value === variantKey(chosen))) {
+      own.unshift({ value: variantKey(chosen), label: `${variantLabel(chosen)} (not in library)` });
+    }
+    return own;
   };
-  onFlushEdits(saveLanguage);
 
   return (
     <View class="gap-2.5">
@@ -90,22 +92,15 @@ function LibraryPaneView() {
         onChange={description.onChange}
         onBlur={description.onBlur}
       />
-      <LanguagePicker
+      <Select
         label="Default language"
         testID="default-language"
-        none="None"
-        value={manifest()?.defaultVariant ?? null}
-        library={variants()}
-        onChange={(value, typed) => {
-          // Half a code, or a cleared one, is no choice: nothing typed before counts. "None" is one.
-          if (typed && !value) {
-            language = undefined;
-            return;
-          }
-          language = value;
-          if (!typed) saveLanguage();
-        }}
-        onDone={saveLanguage}
+        placeholder="None"
+        searchable
+        clearable
+        options={languages()}
+        value={manifest()?.defaultVariant ? variantKey(manifest()!.defaultVariant!) : null}
+        onChange={(key) => save({ defaultVariant: (key ? parseVariantKey(key) : null) ?? undefined })}
       />
       {/* The prefix of the style names in exported Word files. */}
       <Disclosure label="Advanced" testID="library-advanced" open={advanced()} onToggle={() => advanced.set(!advanced())} />
@@ -382,7 +377,8 @@ export function LibrarySettings() {
         { id: "library", label: "Library", icon: "folder" },
         { id: "templates", label: "Kind templates", icon: "template" },
         { id: "styles", label: "Kind styles", icon: "palette" },
-        { id: "memory", label: "Memory", icon: "bulb" },
+        // What the Built-in model was taught.
+        ...(assistantOn() ? [{ id: "memory" as const, label: "Memory", icon: "bulb" as const }] : []),
       ]}
       pane={libraryPane()}
       onPane={(pane) => libraryPane.set(pane)}

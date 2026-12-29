@@ -6,7 +6,7 @@ import { TextField } from "../../ui/Field";
 import { Modal } from "../../ui/Modal";
 import { pick, session } from "../../app/store";
 import { newLibrary } from "../../app/ui";
-import { LanguagePicker } from "../forms/LanguagePicker";
+import { LanguageFields } from "../forms/LanguageFields";
 
 const EMPTY = { name: "", description: "", language: { lang: "de", variant: "standard" } as ActiveVariant | null };
 
@@ -49,7 +49,7 @@ export function NewLibraryDialog() {
     return /[/\\]/.test(name) ? "A name cannot contain / or \\" : null;
   };
   const nameOk = () => draft().name.trim() !== "" && nameError() === null;
-  /** "Other language…" without a code yet. */
+  /** A code without an edition, or the other way round. */
   const unfinished = signal(false);
   const canCreate = () => nameOk() && !unfinished() && !busy() && !creating();
 
@@ -99,14 +99,11 @@ export function NewLibraryDialog() {
           onChange={(description) => set({ description })}
         />
         <If when={newLibrary()}>
-          <LanguagePicker
-            label="Default language"
+          <LanguageFields
             testID="library-language"
-            library={[]}
             value={EMPTY.language}
-            none="None"
-            onChange={(language, typed) => {
-              unfinished.set(typed && language === null);
+            onChange={(language, empty) => {
+              unfinished.set(!empty && language === null);
               set({ language });
             }}
           />

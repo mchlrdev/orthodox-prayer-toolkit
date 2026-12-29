@@ -25,11 +25,10 @@ import { modelDeviceShort } from "@orthodox-prayer-toolkit/import/builtInModel/m
 import { getImportApi, type ModelDeviceInfo } from "@orthodox-prayer-toolkit/import/host";
 import { flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { isUnlimitedColumnWidth } from "@orthodox-prayer-toolkit/editor/languageFontPrefs";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
-import { variantKey, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
+import { variantKey, variantLabel, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
 import { EditorHost, type ImportEditor } from "../features/EditorHost";
 import { FindPanel, ReplaceAllDialog } from "../features/FindPanel";
-import { appearance, editorApi, focusedBlock } from "../app/ui";
+import { assistantOn, appearance, editorApi, focusedBlock } from "../app/ui";
 import { columnLayout } from "../editor/geometry";
 import type { CellRange, EditorMatch } from "../editor/types";
 import { Button, IconButton } from "../ui/Button";
@@ -507,7 +506,7 @@ export function ImportWorkspace() {
     <If
       when={progress()}
       else={
-        <If when={draftError()}>
+        <If when={assistantOn() && draftError()}>
           <View role="alert" testID="model-banner" class="mx-5 mb-2.5 flex-row items-center gap-2.5 rounded-lg bg-hover px-2.5 py-2">
             <Icon name="alert-triangle" size={12} class="tint-brand" />
             <Text class="min-w-0 flex-1 text-xs text-muted-foreground">{`Sorting stopped: ${draftError()}`}</Text>
@@ -581,7 +580,7 @@ export function ImportWorkspace() {
               align="start"
               entries={[
                 ...(draft()?.variants ?? []).map((v) => ({
-                  label: variantName(v, draft()?.variants),
+                  label: variantLabel(v),
                   checked: v.key === variant()?.key,
                   onSelect: () => shownKey.set(v.key),
                 })),
@@ -589,10 +588,10 @@ export function ImportWorkspace() {
                 { label: "Change language…", onSelect: () => editLanguage.set({ key: variant()!.key, what: "change" }) },
                 // The first language is the text itself.
                 ...(variant() && variant()!.key !== draft()!.variants[0]!.key
-                  ? [{ label: `Remove ${variantName(variant()!, draft()!.variants)}…`, onSelect: () => editLanguage.set({ key: variant()!.key, what: "remove" }) }]
+                  ? [{ label: `Remove ${variantLabel(variant()!)}…`, onSelect: () => editLanguage.set({ key: variant()!.key, what: "remove" }) }]
                   : []),
               ]}
-              trigger={<ColumnTitle testID="shown-language" label="Shown language" name={variantName(col(), draft()?.variants)} />}
+              trigger={<ColumnTitle testID="shown-language" label="Shown language" name={variantLabel(col())} />}
             />
             <Button variant="subtle" size="compact" icon="plus" testID="add-language" onPress={() => addLanguageOpen.set(true)}>
               Add translation
@@ -693,7 +692,7 @@ export function ImportWorkspace() {
               <Text class="text-xs text-muted-foreground">{`${unpaired().length} without a match`}</Text>
             </StatusItem>
           </If>
-          <If when={stopped()}>
+          <If when={assistantOn() && stopped()}>
             <View testID="sorting-stopped" class="flex-row items-center gap-1.5">
               <Text class="text-xs text-muted-foreground">Sorting stopped</Text>
               <Pressable testID="continue-sorting" accessibilityLabel="Continue sorting" onPress={() => imports().firstDraft.resume()} class="">

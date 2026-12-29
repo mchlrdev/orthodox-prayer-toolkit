@@ -15,8 +15,7 @@ import {
   type StyleMap,
 } from "@orthodox-prayer-toolkit/core";
 import { usesLines } from "@orthodox-prayer-toolkit/editor/prayerEdit/translations";
-import { variantKey } from "@orthodox-prayer-toolkit/editor/variant";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
+import { variantKey, variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
 
 import { insertLabels } from "./inserts";
 
@@ -90,7 +89,7 @@ export function createPrintFeed() {
     if (columns.join() !== keys) {
       keys = columns.join();
       message.keys = columns;
-      message.names = source.columns.map((column) => variantName(column, source.prayer.variants));
+      message.names = source.columns.map((column) => variantLabel(column));
     }
     const lines = source.prayer.structure.filter((block) => usesLines(block.kind)).map((block) => block.id);
     if (lines.join("\n") !== verse) {

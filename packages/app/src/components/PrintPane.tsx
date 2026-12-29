@@ -90,7 +90,7 @@ import { getToolkitApi } from "../api";
 import type { CoverSide, PrayerLayoutState } from "@orthodox-prayer-toolkit/editor/usePrayerLayout";
 import { PRINT_IMAGE_ACCEPT, readPrintImage } from "../printImages";
 import { libraryFontsReady } from "../printFonts";
-import { languageName } from "@orthodox-prayer-toolkit/editor/languageName";
+import { languageName } from "../languageName";
 import type { ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
 
 type Props = {

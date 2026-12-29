@@ -1,4 +1,5 @@
 /** Prayer settings → Speakers (SpeakersPanel.tsx), also over the Import preview. */
+import { variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
 import { computed, effect, signal, Text, untracked, View } from "nsh";
 import {
   removeSpeaker,
@@ -20,7 +21,6 @@ import { AccordionItem } from "../../ui/Accordion";
 import { Button } from "../../ui/Button";
 import { ConfirmButton } from "../../ui/ConfirmButton";
 import { TextField } from "../../ui/Field";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
 import { session } from "../../app/store";
 
 const blockCountLabel = (count: number) => (count === 0 ? "" : count === 1 ? "1 block" : `${count} blocks`);
@@ -170,7 +170,7 @@ export function Speakers(props: { prayer: Prayer; target?: SpeakerTarget }) {
                   <Each of={props.prayer.variants} key="index">
                     {(v) => {
                       const label = () => v().speakers?.[id()];
-                      const title = () => variantName(v(), props.prayer.variants);
+                      const title = () => variantLabel(v());
                       const missing = () =>
                         !label()?.name && !presetSpeakerName(id(), v().lang) && usedIn(id(), v())
                           ? `No name in ${title()}; exports print “${resolveSpeakerLabel(props.prayer, v(), id(), "name")}”.`

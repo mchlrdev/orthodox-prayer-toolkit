@@ -77,7 +77,7 @@ describe("persistPrayer", () => {
     const prayer = samplePrayer();
     prayer.variants.push({ lang: "en", variant: "standard", title: "  ", license: "unknown", source: "test" });
     const result = await persistPrayer(api, "/lib", "morning.json", prayer, "old");
-    expect(result).toEqual({ ok: false, message: "“Morgen”: The English title is empty." });
+    expect(result).toEqual({ ok: false, message: "“Morgen”: The en / standard title is empty." });
     expect(writeText).not.toHaveBeenCalled();
   });
 

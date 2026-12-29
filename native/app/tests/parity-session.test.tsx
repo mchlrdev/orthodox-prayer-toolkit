@@ -8,9 +8,9 @@ describe("columns", () => {
   test("add, switch, remove; kept when the Prayer is opened again", async () => {
     const { app } = await openExamples(open);
     await openPrayer(app, ID);
-    expect(app.shows("role:button[Hide German column]")).toBe(false);
+    expect(app.shows("role:button[Hide de / standard column]")).toBe(false);
     await app.press("id:add-column");
-    await app.press("text:English");
+    await app.press("text:en / standard");
     expect(app.shows("id:chip:en::standard")).toBe(true);
     // A percentage only while something is missing.
     expect(app.shows("id:fill:en::standard")).toBe(false);
@@ -18,7 +18,7 @@ describe("columns", () => {
     await app.wait(100);
     await openPrayer(app, ID);
     expect(app.shows("id:chip:en::standard")).toBe(true);
-    await app.press("role:button[Hide German column]");
+    await app.press("role:button[Hide de / standard column]");
     expect(app.shows("id:chip:de::standard")).toBe(false);
   });
 });

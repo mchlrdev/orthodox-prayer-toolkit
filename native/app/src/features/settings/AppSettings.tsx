@@ -17,12 +17,11 @@ import {
   EDITOR_FONT_SIZE_MIN,
   type AppearancePrefs,
 } from "@orthodox-prayer-toolkit/editor/appearancePrefs";
-import { parseVariantKey, variantKey } from "@orthodox-prayer-toolkit/editor/variant";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
+import { parseVariantKey, variantKey, variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
 import { AgentPane } from "../../agent/AgentPane";
 import { About } from "../../updates/About";
 import { licenses } from "../../updates/Licences";
-import { BuiltInModel } from "./BuiltInModel";
+import { Assistant } from "./Assistant";
 import { AccordionItem } from "../../ui/Accordion";
 import { Button } from "../../ui/Button";
 import { Segmented } from "../../ui/Choice";
@@ -31,9 +30,9 @@ import { SettingsHub } from "../../ui/SettingsHub";
 import { pick } from "../../app/store";
 import { appearance, appSettings } from "../../app/ui";
 import { libraryVariants } from "../../import/ui";
-import { LanguagePicker } from "../forms/LanguagePicker";
+import { LanguageFields } from "../forms/LanguageFields";
 
-type Pane = "appearance" | "fonts" | "model" | "agent" | "about";
+type Pane = "appearance" | "fonts" | "assistant" | "agent" | "about";
 
 const UNCHANGED: VariantFont = { size: 100 };
 const change = (patch: Partial<AppearancePrefs>) => appearance.set({ ...untracked(() => appearance()), ...patch });
@@ -139,12 +138,12 @@ function Fonts() {
   const without = (key: string): VariantFonts => Object.fromEntries(Object.entries(fonts()).filter(([k]) => k !== key));
   const put = (variantFonts: VariantFonts) => change({ variantFonts });
   const otherOpen = signal(false);
-  /** Typed under "Other language…", added by its button. */
+  /** What the two fields say, added by the button. */
   const typed = signal<{ lang: string; variant: string } | null>(null);
 
   function Row(row: { id: string; detected: boolean }) {
     const variant = () => parseVariantKey(row.id)!;
-    const label = () => variantName(variant(), [...variants(), ...others().map((key) => parseVariantKey(key)!)]);
+    const label = () => variantLabel(variant());
     const font = () => fonts()[row.id] ?? UNCHANGED;
     const sample = () => samples().get(row.id);
     const update = (next: VariantFont) => {
@@ -245,35 +244,31 @@ function Fonts() {
       {/* Made again once it has added: empty. */}
       <Each of={[others().length]} key={(n) => n}>
         {() => (
-          <LanguagePicker
-            class="mt-2"
-            testID="font-language"
-            label="Add a language"
-            library={variants()}
-            taken={[...variants(), ...others().map((key) => parseVariantKey(key)!)]}
-            value={null}
-            onChange={(ref, isTyped) => {
-              typed.set(isTyped ? ref : null);
-              if (!isTyped && ref) add(ref);
-            }}
-          />
+          <View class="mt-2">
+            <LanguageFields
+              size="xs"
+              testID="font-language"
+              taken={[...variants(), ...others().map((key) => parseVariantKey(key)!)]}
+              onChange={(ref) => typed.set(ref)}
+            />
+          </View>
         )}
       </Each>
-      <If when={typed()}>
-        <View class="flex-row">
-          <Button
-            size="xs"
-            variant="tonal"
-            testID="font-add"
-            onPress={() => {
-              add(typed()!);
-              typed.set(null);
-            }}
-          >
-            Add language
-          </Button>
-        </View>
-      </If>
+      <View class="flex-row">
+        <Button
+          size="xs"
+          variant="tonal"
+          icon="plus"
+          testID="font-add"
+          disabled={!typed()}
+          onPress={() => {
+            add(typed()!);
+            typed.set(null);
+          }}
+        >
+          Add language
+        </Button>
+      </View>
     </View>
   );
 }
@@ -291,7 +286,7 @@ export function AppSettings() {
       nav={[
         { id: "appearance", label: "Appearance", icon: "palette" },
         { id: "fonts", label: "Language fonts", icon: "typography" },
-        { id: "model", label: "Built-in model", icon: "cpu" },
+        { id: "assistant", label: "Assistant", icon: "message" },
         { id: "agent", label: "Agent access", icon: "plug-connected" },
         { id: "about", label: "About", icon: "info-circle" },
       ]}
@@ -312,8 +307,8 @@ export function AppSettings() {
           <If when={id === "fonts"}>
             <Fonts />
           </If>
-          <If when={id === "model"}>
-            <BuiltInModel />
+          <If when={id === "assistant"}>
+            <Assistant />
           </If>
           <If when={id === "agent"}>
             <AgentPane />

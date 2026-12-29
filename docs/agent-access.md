@@ -64,7 +64,7 @@ Resources: the two skills, the [Prayer format](prayer-format.md), its JSON Schem
 
 ### Importing
 
-An agent's import is the app's own: the same readers, the same first draft (Library memory, and the Built-in model when installed), the same screen with the source beside the Blocks. What differs:
+An agent's import is the app's own: the same readers, the same first draft (Library memory, and the Built-in model when installed and turned on), the same screen with the source beside the Blocks. What differs:
 
 - The agent never names a file or a web address. With `from_file` the user is asked, then picks the file; pictures and scans stay with **Import…** in the app.
 - Text and HTML handed over have no file to check them against: the draft's source is named **Handed over by an agent**, and the save question says so.

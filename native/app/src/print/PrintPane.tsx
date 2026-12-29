@@ -41,7 +41,6 @@ import {
   type PrayerLayout, isKindPreset } from "@orthodox-prayer-toolkit/core";
 import { flattenOutlineEntries, buildPrayerOutline } from "@orthodox-prayer-toolkit/editor/prayerEdit/outline";
 import { api } from "../platform/api";
-import { languageName } from "@orthodox-prayer-toolkit/editor/languageName";
 import { dirtyLayouts } from "@orthodox-prayer-toolkit/editor/layoutDrafts";
 import { pick, stillHere } from "../app/store";
 import { Outline } from "../features/Outline";
@@ -177,7 +176,7 @@ export function PrintPane() {
             <Each of={languages()} key={(l) => l}>
               {(lang) => (
                 <FontRow
-                  label={languages().length > 1 ? `${languageName(lang())} font` : "Font"}
+                  label={languages().length > 1 ? `${lang()} font` : "Font"}
                   value={own()?.fonts?.[lang()]}
                   inherited={print().language(lang()).font}
                   families={families()}
@@ -442,23 +441,22 @@ export function PrintPane() {
           <Each of={languages()} key={(l) => l}>
             {(lang) => {
               const own = () => layout().languages?.[lang()];
-              const name = () => languageName(lang());
               return (
                 <View class="pb-1">
                   <FontRow
-                    label={name()}
+                    label={lang()}
                     value={own()?.font}
                     inherited={resolvePrint(EMPTY_LAYOUT, {}).language(lang()).font}
                     families={families()}
                     onChange={(font) => update((l) => setLanguagePrint(l, lang(), { font }))}
                   />
                   <PaneRow
-                    label={`${name()} size`}
+                    label={`${lang()} size`}
                     set={own()?.scale !== undefined}
                     onReset={() => update((l) => setLanguagePrint(l, lang(), { scale: undefined }))}
                   >
                     <NumberField
-                      label={`${name()} size`}
+                      label={`${lang()} size`}
                       value={Math.round(print().language(lang()).scale * 100)}
                       min={LANGUAGE_SCALE_MIN * 100}
                       max={LANGUAGE_SCALE_MAX * 100}

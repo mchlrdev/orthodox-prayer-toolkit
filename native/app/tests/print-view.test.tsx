@@ -244,7 +244,7 @@ describe("pages and pane", () => {
     const { app } = await openExamples(open, {}, { [`${ID}.json`]: JSON.stringify(prayer) });
     await openPrayer(app, ID);
     // Three columns side by side.
-    for (const language of ["English", "Greek"]) {
+    for (const language of ["en / standard", "el / standard"]) {
       await app.press("id:add-column");
       await app.press(`text:${language}`);
       await app.wait(300);

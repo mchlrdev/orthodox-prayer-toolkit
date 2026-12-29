@@ -3,10 +3,10 @@
  * the rows into the kernel's input with Core's style rules, and the surface's
  * text back into `InlineContent` as `serializeEditable` does.
  */
+import { variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
 import { effect, signal, untracked, View } from "nsh";
 import { PrayerSurface, type PrayerSurfaceRef } from "prayer-editor";
 import { editorCellStyle, editorSpeakerInset } from "@orthodox-prayer-toolkit/core";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
 import { columnLayout } from "./geometry";
 import { contentRuns } from "./content";
 import { surfaceWiring, type WiringEvents } from "./wiring";
@@ -47,7 +47,7 @@ function setupOf(columns: readonly EditorColumn[], kinds: Iterable<string>, prop
   const options = { styles: props.styles, baseSize: props.fontSize, fonts };
   return {
     columns: columns.map((c) => c.key),
-    names: columns.map((column) => variantName(column, columns)),
+    names: columns.map((column) => variantLabel(column)),
     styles: Object.fromEntries(
       [...kinds].map((kind) => [kind, columns.map((c) => editorCellStyle(c, kind, options))]),
     ),

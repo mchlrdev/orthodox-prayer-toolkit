@@ -216,7 +216,7 @@ it("names the translation when the model supplies the quote", async () => {
     },
     signal: new AbortController().signal,
   });
-  expect(outcome).toMatchObject({ kind: "import", understood: expect.stringContaining("found in English") });
+  expect(outcome).toMatchObject({ kind: "import", understood: expect.stringContaining("found in en / standard") });
 });
 
 describe("free text from the model", () => {

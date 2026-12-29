@@ -39,8 +39,7 @@ import {
   type SpeakerForm,
   type SpeakerPlacement,
 } from "@orthodox-prayer-toolkit/editor/exportPrefs";
-import { parseVariantKey, sameVariant, variantKey } from "@orthodox-prayer-toolkit/editor/variant";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
+import { parseVariantKey, sameVariant, variantKey, variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
 import { plainProblem } from "@orthodox-prayer-toolkit/editor/plainProblem";
 import { Button, IconButton } from "../../ui/Button";
 import { Checkbox, Segmented } from "../../ui/Choice";
@@ -164,7 +163,7 @@ export function ExportDialog() {
 
   const options = computed(() =>
     (prayer()?.variants ?? [])
-      .map((v, _, all) => ({ value: variantKey(v), label: variantName(v, all) }))
+      .map((v) => ({ value: variantKey(v), label: variantLabel(v) }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   );
   const kinds = computed(() => {

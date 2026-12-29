@@ -3,12 +3,12 @@
  * problem the app shows goes through here, so no schema or parser wording does.
  */
 import { resolveSpeakerLabel, type Prayer } from "@orthodox-prayer-toolkit/core";
-import { variantName } from "./languageName";
+import { variantLabel } from "./variant";
 
 export type Problem = { path: string; message: string };
 
 export type ProblemContext = {
-  /** The Prayer the path points into: languages and speakers get their names. */
+  /** The Prayer the path points into: speakers get their names. */
   prayer?: Prayer;
   /** The Kind templates, for paths into their file. */
   templates?: readonly { label?: string }[];
@@ -24,10 +24,9 @@ const PARTS: Record<string, string> = {
   examples: "Correction",
 };
 
-const nameOf = (lang: string, variant: string, context: ProblemContext): string =>
-  variantName({ lang, variant }, context.prayer?.variants);
+const nameOf = (lang: string, variant: string): string => variantLabel({ lang, variant });
 
-/** "/structure/3/translations/0" → "Block 4, German". */
+/** "/structure/3/translations/0" → "Block 4, de / standard". */
 function place(path: string, context: ProblemContext): string {
   const { prayer, templates } = context;
   const parts = path.split("/").filter(Boolean);
@@ -44,7 +43,7 @@ function place(path: string, context: ProblemContext): string {
           ? prayer?.structure?.[Number(parts[i - 1])]?.translations?.[index]
           : undefined;
     const label = part === "templates" ? templates?.[index]?.label : undefined;
-    out.push(variant?.lang ? nameOf(variant.lang, variant.variant, context) : label ? `“${label}”` : `${what} ${index + 1}`);
+    out.push(variant?.lang ? nameOf(variant.lang, variant.variant) : label ? `“${label}”` : `${what} ${index + 1}`);
   });
   return out.join(", ");
 }
@@ -61,7 +60,7 @@ function sentence(error: Problem, context: ProblemContext): string | null {
   if (/invalid json|not valid json/i.test(message)) return "The file is incomplete or has a typing error.";
   if ((m = /^\/variants\/(\d+)\/title$/.exec(path)) && /title is empty|fewer than 1/i.test(message)) {
     const v = context.prayer?.variants[Number(m[1])];
-    return v ? `The ${nameOf(v.lang, v.variant, context)} title is empty.` : "A title is empty.";
+    return v ? `The ${nameOf(v.lang, v.variant)} title is empty.` : "A title is empty.";
   }
   if (/requires a newer app/i.test(message)) return "A newer version of the app saved this prayer.";
   if ((m = /^Preset kind "(.*)" must not be listed/.exec(message))) return `“${m[1]}” is built in and cannot be added.`;
@@ -70,14 +69,14 @@ function sentence(error: Problem, context: ProblemContext): string | null {
   if (/^Duplicate block id/.test(message)) return "Two blocks have the same ID.";
   if ((m = /^Kind "(.*)" is not declared/.exec(message))) return `The kind “${m[1]}” is not set up in this prayer.`;
   if ((m = /^Kind "(.*)" does not take a speaker/.exec(message))) return `The kind “${m[1]}” takes no speaker.`;
-  if ((m = /^Duplicate translation for lang="(.*)" variant="(.*)"$/.exec(message))) return `${nameOf(m[1]!, m[2]!, context)} appears twice.`;
-  if ((m = /^Duplicate variant lang="(.*)" variant="(.*)"$/.exec(message))) return `${nameOf(m[1]!, m[2]!, context)} is listed twice.`;
+  if ((m = /^Duplicate translation for lang="(.*)" variant="(.*)"$/.exec(message))) return `${nameOf(m[1]!, m[2]!)} appears twice.`;
+  if ((m = /^Duplicate variant lang="(.*)" variant="(.*)"$/.exec(message))) return `${nameOf(m[1]!, m[2]!)} is listed twice.`;
   if (/either text or lines/.test(message)) return "The text is stored twice, as one piece and as lines.";
   if ((m = /^Speaker “(.*)” has no name in (.*) \/ (.*)$/.exec(message))) {
     const id = /\/speakers\/([^/]+)$/.exec(path)?.[1];
     const first = context.prayer?.variants[0];
     const speaker = id && first ? resolveSpeakerLabel(context.prayer!, first, id, "name") : m[1]!;
-    return `No name for ${speaker} in ${nameOf(m[2]!, m[3]!, context)}.`;
+    return `No name for ${speaker} in ${nameOf(m[2]!, m[3]!)}.`;
   }
   if (message === "Inline runs must not be empty") return "A piece of formatting has no text.";
   if (message === "invalid kind name") return `“${path.slice(1)}” cannot be used as a kind name.`;

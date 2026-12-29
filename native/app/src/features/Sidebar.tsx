@@ -17,6 +17,7 @@ import { dirtyLayoutPaths } from "@orthodox-prayer-toolkit/editor/layoutDrafts";
 import { pick, session, stillHere } from "../app/store";
 import {
   appSettings,
+  assistantOn,
   librarySettings,
   newLibrary,
   overlayMode,
@@ -253,7 +254,7 @@ export function Sidebar() {
       </View>
 
       {/* The Assistant works on a Library's Prayers. */}
-      <If when={libraryRoot()}>
+      <If when={libraryRoot() && assistantOn()}>
         <ModeSwitch />
       </If>
 

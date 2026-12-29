@@ -5,8 +5,7 @@ import { FieldFrame } from "./Field";
 import { Icon } from "./Icon";
 import { fitsAbove } from "./Menu";
 
-/** `keywords`: more words the search finds it by. */
-export type Option = { value: string; label: string; keywords?: string[] };
+export type Option = { value: string; label: string };
 
 export function Select(props: {
   label?: string;
@@ -23,7 +22,6 @@ export function Select(props: {
   class?: string;
   testID?: string;
   /** What was typed into the search field. */
-  onQuery?: (query: string) => void;
   onChange: (value: string | null) => void;
 }) {
   const name = () => props.label ?? props.name ?? props.placeholder ?? "Select";
@@ -37,8 +35,7 @@ export function Select(props: {
       <BaseSelect
         testID={props.testID}
         class="rounded-lg focus-visible:ring-2 focus-visible:ring-ring"
-        items={props.options.map((o) => ({ value: o.value, title: o.label, keywords: o.keywords }))}
-        onQueryChange={({ query }: { query: string }) => props.onQuery?.(query)}
+        items={props.options.map((o) => ({ value: o.value, title: o.label}))}
         value={props.value}
         searchable={props.searchable}
         searchPlaceholder="Search…"

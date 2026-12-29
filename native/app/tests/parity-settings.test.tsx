@@ -29,8 +29,7 @@ describe("prayer settings", () => {
     await app.press("role:button[Prayer settings]");
     await app.press("text:Languages");
     await app.press("id:add-translation");
-    await app.press("id:new-translation");
-    await app.press("text:English");
+    await app.type("id:new-translation-code", "en");
     const first = (await prayerOnDisk(dir, "tropar-prokopios")).variants[0].title;
     expect(app.value("id:new-translation-title")).toBe(first);
     // Entering the field selects it all.
@@ -55,8 +54,7 @@ describe("prayer settings", () => {
     await app.press("role:button[Prayer settings]");
     await app.press("text:Languages");
     await app.press("id:add-translation");
-    await app.press("id:new-translation");
-    await app.press("text:English");
+    await app.type("id:new-translation-code", "en");
     await app.press("id:add-translation-confirm");
     await app.press("role:button[Close]");
     await app.press("id:save");
@@ -88,7 +86,7 @@ describe("license and source nobody has said", () => {
     await openPrayer(app, ID);
     await app.press("role:button[Prayer settings]");
     await app.press("text:Languages");
-    await app.press("id:language:0 >> text:German");
+    await app.press("id:language:0 >> text:de / standard");
     expect(app.value("label:License")).toBe("");
     await fill(app, "label:License", "CC BY 4.0");
     await app.submit("label:License");

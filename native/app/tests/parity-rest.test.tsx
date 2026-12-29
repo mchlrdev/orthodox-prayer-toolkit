@@ -1,6 +1,6 @@
 import { describe, expect, open, test } from "nsh/test";
 import { mkdir, readFile } from "fs/promises";
-import { APP, EXAMPLES, copyLibrary, fill, frames, openExamples, openPrayer, prayerOnDisk, scratchDir, otherLanguage } from "./helpers";
+import { APP, EXAMPLES, copyLibrary, fill, frames, openExamples, openPrayer, prayerOnDisk, scratchDir } from "./helpers";
 
 const ID = "ostergebete";
 const SMALL = "tropar-prokopios";
@@ -110,7 +110,7 @@ describe("per Prayer, while the app runs", () => {
     const { app } = await openExamples(open, { height: 500 });
     await openPrayer(app, ID);
     await app.press("id:add-column");
-    await app.press("text:English");
+    await app.press("text:en / standard");
     await app.press("id:add-block");
     await app.wait(300);
     await app.scroll("id:prayer-text", -100000);
@@ -149,7 +149,7 @@ describe("validation and saving", () => {
     const { app } = await openExamples(open);
     await openPrayer(app, ID);
     await app.press("id:add-column");
-    await app.press("text:English");
+    await app.press("text:en / standard");
     await app.press("id:add-block");
     await app.press("id:save");
     await app.waitFor("Saved");
@@ -200,7 +200,7 @@ describe("columns and languages", () => {
     const english = (await read(ID)).variants.find((v: { lang: string }) => v.lang === "en").title;
     expect(app.shows(english)).toBe(false);
     await app.press("id:chip:de::standard");
-    await app.press("text:English >> nth=0");
+    await app.press("text:en / standard >> nth=0");
     await app.wait(100);
     expect(app.shows(english)).toBe(true);
   });
@@ -210,7 +210,7 @@ describe("columns and languages", () => {
     await openPrayer(app, ID);
     expect(app.shows("id:chip:en::standard")).toBe(true);
     await app.press("role:button[Export]");
-    expect(app.texts("id:export-language").join(" ")).toContain("English");
+    expect(app.texts("id:export-language").join(" ")).toContain("en / standard");
   });
 
   test("an empty Library has no default language to pick", async () => {
@@ -237,10 +237,9 @@ describe("columns and languages", () => {
     await app.press("role:button[Prayer settings]");
     await app.press("text:Languages");
     await app.press("text:Remove >> nth=1");
-    await app.waitFor("English removed");
+    await app.waitFor("en / standard removed");
     await app.press("id:add-translation");
-    await app.press("label:Language");
-    await app.press("text:English");
+    await app.type("id:new-translation-code", "en");
     await app.press("id:add-translation-confirm");
     await app.press("id:toast-action");
     await app.press("role:button[Close]");
@@ -253,14 +252,12 @@ describe("columns and languages", () => {
     const { app, dir } = await openExamples(open);
     await openPrayer(app, ID);
     await app.press("id:add-column");
-    await app.press("text:English");
+    await app.press("text:en / standard");
     await app.press("role:button[Prayer settings]");
     await app.press("text:Languages");
     await app.press("id:language:0");
-    await app.press("label:Language");
-    await otherLanguage(app);
-    await fill(app, "label:Variant", "neu");
-    await app.submit("label:Variant");
+    await fill(app, "label:Edition", "neu");
+    await app.submit("label:Edition");
     await app.wait(100);
     await app.press("role:button[Close]");
     // In its place: the first column stays the first.
@@ -268,7 +265,7 @@ describe("columns and languages", () => {
     await app.press("role:button[Prayer settings]");
     await app.press("text:Languages");
     await app.press("text:Remove >> nth=1");
-    await app.waitFor("English removed");
+    await app.waitFor("en / standard removed");
     await app.press("id:toast-action");
     await app.waitFor("id:language:1");
     await app.press("text:Remove >> nth=1");

@@ -55,7 +55,7 @@ describe("after a restart", () => {
     await openPrayer(first.app, ID);
     await first.app.press("role:button[Expand content sidebar]");
     await first.app.press("id:add-column");
-    await first.app.press("text:English");
+    await first.app.press("text:en / standard");
     await first.app.wait(300);
     const storage = first.app.storage() as Record<string, string>;
     const app = await open("../App.tsx", {

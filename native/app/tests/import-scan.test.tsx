@@ -60,7 +60,7 @@ describe("scans", () => {
         order.push(app.texts("id:shown-language").join(""));
         expect(app.shows("id:confirm-word")).toBe(true);
       }
-      expect([...new Set(order)].sort()).toEqual(["English", "German"]);
+      expect([...new Set(order)].sort()).toEqual(["de / standard", "en / standard"]);
       expect(order.filter((language, i) => i > 0 && language !== order[i - 1]).length).toBe(1);
       // A whole paragraph read against the scan: the words of the language shown.
       const before = unclear(app);

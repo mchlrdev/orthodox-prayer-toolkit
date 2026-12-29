@@ -1,7 +1,7 @@
 /** Error paths, busy state, outline scrollspy and what stays stored. */
 import { describe, expect, open, test } from "nsh/test";
 import { mkdir, readFile, readdir } from "fs/promises";
-import { APP, EXAMPLES, fill, frames, onDisk, openExamples, openPrayer, otherLanguage, recentStorage } from "./helpers";
+import { APP, ASSISTANT_ON, EXAMPLES, fill, frames, onDisk, openExamples, openPrayer, recentStorage } from "./helpers";
 
 const ID = "ostergebete";
 const SMALL = "tropar-prokopios";
@@ -25,7 +25,7 @@ async function openLocked(name: string) {
     platform: "macos",
     width: 1280,
     height: 840,
-    storage: recentStorage(path),
+    storage: { ...recentStorage(path), ...ASSISTANT_ON },
   });
   await app.press("text:examples");
   await app.waitFor("text:Select a prayer.");
@@ -116,8 +116,7 @@ describe("what cannot be written", () => {
     await app.press("id:create-prayer");
     await app.waitFor("Needed");
     await fill(app, "id:new-title", "neu");
-    await app.press("id:new-language");
-    await otherLanguage(app);
+    await app.clear("id:new-language-code");
     expect(app.enabled("id:create-prayer")).toBe(false);
     expect(await onDisk(dir, "neu.json")).toBeNull();
   });
@@ -142,9 +141,9 @@ describe("loading", () => {
     await app.press("role:button[Library menu]");
     await app.press("text:Library settings");
     await app.press("id:default-language");
-    // By name, never by code.
-    expect(app.texts().some((t) => /Slav.* \(Synodal\)$/.test(t))).toBe(true);
-    expect(app.texts()).toContain("English");
+    // By code and edition, never by name.
+    expect(app.texts()).toContain("cu / synodal");
+    expect(app.texts()).toContain("en / standard");
   });
 
   test("the notice of two files with one name comes once, not per chunk", async () => {
@@ -189,7 +188,7 @@ describe("what stays stored", () => {
     await mkdir(`${APP}/.nsh`, { recursive: true });
     await openPrayer(app, ID);
     await app.press("id:add-column");
-    await app.press("text:English");
+    await app.press("text:en / standard");
     await app.press("role:button[Export]");
     await app.press("id:run-export");
     await app.waitFor("Exported");

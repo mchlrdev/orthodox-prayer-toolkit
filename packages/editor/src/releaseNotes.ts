@@ -53,7 +53,7 @@ export const RELEASE_NOTES: ReleaseNotesEntry[] = [
       "Deleted prayers go to the Trash",
       "Removing a language can be undone",
       "Two-language imports realign shifted lines in one go",
-      "Clearer wording and higher text contrast",
+      "The Assistant and its model are off until turned on in App settings",
     ],
     fixed: [
       "Changes made outside the app are not overwritten",

@@ -5,7 +5,7 @@
  */
 import { open, test, type App } from "nsh/test";
 import { mkdir, unlink, writeFile } from "fs/promises";
-import { APP, copyLibrary, scratchDir, recentStorage, chooseImport, submitImport } from "./helpers";
+import { APP, copyLibrary, scratchDir, recentStorage, chooseImport, submitImport, ASSISTANT_ON } from "./helpers";
 
 const run = process.env.PRAYER_TOOLKIT_REAL_INPUT === "fake-model" ? test : test.skip;
 type Theme = "light" | "dark";
@@ -19,7 +19,7 @@ async function start(theme: Theme): Promise<App> {
     width: 1280,
     height: 840,
     colorScheme: theme,
-    storage: recentStorage(dir, theme),
+    storage: { ...recentStorage(dir, theme), ...ASSISTANT_ON },
   });
   await app.wait(400);
   await app.press("text:examples");
@@ -186,7 +186,7 @@ for (const theme of ["light", "dark"] as const) {
     await app.press("id:check-pair");
     await app.wait(300);
     await app.press("text:Pair in order from here on");
-    await app.waitFor("text:No English");
+    await app.waitFor("text:No en / standard");
     await shot(app, "pair-none");
   }, 90_000);
 
@@ -222,7 +222,7 @@ for (const theme of ["light", "dark"] as const) {
     const app = await start(theme);
     await app.press("role:button[Library menu]");
     await app.press("text:App settings");
-    for (const pane of ["model", "agent"]) {
+    for (const pane of ["assistant", "agent"]) {
       if (!app.shows(`id:nav:${pane}`)) continue;
       await app.press(`id:nav:${pane}`);
       await shot(app, `settings-${pane}`);

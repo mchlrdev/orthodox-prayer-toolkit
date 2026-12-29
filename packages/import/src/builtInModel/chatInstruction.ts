@@ -46,8 +46,7 @@ import {
   plainText,
 } from "@orthodox-prayer-toolkit/core";
 import { sameDraft } from "../importDraft/sameDraft";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
-import type { ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
+import { variantLabel, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
 import type { ChatHost } from "./chatHost";
 import { segmentIndex, sourceParts } from "../importDraft/sourceView";
 import { asTurn, wordingOf, type ChatRecord, type ChatTargetRef } from "./chatAbout";
@@ -174,7 +173,7 @@ function importTargets(draft: ImportDraft, key: string): Target[] {
     const text = wording(key);
     const others = draft.variants
       .filter((v) => v.key !== key && b.content[v.key])
-      .map((v) => ({ language: variantName(v, draft.variants), text: wording(v.key) }));
+      .map((v) => ({ language: variantLabel(v), text: wording(v.key) }));
     const elsewhere = Object.values(b.content)
       .flat()
       .flatMap((s) => ("seg" in s && segs.get(s.seg) ? [segs.get(s.seg)!.n] : []))
@@ -194,7 +193,7 @@ function prayerTargets(prayer: Prayer, shown?: ActiveVariant): Target[] {
   return prayer.structure.map((b, i) => {
     // A Block without the language shown has no text in it: another one never stands in.
     const text = plainOf(b.translations.find(isShown));
-    const others = b.translations.filter((t) => !isShown(t)).map((t) => ({ language: variantName(t, prayer.variants), text: plainOf(t) }));
+    const others = b.translations.filter((t) => !isShown(t)).map((t) => ({ language: variantLabel(t), text: plainOf(t) }));
     return {
       block: b.id,
       text,
@@ -751,7 +750,7 @@ async function run(options: InstructionRun, place: string): Promise<ChatOutcome>
   const language =
     words && current.variants.length > 1
       ? (changedIn.length > 0 ? changedIn : [key])
-          .map((k) => variantName(current.variants.find((v) => v.key === k)!, current.variants))
+          .map((k) => variantLabel(current.variants.find((v) => v.key === k)!))
           .join(", ")
       : undefined;
   // Quoted words that stand in another language than the one shown: it is named.

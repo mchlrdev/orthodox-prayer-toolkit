@@ -121,11 +121,13 @@ export async function fill(app: App, selector: string, text: string): Promise<vo
   await app.type(selector, text);
 }
 
-/** Picks "Other language…" in an open language list: the search keeps it in sight. */
+/** Picks "Other language…" in an open language list. */
 export async function otherLanguage(app: App): Promise<void> {
-  await app.type("label:Search Language", "zz");
   await app.press("text:Other language…");
 }
+
+/** Settings with the Assistant turned on. */
+export const ASSISTANT_ON = { "orthodox-prayer-toolkit.assistant": "true" };
 
 /** Every file under `src/`, as a path relative to it. */
 export async function sources(dir = ""): Promise<string[]> {

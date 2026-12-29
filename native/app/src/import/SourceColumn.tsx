@@ -4,6 +4,7 @@
  * and left-out text with "Restore". It is drawn over the editor surface and
  * scrolls with it; the surface keeps room under (and above) its rows for it.
  */
+import { variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
 import { computed, effect, Scroll, signal, Text, untracked, View, windowSize, type JSX } from "nsh";
 import {
   draftBlockGroup,
@@ -32,7 +33,6 @@ import {
   pairVariants,
   type PairItem,
 } from "@orthodox-prayer-toolkit/import/importDraft/editorOps";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
 import type { RowRect } from "../editor/types";
 import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
@@ -227,7 +227,7 @@ function Extras(props: { view: SourceView; model: Model; blockId: string }) {
   const firstN = (b: DraftBlock) =>
     (sourceParts(b, props.model.segments(), variant().key)[0] ?? sourceParts(b, props.model.segments())[0])?.n;
 
-  const named = (d: ImportDraft, key: string) => variantName(d.variants.find((v) => v.key === key)!, d.variants);
+  const named = (d: ImportDraft, key: string) => variantLabel(d.variants.find((v) => v.key === key)!);
 
   /**
    * The menu for the Block's pair in these languages (not the first): take one
@@ -276,11 +276,11 @@ function Extras(props: { view: SourceView; model: Model; blockId: string }) {
     if (missing.length === 0 && paired.length === 0) return null;
     return {
       active,
-      missing: missing.map((v) => variantName(v, d.variants)),
+      missing: missing.map((v) => variantLabel(v)),
       entries: pairMenu(d, b, pairVariants(d, b)),
       paired: paired.map((v) => {
         const part = sourceParts(b, props.model.segments(), v.key)[0];
-        const language = variantName(v, d.variants);
+        const language = variantLabel(v);
         // The first language never moves: from its line, the shown one gets another partner.
         const moving = v.key === first ? shown : v.key;
         const words = sample(draftBlockPlainText(d, b, v.key), 60);
@@ -550,7 +550,7 @@ function LeadCell(props: { view: SourceView; model: Model; blockId: string }) {
       ? `Only in ${Object.keys(block.content)
           .map((key) => {
             const found = d.variants.find((v) => v.key === key);
-            return found ? variantName(found, d.variants) : key;
+            return found ? variantLabel(found) : key;
           })
           .join(", ")}`
       : undefined;

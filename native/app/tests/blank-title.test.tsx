@@ -21,13 +21,13 @@ describe("a Prayer on disk with a title of spaces", () => {
     expect(app.texts("id:issues").join()).toContain("1 issue");
     await app.press("id:issues");
     await app.waitFor("Fix these before saving.");
-    expect(app.shows("role:button[The German title is empty.]")).toBe(true);
+    expect(app.shows("role:button[The de / standard title is empty.]")).toBe(true);
     await app.keyboard.press("escape");
 
     await app.press("id:add-block");
     await app.wait(300);
     await app.keyboard.press("mod+s");
-    await app.waitFor("text:“leer”: The German title is empty.");
+    await app.waitFor("text:“leer”: The de / standard title is empty.");
     expect(await onDisk(dir, "leer.json")).toBe(BLANK);
 
     await app.press("role:button[Prayer settings]");

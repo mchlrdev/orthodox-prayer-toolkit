@@ -6,7 +6,7 @@
 import { targets } from "../src/import/handles";
 import { describe, expect, open, test, type App } from "nsh/test";
 import { mkdir, readdir, readFile, unlink, writeFile } from "fs/promises";
-import { APP, copyLibrary, fill, frames, openExamples, scratchDir, otherLanguage, chooseImport, submitImport } from "./helpers";
+import { APP, copyLibrary, fill, frames, openExamples, scratchDir, otherLanguage, chooseImport, submitImport, ASSISTANT_ON } from "./helpers";
 import { FAULTS, translate } from "./translator";
 import { writePdf } from "./pdfs";
 
@@ -156,7 +156,7 @@ describe("a scan in Church Slavonic", () => {
     await openImport(app);
     await app.press("id:import-language");
     await otherLanguage(app);
-    await app.type("label:Language code", "cu");
+    await app.type("id:import-language-code", "cu");
     await app.dropFiles("id:import-drop", [`file://${encodeURI(`${dir}/page.png`)}`]);
     await app.waitFor("id:scan-language:cu");
     expect(app.texts().join(" ")).not.toContain("Russian pack");
@@ -279,11 +279,11 @@ describe("working on the draft", () => {
     await app.type("id:import-text", "TROPARION IN ENGLISH\n\nTone 4\n\nYour witness sang.\n\nShe did not fear.\n\nSave our souls.");
     await app.press("id:import-language");
     await otherLanguage(app);
-    await app.type("Language code", "en");
+    await app.type("id:import-language-code", "en");
     await submitImport(app);
     await app.waitUntil(() => !app.shows("id:import-text"), { timeout: 10_000 });
     await app.wait(500);
-    expect(app.texts("id:shown-language").join(" ")).toContain("English");
+    expect(app.texts("id:shown-language").join(" ")).toContain("en / standard");
     await app.press("id:save-to-library");
     await app.waitFor("id:save-title");
     await fill(app, "id:save-title", "Zwei Sprachen");
@@ -325,7 +325,7 @@ describe("working on the draft", () => {
     await app.type("id:import-text", "Extra.\n\nOne.\n\nTwo.\n\nThree.");
     await app.press("id:import-language");
     await otherLanguage(app);
-    await app.type("Language code", "en");
+    await app.type("id:import-language-code", "en");
     await submitImport(app);
     await app.waitUntil(() => !app.shows("id:import-text"), { timeout: 10_000 });
     const partner = async (english: string) => {
@@ -350,14 +350,14 @@ describe("working on the draft", () => {
     await app.wait(300);
     // By hand: parted, and taken again from the list.
     await partner("5: One.");
-    await app.press("role:button[Unpair English from paragraph 5]");
+    await app.press("role:button[Unpair en / standard from paragraph 5]");
     await app.wait(300);
     await app.press("role:button[Pair paragraph 1 with]");
     await app.press("text:5: One.");
     expect(await partner("5: One.")).toContain("Eins.");
     // The chips of a paragraph stand at one height, those that open a menu and those that do not.
     const height = (id: string) => app.layout(`id:${id} >> nth=0`)!.height;
-    await app.press("role:button[Unpair English from paragraph 5]");
+    await app.press("role:button[Unpair en / standard from paragraph 5]");
     await app.wait(300);
     expect(height("no-partner")).toBe(height("pair-with"));
     await app.press("role:button[Undo]");
@@ -367,7 +367,7 @@ describe("working on the draft", () => {
     await app.press("id:paired-with");
     await app.wait(300);
     await app.press("text:Pair in order from here on");
-    await app.press("text:No English");
+    await app.press("text:No en / standard");
     await app.wait(300);
     expect(await partner("6: Two.")).toContain("Drei.");
     await app.press("role:button[Undo]");
@@ -403,40 +403,40 @@ describe("working on the draft", () => {
     const shown = () => app.texts("id:shown-language").join(" ");
     // The first language is the text itself: it can be changed, not removed.
     await app.press("id:shown-language");
-    expect(app.shows("text:Remove German…")).toBe(false);
+    expect(app.shows("text:Remove de / standard…")).toBe(false);
     await app.keyboard.press("Escape");
     await app.press("id:add-language");
     await app.type("id:import-text", "ENGLISH LINE\n\nAnother one.");
     await app.press("id:import-language");
     await otherLanguage(app);
-    await app.type("Language code", "ro");
+    await app.type("id:import-language-code", "ro");
     await submitImport(app);
-    await app.waitUntil(() => shown().includes("Romanian"), { timeout: 10_000 });
+    await app.waitUntil(() => shown().includes("ro / standard"), { timeout: 10_000 });
 
     await app.press("id:shown-language");
     await app.press("text:Change language…");
     await app.press("id:language-choice");
     await otherLanguage(app);
-    await fill(app, "label:Language code", "en");
+    await fill(app, "id:language-choice-code", "en");
     await app.press("id:change-language");
-    await app.waitUntil(() => shown().includes("English"));
+    await app.waitUntil(() => shown().includes("en / standard"));
 
     await app.press("id:shown-language");
-    await app.press("text:Remove English…");
+    await app.press("text:Remove en / standard…");
     await app.waitFor("Its text is removed from this import. Undo brings it back.");
     await app.press("id:confirm");
-    await app.waitUntil(() => shown().includes("German"));
+    await app.waitUntil(() => shown().includes("de / standard"));
     await app.press("id:shown-language");
-    expect(app.shows("text:English")).toBe(false);
+    expect(app.shows("text:en / standard")).toBe(false);
     await app.keyboard.press("Escape");
     // One step each: the removal, then the change of language.
     await app.press("role:button[Undo]");
-    await app.waitUntil(() => shown().includes("English"));
+    await app.waitUntil(() => shown().includes("en / standard"));
     await app.press("role:button[Undo]");
-    await app.waitUntil(() => shown().includes("Romanian"));
+    await app.waitUntil(() => shown().includes("ro / standard"));
     await app.press("role:button[Redo]");
     await app.press("role:button[Redo]");
-    await app.waitUntil(() => shown().includes("German"));
+    await app.waitUntil(() => shown().includes("de / standard"));
 
     await app.press("id:import-title");
     await fill(app, "id:title-input", "Edited Title");
@@ -530,14 +530,14 @@ describe("two PDFs as two languages", () => {
     await app.dropFiles("id:import-drop", [`file://${encodeURI(`${at}/english.pdf`)}`]);
     await app.press("id:import-language");
     await otherLanguage(app);
-    await app.type("Language code", "en");
+    await app.type("id:import-language-code", "en");
     await submitImport(app);
     await app.waitUntil(() => !app.shows("id:import-text"), { timeout: 10_000 });
     return at;
   }
   const boxes = (app: App) => frames(app).filter((f) => f.id.startsWith("pdf-segment:")).map((f) => f.id.slice("pdf-segment:".length));
   const pageLabel = (app: App) => app.texts("id:pdf-page-number").join("");
-  const show = async (app: App, language: "German" | "English") => {
+  const show = async (app: App, language: "de / standard" | "en / standard") => {
     await app.press("id:shown-language");
     await app.press(`text:${language}`);
   };
@@ -548,7 +548,7 @@ describe("two PDFs as two languages", () => {
     await app.waitUntil(() => app.shows("id:pdf-pane") && app.shows("id:source-row"), { timeout: 20_000 });
     expect(app.texts("id:source-row").join(" ")).toContain("Dritte Seite.");
     // With its own language shown there is nothing to add to it.
-    await show(app, "German");
+    await show(app, "de / standard");
     await app.waitUntil(() => !app.shows("id:source-row"));
   });
 
@@ -562,19 +562,19 @@ describe("two PDFs as two languages", () => {
     const english = picture();
     const bytes = async (path: string) => (await readFile(path)).join();
     const englishBytes = await bytes(english);
-    await show(app, "German");
+    await show(app, "de / standard");
     await app.waitUntil(() => pageLabel(app) === "Page 1 of 3" && boxes(app).length === 2);
     // Two files, two pictures: one of the other's name would draw over it.
     expect(picture()).not.toBe(english);
     expect(await bytes(english)).toBe(englishBytes);
     expect(await bytes(picture())).not.toBe(englishBytes);
-    await show(app, "English");
+    await show(app, "en / standard");
     await app.waitUntil(() => picture() === english);
     await app.press("role:button[Next page]");
     await app.waitUntil(() => pageLabel(app) === "Page 2 of 2" && boxes(app).length === 2);
     const englishBoxes = boxes(app);
 
-    await show(app, "German");
+    await show(app, "de / standard");
     await app.waitUntil(() => pageLabel(app).endsWith("of 3") && app.shows("text:deutsch.pdf"));
     await app.waitUntil(() => boxes(app).length > 0);
     expect(boxes(app).filter((id) => englishBoxes.includes(id))).toEqual([]);
@@ -582,7 +582,7 @@ describe("two PDFs as two languages", () => {
     await app.waitUntil(() => pageLabel(app) === "Page 2 of 3" && boxes(app).length === 1);
 
     // Each file keeps its page.
-    await show(app, "English");
+    await show(app, "en / standard");
     await app.waitUntil(() => pageLabel(app) === "Page 2 of 2" && boxes(app).join() === englishBoxes.join());
 
     // “Start here” leaves out what comes before in this file only, and nothing before the first.
@@ -613,7 +613,7 @@ describe("two PDFs as two languages", () => {
     await app.waitUntil(() => boxes(app).join() === first);
     await choose(first);
     await app.waitUntil(() => app.shows("role:button[Restore]"));
-    await show(app, "German");
+    await show(app, "de / standard");
     await app.press("role:button[Previous page]");
     await app.waitUntil(() => pageLabel(app) === "Page 1 of 3" && boxes(app).length === 2);
     for (const id of boxes(app)) {
@@ -693,7 +693,7 @@ describe("Library memory", () => {
   }
 
   test("a hint is written to memory.json and can be removed", async () => {
-    const { app, dir } = await openExamples(open);
+    const { app, dir } = await openExamples(open, { storage: ASSISTANT_ON });
     await openMemory(app);
     await app.press("id:add-hint");
     await app.type("id:hint-input", "Doxologies are always verses.");
@@ -706,7 +706,7 @@ describe("Library memory", () => {
   });
 
   test("a broken memory.json is shown and left as it is", async () => {
-    const { app, dir } = await openExamples(open);
+    const { app, dir } = await openExamples(open, { storage: ASSISTANT_ON });
     await writeFile(`${dir}/${MEMORY}`, "{ not json");
     await app.wait(1500);
     await openMemory(app);
@@ -718,14 +718,14 @@ describe("Library memory", () => {
 
 describe("without the model", () => {
   test("the assistant and App settings offer the download", async () => {
-    const { app } = await openExamples(open);
+    const { app } = await openExamples(open, { storage: ASSISTANT_ON });
     await app.press("id:mode:assistant");
     await app.waitFor("id:model-download");
     expect(app.texts("id:model-download").join(" ")).toContain("GB download");
     await app.press("id:mode:library");
     await app.press("role:button[Library menu]");
     await app.press("text:App settings");
-    await app.press("id:nav:model");
+    await app.press("id:nav:assistant");
     await app.waitFor("id:download-model");
     expect(app.texts().join(" ")).toContain("Built-in model");
   });

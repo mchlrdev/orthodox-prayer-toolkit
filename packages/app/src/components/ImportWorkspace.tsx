@@ -55,7 +55,7 @@ import {
 } from "@orthodox-prayer-toolkit/import/importDraft/sourceView";
 import { freePair, pairOps } from "@orthodox-prayer-toolkit/import/importDraft/editorOps";
 import { variantKey, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
-import { languageName, variantName } from "@orthodox-prayer-toolkit/editor/languageName";
+import { languageName, variantName } from "../languageName";
 import { modelDeviceShort } from "@orthodox-prayer-toolkit/import/builtInModel/modelStatusText";
 import { useModelDevice } from "@orthodox-prayer-toolkit/import/builtInModel/useBuiltInModel";
 import type { FirstDraft } from "@orthodox-prayer-toolkit/import/builtInModel/useFirstDraft";

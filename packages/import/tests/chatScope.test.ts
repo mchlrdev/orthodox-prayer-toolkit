@@ -192,7 +192,7 @@ describe("an instruction sent in an import", () => {
     const answer = await send(host, model(rewrite, () => {}, (p) => p.replace("mercy", "pity")), "Say pity instead, please", context);
     expect([text(world.draft, "v1"), text(world.draft, "v2")]).toEqual(["Herr, erbarme dich.", "Lord, have pity (thrice)."]);
     expect(JSON.stringify(draftBlockContent(world.draft, world.draft.blocks[1]!, "v2"))).toContain('{"t":"note","v":"(thrice)"}');
-    expect(answer).toMatchObject({ kind: "import", language: "English", understood: "Change the wording in block 4 (English)" });
+    expect(answer).toMatchObject({ kind: "import", language: "en / standard", understood: "Change the wording in block 4 (en / standard)" });
   });
 
   it("does not overwrite what was typed while the model wrote", async () => {
@@ -214,7 +214,7 @@ describe("an instruction sent in an import", () => {
     // Nothing for the model to decide: a wrong pick would change nothing anyway.
     const answer = await send(host, model({}, () => {}), "Replace “mercy” with “pity”", { view: "import", language: { lang: "de", variant: "standard" } });
     expect([text(world.draft, "v1"), text(world.draft, "v2")]).toEqual(["Herr, erbarme dich.", "Lord, have pity (thrice)."]);
-    expect(answer).toMatchObject({ kind: "import", language: "English" });
+    expect(answer).toMatchObject({ kind: "import", language: "en / standard" });
   });
 
   it("changes nothing in the import that took its place", async () => {

@@ -1,4 +1,5 @@
 /** Which dialogs are open, the sidebars and the appearance. */
+import { readAssistantOn, writeAssistantOn } from "@orthodox-prayer-toolkit/editor/assistantPrefs";
 import { signal, windowSize, setColorScheme } from "nsh";
 import { loadSidebarPrefs, saveSidebarPrefs } from "@orthodox-prayer-toolkit/editor/sidebarPrefs";
 import {
@@ -36,6 +37,8 @@ export function closeDialogs(): void {
   editKind.set(null);
 }
 
+/** The App setting; while off there is no Assistant and no Built-in model. */
+export const assistantOn = persisted(readAssistantOn, writeAssistantOn);
 export const sidebars = persisted(loadSidebarPrefs, saveSidebarPrefs);
 export const appearance = persisted<AppearancePrefs>(loadAppearancePrefs, (prefs) => {
   saveAppearancePrefs(prefs);

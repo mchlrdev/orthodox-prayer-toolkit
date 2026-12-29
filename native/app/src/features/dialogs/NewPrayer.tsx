@@ -1,7 +1,6 @@
 /** New prayer (NewPrayerModal.tsx): the same form as saving an import. */
 import { computed, effect, signal, untracked, View } from "nsh";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
-import { variantKey } from "@orthodox-prayer-toolkit/editor/variant";
+import { variantKey, variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
 import { Button } from "../../ui/Button";
 import { Checkbox } from "../../ui/Choice";
 import { TextField } from "../../ui/Field";
@@ -11,7 +10,7 @@ import { painted } from "../../platform/readers";
 import { notDone, pick, session, stillHere } from "../../app/store";
 import { libraryVariants } from "../../import/ui";
 import { createPrayerForm, PrayerForm } from "../forms/PrayerForm";
-import { LanguagePicker } from "../forms/LanguagePicker";
+import { LanguageFields } from "../forms/LanguageFields";
 
 // Not a valid template id (slug), so it cannot collide.
 const NO_TEMPLATE = "__none__";
@@ -85,7 +84,7 @@ export function NewPrayerDialog() {
         <PrayerForm
           form={form}
           name="new"
-          languages={[{ key: "main", label: variantName(variant()) }]}
+          languages={[{ key: "main", label: variantLabel(variant()) }]}
           onSubmit={() => void create()}
           more={
             <View class="gap-2">
@@ -112,9 +111,8 @@ export function NewPrayerDialog() {
             </View>
           }
         >
-          <LanguagePicker
+          <LanguageFields
             testID="new-language"
-            library={library()}
             value={{ lang: variant().lang, variant: variant().variant }}
             onChange={(ref) => {
               noLanguage.set(ref === null);

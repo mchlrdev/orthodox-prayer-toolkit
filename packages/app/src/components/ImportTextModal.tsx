@@ -21,7 +21,7 @@ import { ScanImportPanel, type ScanStep } from "./ScanImportPanel";
 import { inputUrl, readImportInput } from "../importDraft/readInput";
 import { readHtmlDocument, sanitizeHtml } from "../importDraft/readHtml";
 import { parseVariantKey, variantKey, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
-import { languageName, variantName } from "@orthodox-prayer-toolkit/editor/languageName";
+import { languageName, variantName } from "../languageName";
 
 /** A column of a Source in the draft that can become the second language. */
 export type DraftColumn = {

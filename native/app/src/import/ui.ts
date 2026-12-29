@@ -1,5 +1,5 @@
 /** What Import shows that is not the draft: sidebar mode, chat chips, derived lists. */
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
+import { variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
 import { signal, untracked } from "nsh";
 import { indexVariants, draftBlocksInColumn, draftBlockVisible, type ImportDraft } from "@orthodox-prayer-toolkit/core";
 import { draftColumns } from "@orthodox-prayer-toolkit/import/importDraft/sourceView";
@@ -46,7 +46,7 @@ export type DraftColumn = {
 
 /** "Add translation": the open draft the second language joins. */
 export type AddLanguageTarget = {
-  /** The first Variant, by name ("German"). */
+  /** The first Variant, as shown ("de / standard"). */
   firstName: string;
   /** Blocks of the first Variant. */
   blockCount: number;
@@ -62,7 +62,7 @@ export type AddLanguageTarget = {
 export function addLanguageTarget(draft: ImportDraft, sourceId: string): AddLanguageTarget {
   const first = draft.variants[0]!;
   return {
-    firstName: variantName(first, draft.variants),
+    firstName: variantLabel(first),
     blockCount: draft.blocks.filter((b) => draftBlockVisible(draft, b) && b.content[first.key]).length,
     firstColumnCount: draftBlocksInColumn(draft, 0, first.key).length,
     columns: draftColumns(draft),

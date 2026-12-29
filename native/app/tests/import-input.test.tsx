@@ -6,7 +6,11 @@
  */
 import { describe, expect, open, test, type App } from "nsh/test";
 import { mkdir, readFile, unlink, writeFile } from "fs/promises";
-import { APP, fill, openExamples, scratchDir, chooseImport, submitImport } from "./helpers";
+import { APP, ASSISTANT_ON, fill, openExamples as openPlain, scratchDir, chooseImport, submitImport } from "./helpers";
+
+/** With the Assistant turned on. */
+const openExamples: typeof openPlain = (open, options = {}, extra = {}) =>
+  openPlain(open, { ...options, storage: { ...ASSISTANT_ON, ...(options.storage as object | undefined) } }, extra);
 
 const run = process.env.PRAYER_TOOLKIT_REAL_INPUT === "fake-model" ? test : test.skip;
 const GATE = `${APP}/target/fake-model/helpers/go`;
@@ -135,7 +139,8 @@ const ACTIONS: Record<Action, { act: (app: App, f: Files) => Promise<void>; stan
   language: {
     act: async (app) => {
       await app.press("id:import-language");
-      await app.press("text:French");
+      await app.press("text:Other language…");
+      await app.type("id:import-language-code", "fr");
     },
     stands: (app, step) => expect(step.relanguaged(app)).toBe(true),
   },

@@ -3,8 +3,7 @@
  * names the language shown.
  */
 import { effect, signal, untracked } from "nsh";
-import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
-import { variantKey, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
+import { variantKey, variantLabel, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
 import { Button } from "../ui/Button";
 import { ConfirmDialog, Modal } from "../ui/Modal";
 import { LanguagePicker } from "../features/forms/LanguagePicker";
@@ -35,7 +34,7 @@ export function LanguageDialog() {
     imports().draft.apply([{ op: "setVariantMeta", variant: key, patch: { lang: to.lang, variant: to.variant } }]);
     close();
   };
-  const name = () => (variant() ? variantName(variant()!, draft()?.variants) : "");
+  const name = () => (variant() ? variantLabel(variant()!) : "");
 
   return (
     <>
