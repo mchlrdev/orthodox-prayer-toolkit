@@ -143,7 +143,6 @@ export function useLibraryMemory(
   return {
     memory: state.memory,
     current: useCallback(() => ref.current.memory, []),
-    /** Resolves once every change is written (before quitting). */
     settled: useCallback(() => writes.current, []),
     errors: state.errors,
     update,

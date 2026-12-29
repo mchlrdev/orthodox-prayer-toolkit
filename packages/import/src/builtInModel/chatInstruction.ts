@@ -43,6 +43,7 @@ import {
   applyImportOps,
   asksQuestion,
   correctsOrRepeats,
+  plainText,
 } from "@orthodox-prayer-toolkit/core";
 import { sameDraft } from "../importDraft/sameDraft";
 import { variantName } from "@orthodox-prayer-toolkit/editor/languageName";
@@ -209,9 +210,7 @@ function prayerTargets(prayer: Prayer, shown?: ActiveVariant): Target[] {
 
 function plainOf(t: Prayer["structure"][number]["translations"][number] | undefined): string {
   if (!t) return "";
-  const piece = (c: unknown): string =>
-    typeof c === "string" ? c : Array.isArray(c) ? c.map((r) => (r as { v: string }).v).join("") : "";
-  return "lines" in t && t.lines ? t.lines.map(piece).join("\n") : piece(t.text);
+  return t.lines ? t.lines.map((l) => plainText(l)).join("\n") : plainText(t.text ?? "");
 }
 
 

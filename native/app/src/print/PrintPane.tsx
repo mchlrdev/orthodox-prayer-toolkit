@@ -79,7 +79,6 @@ function FontRow(props: {
         value={props.value ?? null}
         placeholder={props.inherited}
         options={props.families.map((f) => ({ value: f, label: f }))}
-        set={props.value !== undefined}
         onChange={(v) => props.onChange(v)}
       />
     </PaneRow>
@@ -313,7 +312,6 @@ export function PrintPane() {
                 testID="edition"
                 value={layout().id}
                 options={editions().map((e) => ({ value: e.id, label: e.name }))}
-                set
                 onChange={(id) => layoutNow().selectEdition(id)}
               />
             </If>
@@ -370,7 +368,6 @@ export function PrintPane() {
             <TextInputField
               label="Color name"
               value={color().name}
-              set={own()}
               onChange={(name) => name.trim() !== "" && change({ ...color(), name: name.trim().slice(0, 60) })}
             />
           </View>
@@ -397,7 +394,6 @@ export function PrintPane() {
                 max={100}
                 step={5}
                 unit={channel}
-                set={own()}
                 onChange={(v) => {
                   const cmyk = [...color().cmyk] as PrintColor["cmyk"];
                   cmyk[i] = v;
@@ -435,7 +431,6 @@ export function PrintPane() {
                   <LinkRow
                     glide={textRows}
                     label={kindLabel(id)}
-                    set={layout().kinds?.[id] !== undefined}
                     onPress={() => layoutNow().select({ type: "kind", kind: id }, true)}
                   />
                 ))}
@@ -469,7 +464,6 @@ export function PrintPane() {
                       max={LANGUAGE_SCALE_MAX * 100}
                       step={5}
                       unit="%"
-                      set={own()?.scale !== undefined}
                       onChange={(v) => update((l) => setLanguagePrint(l, lang(), { scale: v / 100 }))}
                     />
                   </PaneRow>

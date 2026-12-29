@@ -3,6 +3,7 @@
  * the editor's host) on nsh: the Built-in model in its own process, the OCR
  * language packs and fetching a web page, over the `toolkit-import` extension.
  */
+import { subscribe } from "./api";
 import { ModelProcess, PackStore, Web } from "toolkit-import";
 import type { ImportHostApi, ModelDeviceInfo, ModelJobMessage, ModelStatus, OcrLanguageStatus } from "@orthodox-prayer-toolkit/import/host";
 import type { PrayerToolkitApi } from "@orthodox-prayer-toolkit/editor/host";
@@ -12,11 +13,6 @@ import { fetchSource, PDF_FETCH_MAX_BYTES, SOURCE_FETCH_MAX_BYTES } from "@ortho
 import type { DecisionPrompt } from "@orthodox-prayer-toolkit/core";
 
 type Listeners<T> = Set<(value: T) => void>;
-
-function subscribe<T>(set: Listeners<T>, listener: (value: T) => void): () => void {
-  set.add(listener);
-  return () => set.delete(listener);
-}
 
 function emit<T>(set: Listeners<T>, value: T): void {
   for (const listener of [...set]) listener(value);

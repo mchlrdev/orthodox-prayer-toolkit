@@ -68,7 +68,6 @@ import {
   putPrayerFromText,
   redoDraft,
   requestKindRename,
-  resetForLibrary,
   hasUnsavedWork,
   saveAllDirty,
   saveLibraryManifest as saveLibraryManifestOp,
@@ -171,6 +170,12 @@ export function usePrayerSession(opts?: {
 
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  const replaceState = (next: PrayerSessionState) => {
+    if (next === stateRef.current) return;
+    stateRef.current = next;
+    setState(next);
+  };
   function describeChoices(
     draft: SessionDraft | undefined,
     layout: ReturnType<typeof getLayoutDraft>,
@@ -220,7 +225,7 @@ export function usePrayerSession(opts?: {
     ]);
   /** Unsaved Prayers or print layouts. */
   const anyUnsaved = () => hasUnsaved(stateRef.current) || hasDirtyLayouts();
-  /** Asks before leaving (unlike `requestLeave`, also for unsaved layouts). */
+  /** Asks before leaving, also for unsaved layouts. */
   const askLeave = (action: LeaveAction) => ({
     state: { ...stateRef.current, pendingLeave: action },
     notices: [],
@@ -293,8 +298,7 @@ export function usePrayerSession(opts?: {
       const next = start
         ? mergeOpResult(stateRef.current, start, result)
         : result.state;
-      stateRef.current = next;
-      setState(next);
+      replaceState(next);
     },
     [emit],
   );
@@ -326,10 +330,7 @@ export function usePrayerSession(opts?: {
   const runLibraryOpRef = useRef<LibraryOpRunner | null>(null);
   runLibraryOpRef.current ??= createLibraryOpQueue({
     get: () => stateRef.current,
-    set: (next) => {
-      stateRef.current = next;
-      setState(next);
-    },
+    set: replaceState,
     emit: (notices) => emitRef.current(notices),
     opened: thisLibrary,
   });
@@ -355,8 +356,7 @@ export function usePrayerSession(opts?: {
         const { errors, warnings } = validationFor(draft.prayer);
         const next = setDraftErrors(stateRef.current, path, errors, warnings);
         if (next === stateRef.current) return;
-        stateRef.current = next;
-        setState(next);
+        replaceState(next);
       }, DRAFT_VALIDATE_DEBOUNCE_MS);
     },
     [cancelDraftValidation],
@@ -400,8 +400,7 @@ export function usePrayerSession(opts?: {
           const { state: next, notices } = applyCatalogChunk(stateRef.current, catalog, {
             replace: first,
           });
-          stateRef.current = next;
-          setState(next);
+          replaceState(next);
           first = false;
           setAwaitingCatalog(false);
           emit(notices);
@@ -529,7 +528,7 @@ export function usePrayerSession(opts?: {
         commit(askLeave({ type: "open-folder", root }));
         return false;
       }
-      commit({ state: resetForLibrary(), notices: [] });
+      commit({ state: emptySessionState(), notices: [] });
       await startCatalogScan(root);
       return true;
     },
@@ -627,18 +626,15 @@ export function usePrayerSession(opts?: {
     await runLibraryOp((state) => patchLibraryManifestOp(state, api, patch));
   };
 
-  const openEntry = async (
-    entry: LibraryEntry,
-    opts?: { openSettings?: boolean; openStyles?: boolean },
-  ): Promise<{ openSettings?: boolean; openStyles?: boolean } | null> => {
-    if (!stateRef.current.catalog) return null;
+  const openEntry = async (entry: LibraryEntry): Promise<void> => {
+    if (!stateRef.current.catalog) return;
     // Only the last click counts, however late an earlier one's file comes.
     const click = ++clickRef.current;
     if (
       stateRef.current.selectedPath === entry.path &&
       stateRef.current.drafts[entry.path]
     ) {
-      return opts ?? null;
+      return;
     }
     flushPendingEdits();
     cancelDraftValidation();
@@ -649,13 +645,12 @@ export function usePrayerSession(opts?: {
         ...evictPreviousClean(stateRef.current, entry.path),
         selectedPath: entry.path,
       };
-      stateRef.current = next;
-      setState(next);
-      return opts ?? null;
+      replaceState(next);
+      return;
     }
     try {
       const read = await inLibrary((root) => api.readText(root, entry.path));
-      if (!read || clickRef.current !== click) return null;
+      if (!read || clickRef.current !== click) return;
       const raw = read.value;
       // Typed while the file was read: into the Prayer still shown, not this one.
       flushPendingEdits();
@@ -673,10 +668,8 @@ export function usePrayerSession(opts?: {
         return result.state;
       });
       emit(notices);
-      return stateRef.current.selectedPath === entry.path ? (opts ?? null) : null;
     } catch (err) {
       if (clickRef.current === click) emit([errorNotice("Could not open prayer", err)]);
-      return null;
     }
   };
 
@@ -754,8 +747,7 @@ export function usePrayerSession(opts?: {
       return (at && root ? getLayoutDraft(root, at)?.file : undefined) ?? layout;
     });
     if (next === stateRef.current) return false;
-    stateRef.current = next;
-    setState(next);
+    replaceState(next);
     if (put && root && at) putStepLayout(root, at, put);
     const stepped = path ?? next.selectedPath;
     if (stepped) scheduleDraftValidation(stepped);
@@ -772,12 +764,6 @@ export function usePrayerSession(opts?: {
   const stepPrayerAt = (path: string, direction: "undo" | "redo") =>
     !nextIsLayout(stateRef.current.drafts[path]?.history, direction) &&
     stepHistory(direction === "undo" ? undoDraft : redoDraft, path);
-
-  const replaceState = (next: PrayerSessionState) => {
-    if (next === stateRef.current) return;
-    stateRef.current = next;
-    setState(next);
-  };
 
   /** The print view shows its pages: their layout edits are steps of the Undo list. */
   const pagesRef = useRef(false);
@@ -835,8 +821,7 @@ export function usePrayerSession(opts?: {
     if (root && recovered.layoutFile) takeLayoutText(root, path, recovered.layoutFile.disk);
     const next = restoreDraft(stateRef.current, path, disk, recovered);
     if (next === stateRef.current) return false;
-    stateRef.current = next;
-    setState(next);
+    replaceState(next);
     scheduleDraftValidation(path);
     return true;
   };
@@ -933,23 +918,20 @@ export function usePrayerSession(opts?: {
     const next = takeDiskVersion(stateRef.current, path, text, back && { layout: back });
     // No Prayer to hold it: the layout's edits go with the text's.
     if (gone && layout && (text === null || isLayoutDirty(layout))) forgetLayout(root, path);
-    stateRef.current = next;
-    setState(next);
+    replaceState(next);
   };
 
   // Other columns rebuild the text surface: what is being typed goes in first.
   const setVisibleVariants = (cols: ActiveVariant[]) => {
     flushPendingEdits();
     const next = setDraftVisibleVariants(stateRef.current, cols);
-    stateRef.current = next;
-    setState(next);
+    replaceState(next);
   };
 
   const setActiveVariant = (v: ActiveVariant) => {
     flushPendingEdits();
     const next = setActiveVariantOp(stateRef.current, v);
-    stateRef.current = next;
-    setState(next);
+    replaceState(next);
   };
 
   /** `path`: the Prayer the press was on; another may be opened while this waits. */
@@ -1003,8 +985,7 @@ export function usePrayerSession(opts?: {
 
   const cancelCreate = () => {
     const next = cancelCreatePrayer(stateRef.current);
-    stateRef.current = next;
-    setState(next);
+    replaceState(next);
     setCreateBusy(false);
   };
 
@@ -1098,7 +1079,7 @@ export function usePrayerSession(opts?: {
   };
 
   const exportEntryFn = async (
-    entry: LibraryEntry,
+    entry: Pick<LibraryEntry, "path">,
     variant: ActiveVariant,
     format: ExportFormat = "flat-json",
     options: ExportOptions = {},
@@ -1240,8 +1221,7 @@ export function usePrayerSession(opts?: {
 
   const setCreateTemplate = (templateId: string | null) => {
     const next = setCreateTemplateOp(stateRef.current, templateId);
-    stateRef.current = next;
-    setState(next);
+    replaceState(next);
   };
 
   const createTemplate = async (input: {
@@ -1287,14 +1267,12 @@ export function usePrayerSession(opts?: {
 
   const dismissMigration = () => {
     const next = dismissLibraryMigration(stateRef.current);
-    stateRef.current = next;
-    setState(next);
+    replaceState(next);
   };
 
   const cancelKindRename = () => {
     const next = { ...stateRef.current, pendingKindRename: null };
-    stateRef.current = next;
-    setState(next);
+    replaceState(next);
   };
 
   const finishLeave = async (action: LeaveAction) => {
@@ -1309,7 +1287,7 @@ export function usePrayerSession(opts?: {
         break;
       case "open-folder":
         await runLibraryOp.settled();
-        commit({ state: resetForLibrary(), notices: [] });
+        commit({ state: emptySessionState(), notices: [] });
         await startCatalogScan(action.root);
         break;
       case "install-update":
@@ -1321,7 +1299,7 @@ export function usePrayerSession(opts?: {
         await runLibraryOp.settled();
         // "Discard all" drops only now that there is somewhere to go.
         await discardLayouts();
-        commit({ state: resetForLibrary(), notices: [] });
+        commit({ state: emptySessionState(), notices: [] });
         await startCatalogScan(root);
         break;
       }
@@ -1601,7 +1579,6 @@ export function usePrayerSession(opts?: {
     hasUnsaved: sessionHasUnsaved,
     resolvedStyles,
     libraryKinds,
-    folderBasename,
     folderLabel: folderBasename,
     sidebarEntries: listEntries,
     recentLibraries,
@@ -1618,8 +1595,7 @@ export function usePrayerSession(opts?: {
     pendingLeave: state.pendingLeave,
     setPendingLeave: (action: LeaveAction | null) => {
       const next = { ...stateRef.current, pendingLeave: action };
-      stateRef.current = next;
-      setState(next);
+      replaceState(next);
     },
     leaveBusy,
     openFolder,
@@ -1661,13 +1637,11 @@ export function usePrayerSession(opts?: {
     setActiveVariant,
     setCreateDraft: (prayer: Prayer | null) => {
       const next = { ...stateRef.current, createDraft: prayer };
-      stateRef.current = next;
-      setState(next);
+      replaceState(next);
     },
     setCreateVariant: (variant: ActiveVariant | null) => {
       const next = { ...stateRef.current, createVariant: variant };
-      stateRef.current = next;
-      setState(next);
+      replaceState(next);
     },
     saveDraft,
     beginCreatePrayer: beginCreate,

@@ -3,7 +3,6 @@ import type { Prayer } from "@orthodox-prayer-toolkit/core";
 import type { LibraryCatalog } from "../src/catalog";
 import {
   applyDraftEdit,
-  validationErrorsFor,
   validationFor,
 } from "../src/session/draftEdit";
 import { persistPrayer } from "../src/session/persistPrayer";
@@ -14,7 +13,6 @@ import {
   emptySessionState,
   mergeOpResult,
   openPrayer,
-  requestLeave,
   sidebarEntries,
 } from "../src/session/operations";
 import { saveSelected } from "../src/session/savePrayers";
@@ -57,7 +55,6 @@ describe("validationFor", () => {
     expect(warnings.length).toBeGreaterThan(0);
     expect(warnings[0]!.code).toBe("speaker-name-missing");
     expect(warnings[0]!.message).toContain("\u201cStarets\u201d");
-    expect(validationErrorsFor(prayer)).toEqual([]);
   });
 
   it("applyDraftEdit keeps previous warnings until validate runs", () => {
@@ -195,34 +192,6 @@ describe("persistPrayer folders and collisions", () => {
 });
 
 describe("session operations", () => {
-  const col = { lang: "de", variant: "standard" };
-
-  function prayerAt(id: string, title: string, kind = "verse"): Prayer {
-    return {
-      id,
-      type: "prayer",
-      tone: null,
-      variants: [
-        {
-          lang: "de",
-          variant: "standard",
-          title,
-          license: "unknown",
-          source: "test",
-        },
-      ],
-      structure: [
-        {
-          id: "b1",
-          kind,
-          translations: [
-            { lang: "de", variant: "standard", text: `${id} body` },
-          ],
-        },
-      ],
-      meta: {},
-    };
-  }
 
   function stateWithCatalog(catalog: LibraryCatalog) {
     return { ...emptySessionState(), catalog };
@@ -230,8 +199,8 @@ describe("session operations", () => {
 
   it("marks a draft dirty and evicts a clean prayer on switch", async () => {
     const files: Record<string, Prayer> = {
-      "a.json": prayerAt("a", "A"),
-      "b.json": prayerAt("b", "B"),
+      "a.json": samplePrayer("a", "A"),
+      "b.json": samplePrayer("b", "B"),
     };
     const api = stubApi({
       readText: async (_root, path) => JSON.stringify(files[path]),
@@ -261,8 +230,8 @@ describe("session operations", () => {
 
   it("save patches catalog title without listing or reading the library", async () => {
     const files: Record<string, Prayer> = {
-      "a.json": prayerAt("a", "A"),
-      "b.json": prayerAt("b", "B"),
+      "a.json": samplePrayer("a", "A"),
+      "b.json": samplePrayer("b", "B"),
     };
     const listJsonFiles = vi.fn(async () => Object.keys(files));
     const readTexts = vi.fn(async () => {
@@ -296,7 +265,7 @@ describe("session operations", () => {
 
   it("drops the old catalog path when saving a new id", async () => {
     const files: Record<string, Prayer> = {
-      "morning.json": prayerAt("morning", "Morgen"),
+      "morning.json": samplePrayer("morning", "Morgen"),
     };
     const api = stubApi({
       readText: async (_root, path) => JSON.stringify(files[path]),
@@ -321,7 +290,7 @@ describe("session operations", () => {
   });
 
   it("keeps typing that lands while a save awaits the disk", async () => {
-    const files: Record<string, Prayer> = { "a.json": prayerAt("a", "A") };
+    const files: Record<string, Prayer> = { "a.json": samplePrayer("a", "A") };
     const api = stubApi({
       readText: async (_root, path) => JSON.stringify(files[path]),
     });
@@ -350,7 +319,7 @@ describe("session operations", () => {
 
   it("moves an edit made during a rename-on-save to the new path", async () => {
     const files: Record<string, Prayer> = {
-      "morning.json": prayerAt("morning", "Morgen"),
+      "morning.json": samplePrayer("morning", "Morgen"),
     };
     const api = stubApi({
       readText: async (_root, path) => JSON.stringify(files[path]),
@@ -378,7 +347,7 @@ describe("session operations", () => {
   });
 
   it("keeps library styles written while a save was running", async () => {
-    const files: Record<string, Prayer> = { "a.json": prayerAt("a", "A") };
+    const files: Record<string, Prayer> = { "a.json": samplePrayer("a", "A") };
     const api = stubApi({
       readText: async (_root, path) => JSON.stringify(files[path]),
     });
@@ -403,7 +372,7 @@ describe("session operations", () => {
   });
 
   it("removes a deleted prayer's draft even if it was edited meanwhile", async () => {
-    const files: Record<string, Prayer> = { "a.json": prayerAt("a", "A") };
+    const files: Record<string, Prayer> = { "a.json": samplePrayer("a", "A") };
     const api = stubApi({
       readText: async (_root, path) => JSON.stringify(files[path]),
     });
@@ -424,7 +393,7 @@ describe("session operations", () => {
   });
 
   it("drops an op result when the library changed while it ran", async () => {
-    const files: Record<string, Prayer> = { "a.json": prayerAt("a", "A") };
+    const files: Record<string, Prayer> = { "a.json": samplePrayer("a", "A") };
     const api = stubApi({
       readText: async (_root, path) => JSON.stringify(files[path]),
     });
@@ -443,8 +412,8 @@ describe("session operations", () => {
 
   it("opens a stub with one-file read and does not wait for other files", async () => {
     const files: Record<string, Prayer> = {
-      "a.json": prayerAt("a", "A"),
-      "b.json": prayerAt("b", "B"),
+      "a.json": samplePrayer("a", "A"),
+      "b.json": samplePrayer("b", "B"),
     };
     const readText = vi.fn(async (_root: string, path: string) => {
       if (path === "b.json") throw new Error("must not read b.json");
@@ -475,34 +444,6 @@ describe("session operations", () => {
     expect(readText.mock.calls.map((c) => c[1])).toEqual(["a.json"]);
     expect(readTexts).not.toHaveBeenCalled();
     expect(listJsonFiles).not.toHaveBeenCalled();
-  });
-
-  it("requestLeave blocks when a draft is dirty", () => {
-    const files: Record<string, Prayer> = { "a.json": prayerAt("a", "A") };
-    let state = stateWithCatalog(catalogOf(files));
-    state = {
-      ...state,
-      selectedPath: "a.json",
-      drafts: {
-        "a.json": {
-          prayer: files["a.json"]!,
-          errors: [],
-          visibleVariants: [col],
-          dirty: true,
-        },
-      },
-    };
-    const blocked = requestLeave(state, { type: "reload-library" });
-    expect(blocked.state.pendingLeave).toEqual({ type: "reload-library" });
-
-    state = {
-      ...state,
-      drafts: {
-        "a.json": { ...state.drafts["a.json"]!, dirty: false },
-      },
-    };
-    const free = requestLeave(state, { type: "reload-library" });
-    expect(free.state.pendingLeave).toBeNull();
   });
 });
 

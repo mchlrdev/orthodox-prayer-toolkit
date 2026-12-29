@@ -6,7 +6,7 @@
  */
 import { expect, open, test, type App } from "nsh/test";
 import { readFile } from "fs/promises";
-import { APP, frames, still } from "./helpers";
+import { APP, cells, pressCell, still } from "./helpers";
 
 const ID = "ostergebete";
 const run = process.env.PRAYER_TOOLKIT_LIBRARY ? test : test.skip;
@@ -22,17 +22,6 @@ async function openPrayer() {
   await app.waitFor("role:button[Prayer settings]");
   await still(app);
   return { app, dir };
-}
-
-const cells = (app: App) => frames(app).filter((f) => f.id.startsWith("cell:"));
-
-/** A press on the text, placed inside the cell `id` (dx, dy from its corner). */
-async function pressCell(app: App, id: string, dx: number, dy: number) {
-  const all = frames(app);
-  const text = all.find((f) => f.id === "prayer-text")!;
-  const cell = all.find((f) => f.id === id)!;
-  await app.press("id:prayer-text", { position: { x: cell.x - text.x + dx, y: cell.y - text.y + dy } });
-  await app.wait(100);
 }
 
 async function keys(app: App, ...list: string[]) {
@@ -84,7 +73,6 @@ run("type, split, merge, undo, clipboard, save", async () => {
   await keys(app, "mod+a", "mod+c");
   await app.wait(200);
   const copied = app.clipboard() ?? "";
-  console.log("copied", JSON.stringify(copied));
   expect(copied.includes("qqAmen")).toBe(true);
 
   const times = async () => (await saved()).split("qqAmen").length - 1;
@@ -117,14 +105,12 @@ run("double and triple click, context menu", async () => {
   await pressCell(app, first.id, x, y);
   await pressCell(app, first.id, x, y);
   const word = await copy();
-  console.log("double", JSON.stringify(word));
 
   await app.wait(600);
   await pressCell(app, first.id, x, y);
   await pressCell(app, first.id, x, y);
   await pressCell(app, first.id, x, y);
   const paragraph = await copy();
-  console.log("triple", JSON.stringify(paragraph));
   expect(paragraph.length > word.length).toBe(true);
 
   await app.hover(`id:${first.id}`);
@@ -134,7 +120,6 @@ run("double and triple click, context menu", async () => {
   await app.screenshot(`${OUT}/editor-menu.png`);
   await app.press("text:Copy");
   await app.wait(400);
-  console.log("menu copy", JSON.stringify(app.clipboard()));
   expect(app.clipboard()).toBe(paragraph);
 
 }, 120000);

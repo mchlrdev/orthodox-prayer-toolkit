@@ -23,11 +23,7 @@ export const marginsOf = (file: PrayerLayoutFile): { inside: number | null; outs
   return { inside: page?.marginInside ?? null, outside: page?.marginOutside ?? null };
 };
 export const textOf = (prayer: Prayer): string => prayer.structure[0]!.translations![0]!.text;
-export const withText = (prayer: Prayer, text: string): Prayer => {
-  const next = structuredClone(prayer);
-  next.structure[0]!.translations![0]!.text = text;
-  return next;
-};
+export { withText } from "./helpers";
 
 export async function startSession(files: Record<string, string>, change?: (toolkit: ReturnType<typeof memoryToolkit>) => void) {
   const toolkit = memoryToolkit(files);

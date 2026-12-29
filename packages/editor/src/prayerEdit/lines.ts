@@ -2,7 +2,7 @@
  * Verse content as lines, without the DOM. Offsets count the lines' plain
  * text joined with "\n", as the editor shows it.
  */
-import { packInline, plainText, toRuns, type InlineContent, type TextRun } from "@orthodox-prayer-toolkit/core";
+import { isRunArray, packInline, plainText, toRuns, type InlineContent, type TextRun } from "@orthodox-prayer-toolkit/core";
 
 /** Map a plain offset to line index + local offset (`\\n` separators). */
 export function mapOffsetToLine(
@@ -41,4 +41,19 @@ export function inlineToLines(content: InlineContent): InlineContent[] {
     });
   }
   return lines.map((runs) => packInline(runs) ?? "");
+}
+
+export function linesToInline(lines: InlineContent[]): InlineContent {
+  const runs: TextRun[] = [];
+  lines.forEach((line, i) => {
+    if (i > 0) runs.push({ t: "text", v: "\n" });
+    runs.push(...toRuns(line));
+  });
+  return packInline(runs) ?? "";
+}
+
+/** Content as lines: one inline value is one line. */
+export function asLines(content: InlineContent | InlineContent[]): InlineContent[] {
+  if (typeof content === "string" || isRunArray(content)) return [content];
+  return content;
 }

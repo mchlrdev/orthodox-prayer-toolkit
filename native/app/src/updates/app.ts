@@ -96,12 +96,8 @@ export function updateAction(action: Action): void {
   else u.dismiss();
 }
 
-let started = false;
-
 /** Once, after the settings are loaded: nothing here touches the network for some seconds. */
 export function startUpdates(): void {
-  if (started) return;
-  started = true;
   const u = instance();
   u.started();
   if (updaterPorts.packaged) scheduleChecks(u);

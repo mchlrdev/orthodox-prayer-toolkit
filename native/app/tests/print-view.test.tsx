@@ -153,11 +153,9 @@ describe("pages and pane", () => {
     await app.waitFor("id:page:1", { timeout: 10000 }).catch(() => undefined);
     await app.wait(500);
     const shown = blocks(app).filter((b) => b.y + b.height > 96 && b.y < 840).map((b) => b.id.split(":")[1]!);
-    console.log("PLACE", there, shown.slice(0, 6).join(" "));
     expect(shown).toContain(there);
     await app.press("role:button[Pages]");
     await app.wait(800);
-    console.log("BACK", top());
     expect(Math.abs(Number(top().replace(/\D/g, "")) - Number(there.replace(/\D/g, "")))).toBeLessThanOrEqual(1);
   });
 

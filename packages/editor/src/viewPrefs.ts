@@ -1,3 +1,4 @@
+import { readStored, writeStored } from "./stored";
 import type { ActiveVariant } from "./variant";
 
 const STORAGE_KEY = "orthodox-prayer-toolkit.prayer-views";
@@ -16,42 +17,32 @@ function isActiveVariant(value: unknown): value is ActiveVariant {
 }
 
 function readStore(): ViewStore {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return {};
-    }
-    const store: ViewStore = {};
-    for (const [root, prayers] of Object.entries(
-      parsed as Record<string, unknown>,
-    )) {
-      if (!prayers || typeof prayers !== "object" || Array.isArray(prayers)) {
-        continue;
-      }
-      const byPath: Record<string, ActiveVariant[]> = {};
-      for (const [path, cols] of Object.entries(
-        prayers as Record<string, unknown>,
-      )) {
-        if (!Array.isArray(cols)) continue;
-        const cleaned = cols.filter(isActiveVariant);
-        if (cleaned.length > 0) byPath[path] = cleaned;
-      }
-      if (Object.keys(byPath).length > 0) store[root] = byPath;
-    }
-    return store;
-  } catch {
+  const parsed = readStored(STORAGE_KEY);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return {};
   }
+  const store: ViewStore = {};
+  for (const [root, prayers] of Object.entries(
+    parsed as Record<string, unknown>,
+  )) {
+    if (!prayers || typeof prayers !== "object" || Array.isArray(prayers)) {
+      continue;
+    }
+    const byPath: Record<string, ActiveVariant[]> = {};
+    for (const [path, cols] of Object.entries(
+      prayers as Record<string, unknown>,
+    )) {
+      if (!Array.isArray(cols)) continue;
+      const cleaned = cols.filter(isActiveVariant);
+      if (cleaned.length > 0) byPath[path] = cleaned;
+    }
+    if (Object.keys(byPath).length > 0) store[root] = byPath;
+  }
+  return store;
 }
 
 function writeStore(store: ViewStore): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-  } catch {
-    // Quota / private mode — ignore; view prefs are best-effort UX.
-  }
+  writeStored(STORAGE_KEY, store);
 }
 
 /** Saved column layout for a prayer (may be empty / stale). */

@@ -115,7 +115,6 @@ export function InsertSelection(props: { insert: PrintInsert }) {
               <ValueInput
                 def={def() as never}
                 value={(values() as unknown as Record<string, PrintValue>)[def().key]!}
-                set={own()}
                 colors={print().colors}
                 onChange={set}
               />

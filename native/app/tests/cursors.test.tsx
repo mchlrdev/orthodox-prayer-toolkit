@@ -3,20 +3,10 @@
  * `ui/Pressable` gives all three, so buttons are made with it.
  */
 import { expect, test } from "nsh/test";
-import { readdir, readFile } from "fs/promises";
-import { APP } from "./helpers";
+import { readFile } from "fs/promises";
+import { APP, sources } from "./helpers";
 
 const PRESSABLE = /<(BaseButton|BaseSwitch|BaseCheckbox|Radio|Tab)(?=[\s>])/g;
-
-async function sources(folder: string): Promise<string[]> {
-  const found: string[] = [];
-  for (const entry of await readdir(folder, { withFileTypes: true })) {
-    const path = `${folder}/${entry.name}`;
-    if (entry.isDirectory()) found.push(...(await sources(path)));
-    else if (path.endsWith(".tsx")) found.push(path);
-  }
-  return found;
-}
 
 /** The opening tag that begins at `start`. */
 function tag(source: string, start: number): string {
@@ -33,8 +23,9 @@ function tag(source: string, start: number): string {
 test("every pressable control sets its cursor", async () => {
   const missing: string[] = [];
   let seen = 0;
-  for (const path of await sources(`${APP}/src`)) {
-    const source = await readFile(path, "utf8");
+  for (const path of await sources()) {
+    if (!path.endsWith(".tsx")) continue;
+    const source = await readFile(`${APP}/src/${path}`, "utf8");
     for (const match of source.matchAll(PRESSABLE)) {
       seen++;
       const opening = tag(source, match.index!);
@@ -49,9 +40,9 @@ test("every pressable control sets its cursor", async () => {
 
 test("only Pressable uses the base button", async () => {
   const others: string[] = [];
-  for (const path of await sources(`${APP}/src`)) {
-    if (path.endsWith("/ui/Pressable.tsx")) continue;
-    if (/<BaseButton\b|\bButton\b[^;\n]*from "nsh\/base"/.test(await readFile(path, "utf8"))) others.push(path);
+  for (const path of await sources()) {
+    if (!path.endsWith(".tsx") || path === "ui/Pressable.tsx") continue;
+    if (/<BaseButton\b|\bButton\b[^;\n]*from "nsh\/base"/.test(await readFile(`${APP}/src/${path}`, "utf8"))) others.push(path);
   }
   expect(others).toEqual([]);
 });

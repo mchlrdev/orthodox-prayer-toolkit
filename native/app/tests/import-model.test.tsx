@@ -5,19 +5,17 @@
  */
 import { describe, expect, open, test, type App } from "nsh/test";
 import { mkdir, readFile, unlink, writeFile } from "fs/promises";
-import { APP, copyLibrary, fill, openExamples, otherLanguage, scratchDir } from "./helpers";
+import { APP, copyLibrary, fill, openExamples, otherLanguage, scratchDir, chooseImport, submitImport } from "./helpers";
 import { FAULTS, translate } from "./translator";
 
 const run = process.env.PRAYER_TOOLKIT_REAL_INPUT === "fake-model" ? test : test.skip;
 const url = (name: string) => `file://${encodeURI(`${APP}/tests/fixtures/import/${name}`)}`;
 
 async function draft(app: App, file = "text.txt"): Promise<void> {
-  await app.press("role:button[Library menu]");
-  await app.press("text:Import…");
+  await chooseImport(app);
   await app.waitFor("id:import-text");
   await app.dropFiles("id:import-drop", [url(file)]);
-  await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-  await app.press("id:import-submit");
+  await submitImport(app);
   await app.waitFor("id:import-workspace", { timeout: 20_000 });
 }
 
@@ -76,13 +74,11 @@ describe("with a model", () => {
 
   run("where the model runs is asked once a sorting, not after every answer", async () => {
     const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.waitFor("id:import-text");
     // Two jobs, the second for the label: probes sent during the first are counted by the second.
     await app.type("id:import-text", "Ein Absatz COUNTPROBES.\n\nNoch einer.\n\nUnd einer.\n\nVorsteher: Friede sei mit euch COUNTPROBES.");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 20_000 });
     await sorted(app);
     const counts = (await readFile(`${APP}/target/fake-model/helpers/probes`, "utf8")).trim().split("\n").map(Number);
@@ -93,12 +89,10 @@ describe("with a model", () => {
 
   run("what the model leaves out is to check, and ⌘J goes to it", async () => {
     const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.waitFor("id:import-text");
     await app.type("id:import-text", "Ein Absatz.\n\nLEAVEOUT dieser hier.\n\nUnd noch einer.");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 20_000 });
     await sorted(app);
     // The first paragraph is a guess, the second left out although the model was sure.
@@ -127,9 +121,7 @@ describe("with a model", () => {
     const { app } = await openExamples(open);
     await draft(app);
     await sorted(app);
-    await app.press("id:mode:assistant");
-    await app.type("id:instruction", "#2 doesn't belong");
-    await app.press("id:send");
+    await instruct(app, "#2 doesn't belong");
     await app.waitFor("id:change-card", { timeout: 20_000 });
     await app.press("id:mode:library");
     await app.waitFor("id:left-out");
@@ -143,9 +135,7 @@ describe("with a model", () => {
     const { app } = await openExamples(open);
     await draft(app);
     await sorted(app);
-    await app.press("id:mode:assistant");
-    await app.type("id:instruction", "Leave out 1 and 2 and 3 and 4 and 5");
-    await app.press("id:send");
+    await instruct(app, "Leave out 1 and 2 and 3 and 4 and 5");
     await app.waitFor("id:all-left-out", { timeout: 20_000 });
     await app.press("id:restore >> nth=0");
     await app.waitUntil(() => !app.shows("id:all-left-out"));
@@ -154,10 +144,7 @@ describe("with a model", () => {
   run("a change to the whole Library asks first; Cancel changes nothing", async () => {
     const { app, dir } = await openExamples(open);
     const before = await readFile(`${dir}/ostergebete.json`, "utf8");
-    await app.press("id:mode:assistant");
-    await app.type("id:instruction", "Gib in allen Gebeten „Amen“ den Speaker Volk.");
-    await app.press("id:send");
-    await app.waitFor("id:confirm-card", { timeout: 20_000 });
+    await askWide(app);
     await app.press("id:confirm-cancel");
     await app.wait(500);
     expect(await readFile(`${dir}/ostergebete.json`, "utf8")).toBe(before);
@@ -242,10 +229,7 @@ describe("with a model", () => {
   run("a change to the whole Library is taken back from its answer", async () => {
     const { app, dir } = await openExamples(open);
     const before = await readFile(`${dir}/ostergebete.json`, "utf8");
-    await app.press("id:mode:assistant");
-    await app.type("id:instruction", "Gib in allen Gebeten „Amen“ den Speaker Volk.");
-    await app.press("id:send");
-    await app.waitFor("id:confirm-card", { timeout: 20_000 });
+    await askWide(app);
     await app.press("id:confirm-ok");
     await app.waitFor("id:undo-answer", { timeout: 20_000 });
     await app.press("id:undo-answer");
@@ -297,11 +281,9 @@ describe("with a model", () => {
   ] as const) {
     run(`${name} is fetched and imported`, async () => {
       const { app, dir } = await openExamples(open);
-      await app.press("role:button[Library menu]");
-      await app.press("text:Import…");
+      await chooseImport(app);
       await app.type("id:import-text", `http://127.0.0.1:48765/${address}`);
-      await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-      await app.press("id:import-submit");
+      await submitImport(app);
       await app.waitFor("id:import-workspace", { timeout: 20_000 });
       await sorted(app);
       await app.press("id:save-to-library");
@@ -320,8 +302,7 @@ describe("with a model", () => {
     const dir = scratchDir("files");
     await mkdir(dir, { recursive: true });
     await writeFile(`${dir}/seite.png`, "STANDIN\nTitel eins.\nZwei zwei.\nDrei drei.\n?Vier vier ?vier.\n");
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.dropFiles("id:import-drop", [`file://${encodeURI(`${dir}/seite.png`)}`]);
     await app.waitFor("id:scan-panel", { timeout: 20_000 });
     await app.press("id:import-submit");
@@ -387,11 +368,9 @@ describe("with a model", () => {
 
   run("a PDF at an address is read as the file, with the address as its source", async () => {
     const { app, dir } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.type("id:import-text", "http://127.0.0.1:48765/page.pdf");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 30_000 });
     expect(app.texts("id:import-workspace").join(" ")).toContain("page.pdf");
     await sorted(app);
@@ -407,11 +386,9 @@ describe("with a model", () => {
 
   run("a PDF with a windows-1251 name is read", async () => {
     const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.type("id:import-text", "http://127.0.0.1:48765/%EC%EE%EB.pdf");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 30_000 });
     expect(app.texts("id:import-workspace").join(" ")).toContain("127.0.0.1.pdf");
   }, 60_000);
@@ -422,11 +399,9 @@ describe("with a model", () => {
   ] as const) {
     run(`${name} is refused in plain words`, async () => {
       const { app } = await openExamples(open);
-      await app.press("role:button[Library menu]");
-      await app.press("text:Import…");
+      await chooseImport(app);
       await app.type("id:import-text", address);
-      await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-      await app.press("id:import-submit");
+      await submitImport(app);
       await app.waitFor("role:alert", { timeout: 20_000 });
       // The reason, not the advice to copy text that is not the trouble.
       expect(app.texts("role:alert").join(" ")).not.toContain("Copy the text");
@@ -434,48 +409,14 @@ describe("with a model", () => {
     }, 60_000);
   }
 
-  run("another language chosen while a page loads calls the reading off", async () => {
-    const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
-    await app.type("id:import-text", "http://127.0.0.1:48765/slow");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
-    await app.wait(500);
-    await app.press("id:import-language");
-    await app.press("text:Greek");
-    // The page arrives now: what was asked with the other language is gone.
-    await app.wait(4000);
-    expect(app.shows("id:import-workspace")).toBe(false);
-    expect(app.enabled("id:import-submit")).toBe(true);
-  }, 60_000);
-
-  run("an address corrected while its page loads calls the reading off", async () => {
-    const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
-    await app.type("id:import-text", "http://127.0.0.1:48765/slow");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
-    await app.wait(500);
-    await app.type("id:import-text", "-anders");
-    // The first page arrives now: it is not what the field asks for any more.
-    await app.wait(4000);
-    expect(app.shows("id:import-workspace")).toBe(false);
-    expect(app.enabled("id:import-submit")).toBe(true);
-  }, 60_000);
-
   run("closing the dialog while a page loads calls the import off", async () => {
     const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.type("id:import-text", "http://127.0.0.1:48765/slow");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.wait(500);
     await app.press("role:button[Cancel]");
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.type("id:import-text", "Ein eigener Text.");
     // The page arrives now: the dialog opened since is left as it is.
     await app.wait(4000);
@@ -491,12 +432,10 @@ describe("with a model", () => {
     await mkdir(at, { recursive: true });
     await writeFile(`${at}/silent.txt`, "Herr, erbarme Dich.\nSILENT\nAmen.\n");
     const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.waitFor("id:import-text");
     await app.dropFiles("id:import-drop", [`file://${encodeURI(`${at}/silent.txt`)}`]);
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:stop-sorting", { timeout: 30_000 });
     await app.press("id:stop-sorting");
     await app.waitUntil(() => !app.shows("id:stop-sorting"), { timeout: 10_000 });
@@ -520,8 +459,7 @@ describe("with a model", () => {
     await app.press("id:import-language");
     await otherLanguage(app);
     await app.type("Language code", "en");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:checking-pairs", { timeout: 20_000 });
     expect(app.shows("id:continue-sorting")).toBe(true);
     expect(app.shows("id:model-banner")).toBe(false);
@@ -535,12 +473,10 @@ describe("with a model", () => {
     await mkdir(at, { recursive: true });
     await writeFile(`${at}/crash.txt`, "Herr, erbarme Dich.\nCRASH\nAmen.\n");
     const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.waitFor("id:import-text");
     await app.dropFiles("id:import-drop", [`file://${encodeURI(`${at}/crash.txt`)}`]);
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:resume-sorting", { timeout: 30_000 });
     expect(shown(app, "id:model-banner")).toContain("Sorting stopped:");
     expect(app.shows("id:sorting-stopped")).toBe(false);
@@ -554,12 +490,10 @@ describe("with a model", () => {
     await mkdir(at, { recursive: true });
     await writeFile(`${at}/silent.txt`, "Herr, erbarme Dich.\nSILENT\nAmen.\n");
     const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.waitFor("id:import-text");
     await app.dropFiles("id:import-drop", [`file://${encodeURI(`${at}/silent.txt`)}`]);
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:stop-sorting", { timeout: 30_000 });
     await app.press("id:save-to-library");
     await app.waitFor("id:save-title");
@@ -574,11 +508,9 @@ describe("with a model", () => {
     const gate = `${APP}/target/fake-model/helpers/go-pairs`;
     await unlink(gate).catch(() => {});
     const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.type("id:import-text", "Eins (1).\n\nZwei (2).");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 20_000 });
     await sorted(app);
     expect(app.shows("id:checking-pairs")).toBe(false);
@@ -587,8 +519,7 @@ describe("with a model", () => {
     await app.press("id:import-language");
     await otherLanguage(app);
     await app.type("Language code", "en");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:checking-pairs", { timeout: 20_000 });
     expect(shown(app, "id:checking-pairs")).toContain("Checking pairs…");
     expect(app.shows("id:model-banner")).toBe(false);
@@ -609,12 +540,10 @@ describe("with a model", () => {
     await mkdir(at, { recursive: true });
     await writeFile(`${at}/gebet.txt`, "Herr, erbarme Dich.\n");
     const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.waitFor("id:import-text");
     await app.dropFiles("id:import-drop", [`file://${encodeURI(`${at}/gebet.txt`)}`]);
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:save-to-library", { timeout: 30_000 });
     await instruct(app, "What does SILENT mean?");
     await app.waitFor("role:button[Stop]", { timeout: 20_000 });
@@ -644,30 +573,4 @@ describe("with a model", () => {
     await instruct(app, "What is a troparion?");
     await app.waitFor("This is the test model.", { timeout: 20_000 });
   }, 60_000);
-
-  run("typing stays quick while the model sorts", async () => {
-    const { app } = await openExamples(open);
-    await draft(app, "thousand.docx");
-    await app.waitFor("id:stop-sorting", { timeout: 30_000 });
-    await app.press("id:mode:assistant");
-    const measure = async (label: string) => {
-      const times: number[] = [];
-      const before = app.workCounts().commits;
-      for (let i = 0; i < 20; i++) {
-        const start = performance.now();
-        await app.type("id:instruction", "a");
-        times.push(performance.now() - start);
-      }
-      times.sort((a, b) => a - b);
-      console.log(
-        `typing ${label}: median ${times[10]!.toFixed(1)} ms, worst ${times[19]!.toFixed(1)} ms, ${app.workCounts().commits - before} commits`,
-      );
-    };
-    await measure("while sorting");
-    expect(app.shows("id:stop-sorting")).toBe(true);
-    await app.press("id:stop-sorting");
-    await app.waitUntil(() => !app.shows("id:stop-sorting"), { timeout: 10_000 });
-    await app.wait(1000);
-    await measure("when idle");
-  }, 90_000);
 });

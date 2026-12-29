@@ -8,7 +8,6 @@ import {
   deleteKind,
   dropDisallowedSpeakers,
   indexKinds,
-  isPrayerFilename,
   isValidTemplateId,
   migratePrayer,
   moveTemplateKind,
@@ -25,7 +24,6 @@ import {
   stampTemplate,
   validate,
   validateTemplates,
-  type Prayer,
   discoverKinds,
   hasLegacyStyleFields,
   legacyStyleFields,
@@ -159,10 +157,8 @@ describe("prayer kinds: schema and validate", () => {
     expect(bad([{ id: "x", speaker: true }])).toBe(true);
   });
 
-  it("accepts formatVersion 3 and rejects newer", () => {
+  it("accepts formatVersion 3", () => {
     expect(validate({ ...base(), formatVersion: 3 }).ok).toBe(true);
-    const r = validate({ ...base(), formatVersion: 4 });
-    expect(!r.ok && r.errors[0]?.code).toBe("format-version-newer");
   });
 
   it("normalizeFormatVersion: 3 iff kinds, else 2 iff speakers, else omitted", () => {
@@ -370,11 +366,6 @@ describe("kind templates", () => {
     const removed = removeTemplateKind([hymns, other], "tone");
     expect(removed[0]?.kinds).toEqual([{ id: "refrain", speaker: true }]);
     expect(removed[1]).toBe(other);
-  });
-
-  it("templates.json is not a prayer file", () => {
-    expect(isPrayerFilename("templates.json")).toBe(false);
-    expect(isPrayerFilename(".orthodox-prayer-toolkit/templates.json")).toBe(false);
   });
 });
 

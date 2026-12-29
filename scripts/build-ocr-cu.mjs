@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Builds the Church Slavonic scan pack the app downloads (`cu` in
- * packages/app/electron/ocrCatalog.ts) from a release of
+ * packages/import/src/importDraft/ocrCatalog.ts) from a release of
  * slavonic/church-slavonic-ocr:
  *
  *   node scripts/build-ocr-cu.mjs [upstream-tag]     (default v1.0)
@@ -18,7 +18,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -30,7 +30,6 @@ const run = (cmd, args) => execFileSync(cmd, args, { cwd: dir, stdio: ["ignore",
 const upstream = `https://github.com/slavonic/church-slavonic-ocr/releases/download/${tag}/cu.traineddata`;
 const res = await fetch(upstream);
 if (!res.ok) throw new Error(`${upstream}: HTTP ${res.status}`);
-const { writeFileSync } = await import("node:fs");
 writeFileSync(join(dir, "cu.traineddata"), Buffer.from(await res.arrayBuffer()));
 
 run("combine_tessdata", ["-e", "cu.traineddata", "cu.lstm"]);

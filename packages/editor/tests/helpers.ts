@@ -23,6 +23,12 @@ export function samplePrayer(id = "morning", title = "Morgen"): Prayer {
   };
 }
 
+export const withText = (prayer: Prayer, text: string): Prayer => {
+  const next = structuredClone(prayer);
+  next.structure[0]!.translations![0]!.text = text;
+  return next;
+};
+
 /**
  * Toolkit API whose calls do nothing (reads return "", exists is false).
  * Pass the calls a test cares about; createText goes through exists/writeText.

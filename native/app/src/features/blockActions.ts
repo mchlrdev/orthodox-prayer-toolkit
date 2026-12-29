@@ -283,25 +283,19 @@ export function blockActions(options: {
     if (first) setTimeout(() => handle().focus(id, variantKey(first), -1), 0);
   };
 
-  const addBlock = (kind: string) => {
+  /** A new Block at the end, or behind the Block `below`. */
+  const addBlock = (kind: string, below?: string) => {
     handle().flush();
     const p = draft();
     const id = createBlockId(p.structure.length);
+    let added = addBlockToPrayer(p, kind, id);
+    if (below !== undefined) {
+      const structure = [...added.structure];
+      structure.splice(indexOf(p, below) + 1, 0, structure.pop()!);
+      added = { ...added, structure };
+    }
     lastAddedKind.set(kind);
-    change(addBlockToPrayer(p, kind, id));
-    addedFocus(id);
-  };
-
-  const addBelow = (blockId: string, kind: string) => {
-    handle().flush();
-    const p = draft();
-    const id = createBlockId(p.structure.length);
-    const added = addBlockToPrayer(p, kind, id);
-    const structure = [...added.structure];
-    const [block] = structure.splice(structure.length - 1, 1);
-    structure.splice(indexOf(p, blockId) + 1, 0, block!);
-    lastAddedKind.set(kind);
-    change({ ...added, structure });
+    change(added);
     addedFocus(id);
   };
 
@@ -414,7 +408,7 @@ export function blockActions(options: {
             {
               label: `Add ${kindDisplayLabel(block.kind)} below`,
               icon: "row-insert-bottom",
-              onSelect: () => addBelow(block.id, block.kind),
+              onSelect: () => addBlock(block.kind, block.id),
             },
           ] satisfies MenuEntry[])),
       { label: "Move up", icon: "arrow-up", disabled: index === 0, onSelect: () => move(block.id, -1) },

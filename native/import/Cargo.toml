@@ -1,5 +1,6 @@
 # The import helpers: separate processes that read foreign files and run the
-# Built-in model. Their own workspace (and target, see build.sh), so the checks
+# Built-in model. Their own workspace (and target, built by package-macos.sh and
+# package-desktop.mjs), so the checks
 # of native/ never build Tesseract or llama.cpp.
 [workspace]
 resolver = "3"

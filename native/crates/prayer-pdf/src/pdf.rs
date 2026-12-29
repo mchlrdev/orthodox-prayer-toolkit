@@ -12,7 +12,6 @@ use krilla::outline::{Outline, OutlineNode};
 use krilla::surface::Surface;
 use prayer_typeset::FontStore;
 
-use crate::Options;
 use crate::book::{Book, Error, Heading, Item, Picture, Sheet};
 use crate::draw::{self, Inks};
 use crate::input::PrintInput;
@@ -156,11 +155,10 @@ fn sheet_page(
     page.finish();
 }
 
-fn metadata(input: &PrintInput, options: &Options) -> Metadata {
+fn metadata(input: &PrintInput) -> Metadata {
     let mut metadata = Metadata::new()
         .title(input.title.clone())
-        .creator("Orthodox Prayer Toolkit".into())
-        .authors(options.authors.clone());
+        .creator("Orthodox Prayer Toolkit".into());
     if !input.furniture.head.lang.is_empty() {
         metadata = metadata.language(input.furniture.head.lang.clone());
     }
@@ -170,10 +168,9 @@ fn metadata(input: &PrintInput, options: &Options) -> Metadata {
 fn write_book(
     book: &mut Book,
     pictures: &Pictures,
-    options: &Options,
 ) -> Result<Vec<u8>, KrillaError> {
     let colors = book.input().colors.clone();
-    let mut inks = Inks::new(book.fonts().clone(), &colors, options.color);
+    let mut inks = Inks::new(book.fonts().clone(), &colors);
     let mut pdf = krilla::Document::new();
     let sheet = book.sheet();
     for index in 0..book.page_count() {
@@ -183,26 +180,25 @@ fn write_book(
     let headings = book.headings();
     let origin = sheet.origin();
     pdf.set_outline(outline(&headings, origin, |page| book.text_left(page)));
-    pdf.set_metadata(metadata(book.input(), options));
+    pdf.set_metadata(metadata(book.input()));
     pdf.finish()
 }
 
 fn write_cover(
     book: &mut Book,
     pictures: &Pictures,
-    options: &Options,
 ) -> Result<Vec<u8>, KrillaError> {
     let colors = book.input().colors.clone();
-    let mut inks = Inks::new(book.fonts().clone(), &colors, options.color);
+    let mut inks = Inks::new(book.fonts().clone(), &colors);
     let mut pdf = krilla::Document::new();
     if let Some(cover) = book.cover_sheet() {
         sheet_page(&mut pdf, &cover.sheet, cover.items, &mut inks, pictures);
     }
-    pdf.set_metadata(metadata(book.input(), options));
+    pdf.set_metadata(metadata(book.input()));
     pdf.finish()
 }
 
-type Writer = fn(&mut Book, &Pictures, &Options) -> Result<Vec<u8>, KrillaError>;
+type Writer = fn(&mut Book, &Pictures) -> Result<Vec<u8>, KrillaError>;
 
 /// The picture a write failed on.
 enum Broken {
@@ -215,13 +211,12 @@ enum Broken {
 fn written(
     book: &mut Book,
     wanted: &[Picture],
-    options: &Options,
     write: Writer,
 ) -> Result<(Vec<u8>, Vec<String>), Error> {
     let mut problems = book.input().problems.clone();
     let mut pictures = images(book, wanted, &mut problems);
     let pdf = loop {
-        let (broken, why) = match write(book, &pictures, options) {
+        let (broken, why) = match write(book, &pictures) {
             Ok(pdf) => break pdf,
             Err(KrillaError::Image(image, _, why)) => (Broken::Image(image), why),
             Err(KrillaError::Pdf(document, error, _)) => {
@@ -259,7 +254,7 @@ fn written(
 
 impl Book {
     /// The book as a PDF.
-    pub fn pdf(&mut self, options: &Options) -> Result<Printed, Error> {
+    pub fn pdf(&mut self) -> Result<Printed, Error> {
         let rows = self.input().rows.iter().enumerate();
         let mut wanted: Vec<Picture> = rows
             .filter(|(_, row)| row.image.is_some())
@@ -268,7 +263,7 @@ impl Book {
         if self.cover_side(0).is_some() {
             wanted.extend([Picture::Front, Picture::Back]);
         }
-        let (pdf, problems) = written(self, &wanted, options, write_book)?;
+        let (pdf, problems) = written(self, &wanted, write_book)?;
         Ok(Printed {
             pdf,
             pages: self.page_count(),
@@ -277,12 +272,12 @@ impl Book {
     }
 
     /// The cover sheet as a PDF of its own.
-    pub fn cover_pdf(&mut self, options: &Options) -> Result<Printed, Error> {
+    pub fn cover_pdf(&mut self) -> Result<Printed, Error> {
         if self.cover_sheet().is_none() {
             return Err(Error::Input("no cover sheet".into()));
         }
         let wanted = [Picture::Front, Picture::Back];
-        let (pdf, problems) = written(self, &wanted, options, write_cover)?;
+        let (pdf, problems) = written(self, &wanted, write_cover)?;
         Ok(Printed {
             pdf,
             pages: 1,
@@ -294,9 +289,8 @@ impl Book {
 pub fn print_pdf(
     input: &PrintInput,
     fonts: Arc<FontStore>,
-    options: &Options,
 ) -> Result<Printed, Error> {
     let mut book = Book::new(fonts);
     book.set(input.clone())?;
-    book.pdf(options)
+    book.pdf()
 }

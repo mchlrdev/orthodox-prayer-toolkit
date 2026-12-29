@@ -40,7 +40,6 @@ import {
 } from "./libraryFiles";
 import type { KindRenamePlan, PrayerSessionState, SessionDraft, SessionNotice, SessionOpResult } from "./types";
 
-export type { KindRenamePlan } from "./types";
 
 /** The prayer uses `kind` on a block or declares it in `kinds`. */
 export function prayerHasKind(prayer: Prayer, kind: string): boolean {
@@ -135,6 +134,11 @@ type KindPaths = {
   blocked: { path: string; reason: string }[];
 };
 
+/**
+ * Library paths whose prayer uses or declares `kind`: session drafts (their
+ * edited state counts), scanned catalog entries (also files that do not
+ * validate) and not-yet-scanned files (read now).
+ */
 async function collectKindPaths(
   api: PrayerToolkitApi,
   catalog: LibraryCatalog,
@@ -184,20 +188,6 @@ async function collectKindPaths(
   return { paths: [...paths], blocked };
 }
 
-/**
- * Library paths whose prayer uses or declares `kind`: session drafts (their
- * edited state counts), scanned catalog entries (also files that do not
- * validate) and not-yet-scanned files (read now).
- */
-export async function pathsWithKind(
-  api: PrayerToolkitApi,
-  catalog: LibraryCatalog,
-  kind: string,
-  opts: { drafts: Drafts },
-): Promise<string[]> {
-  return (await collectKindPaths(api, catalog, kind, opts.drafts)).paths;
-}
-
 type DiskPrayer =
   | { ok: true; prayer: Prayer; raw: string }
   | { ok: false; reason: string };
@@ -211,8 +201,7 @@ async function loadDiskPrayer(
   try {
     const raw = await api.readText(catalog.root, path);
     const read = readPrayerText(raw, catalog.libraryStylesRaw);
-    if (!read.json) return { ok: false, reason: "damaged" };
-    if (!read.result.ok) return { ok: false, reason: "damaged" };
+    if (!read.json || !read.result.ok) return { ok: false, reason: "damaged" };
     return { ok: true, prayer: read.result.prayer, raw };
   } catch (err) {
     return {

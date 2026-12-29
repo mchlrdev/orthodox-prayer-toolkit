@@ -6,7 +6,7 @@
  */
 import { describe, expect, open, test, type App } from "nsh/test";
 import { mkdir, writeFile } from "fs/promises";
-import { APP, cells, copyLibrary, frames, prayerOnDisk, fill, scratchDir, still } from "./helpers";
+import { APP, cells, copyLibrary, frames, prayerOnDisk, fill, scratchDir, still, recentStorage, submitImport } from "./helpers";
 
 /** Petitions under a label no rule knows, each answered by the same line. */
 const LITANY = [
@@ -20,11 +20,7 @@ async function draft() {
     width: 1280,
     height: 840,
     colorScheme: "light",
-    storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-      "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-    },
+    storage: recentStorage(dir),
   });
   await app.waitFor(`text:${dir.split("/").at(-1)}`, { timeout: 15_000 });
   await app.press(`text:${dir.split("/").at(-1)}`);
@@ -35,8 +31,7 @@ async function draft() {
   await writeFile(`${files}/litany.txt`, LITANY);
   await app.dropFiles("id:pick", [`file://${encodeURI(`${files}/litany.txt`)}`]);
   await app.waitFor("id:import-text");
-  await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-  await app.press("id:import-submit");
+  await submitImport(app);
   await app.waitFor("id:import-workspace", { timeout: 20_000 });
   await app.waitUntil(() => cells(app).length > 6, { timeout: 10_000 });
   await still(app);

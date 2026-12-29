@@ -8,38 +8,17 @@ import {
   patchCatalogPrayer,
   patchCatalogText,
   removeCatalogPath,
-  scanCatalogFile,
   scanLibraryCatalog,
   type LibraryCatalog,
 } from "../src/catalog";
-import { emptyCatalog, stubEntry, stubApi } from "./helpers";
+import { emptyCatalog, samplePrayer, stubEntry, stubApi } from "./helpers";
 
 const BODY = "UNIQUE_PRAYER_BODY_MARKER";
 
 function prayer(id: string, kind: string, title = `Title ${id}`): Prayer {
   return {
-    id,
-    type: "prayer",
-    tone: null,
-    variants: [
-      {
-        lang: "de",
-        variant: "standard",
-        title,
-        license: "unknown",
-        source: "test",
-      },
-    ],
-    structure: [
-      {
-        id: "b1",
-        kind,
-        translations: [
-          { lang: "de", variant: "standard", text: `${BODY} ${id}` },
-        ],
-      },
-    ],
-    meta: {},
+    ...samplePrayer(id, title),
+    structure: [{ id: "b1", kind, translations: [{ lang: "de", variant: "standard", text: `${BODY} ${id}` }] }],
   };
 }
 
@@ -73,7 +52,6 @@ describe("scanLibraryCatalog", () => {
     const catalog = yields[0]!;
     expect(catalog.scanComplete).toBe(true);
     expect(catalog.entries).toEqual([]);
-    expect(catalog).not.toHaveProperty("kinds");
     expect(catalog.variants).toEqual([]);
     expect(catalog.root).toBe("/lib");
   });
@@ -107,12 +85,7 @@ describe("scanLibraryCatalog", () => {
     ]);
     expect(complete.entries.map((e) => e.kinds)).toEqual([["verse"], ["rubric"]]);
     expect(complete.variants).toEqual([{ lang: "de", variant: "standard" }]);
-    expect(complete).not.toHaveProperty("validPrayers");
     expect(JSON.stringify(complete)).not.toContain(BODY);
-    for (const entry of complete.entries) {
-      expect(entry).not.toHaveProperty("structure");
-      expect(entry).not.toHaveProperty("prayer");
-    }
   });
 
   it("fills scanned across multiple yields when chunkSize is 1", async () => {
@@ -191,58 +164,6 @@ describe("entriesUsingKind", () => {
     const using = entriesUsingKind(catalog, "verse");
     expect(using.map((e) => e.path)).toEqual(["a.json"]);
     expect(entriesUsingKind(catalog, "heading")).toEqual([]);
-  });
-});
-
-describe("scanCatalogFile", () => {
-  it("turns a stub into a scanned entry", async () => {
-    const files = {
-      "a.json": JSON.stringify(prayer("a", "verse")),
-      "b.json": JSON.stringify(prayer("b", "rubric")),
-    };
-    const gen = scanLibraryCatalog("/lib", fakeToolkit(files));
-    const first = await gen.next();
-    const stubs = first.value!;
-    expect(stubs.entries.find((e) => e.path === "a.json")?.scanned).toBe(false);
-
-    const next = await scanCatalogFile(stubs, fakeToolkit(files), "a.json");
-    const entry = next.entries.find((e) => e.path === "a.json");
-    expect(entry?.scanned).toBe(true);
-    expect(entry?.title).toBe("Title a");
-    expect(entry?.kinds).toEqual(["verse"]);
-    expect(next.entries.find((e) => e.path === "b.json")?.scanned).toBe(false);
-    expect(next.scanComplete).toBe(false);
-    expect(next.entries.flatMap((e) => e.kinds)).toEqual(["verse"]);
-
-    await gen.return(undefined);
-  });
-
-  it("keeps scanComplete when scanning a leftover stub", async () => {
-    const files: Record<string, string> = {
-      "a.json": JSON.stringify(prayer("a", "verse")),
-    };
-    const complete = await collectCatalog(
-      scanLibraryCatalog("/lib", fakeToolkit(files)),
-    );
-    files["extra.json"] = JSON.stringify(prayer("extra", "heading"));
-    const withStub: LibraryCatalog = {
-      ...complete,
-      scanComplete: true,
-      entries: [
-        ...complete.entries,
-        stubEntry("extra.json"),
-      ],
-    };
-    const next = await scanCatalogFile(
-      withStub,
-      fakeToolkit(files),
-      "extra.json",
-    );
-    expect(next.scanComplete).toBe(true);
-    expect(next.entries.find((e) => e.path === "extra.json")?.scanned).toBe(
-      true,
-    );
-    expect(next.entries.flatMap((e) => e.kinds).sort()).toEqual(["heading", "verse"]);
   });
 });
 

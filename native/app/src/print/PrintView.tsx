@@ -39,7 +39,7 @@ import type { CellRange, SelectionChange } from "../editor/types";
 import { blockActions, contextAtOf, type ContextMenuAt } from "../features/blockActions";
 import { NoteButton, SpeakerPicker, type Box } from "../features/textChrome";
 import { notDone, onSought, pick, pickFind, prayerFinder, session, stillHere } from "../app/store";
-import { focusedBlock, prayerSettings, setEditorApi } from "../app/ui";
+import { focusedBlock, prayerSettings, editorApi } from "../app/ui";
 import { Button, IconButton } from "../ui/Button";
 import { createGlide, GlideFill } from "../ui/GlideHover";
 import { Icon } from "../ui/Icon";
@@ -132,7 +132,7 @@ export function PrintView() {
     pages = next;
     pagesHandle.set(next);
     // The outline and the menu's commands act on the pages now.
-    setEditorApi(next);
+    editorApi.set(next);
     setEditorHandle({
       openSpeakerMenu: () => {
         const block = actions.blockOf(focusedBlock());
@@ -154,7 +154,7 @@ export function PrintView() {
     pages?.flush();
     pagesHandle.set(null);
     setEditorHandle(null);
-    setEditorApi(null);
+    editorApi.set(null);
   });
 
   const matches = computed(() => {

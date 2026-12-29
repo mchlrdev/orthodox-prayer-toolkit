@@ -38,9 +38,7 @@ export function nearestFontSize(value: string): string {
   let best = SIZE_VALUES[1]!; // M
   let bestDist = Infinity;
   for (const option of SIZE_VALUES) {
-    const optionRem = parseRem(option);
-    if (optionRem === null) continue;
-    const dist = Math.abs(optionRem - rem);
+    const dist = Math.abs(parseRem(option)! - rem);
     if (dist < bestDist) {
       bestDist = dist;
       best = option;

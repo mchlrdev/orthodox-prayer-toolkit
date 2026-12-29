@@ -5,7 +5,7 @@
  */
 import { open, test, type App } from "nsh/test";
 import { mkdir, readFile, writeFile } from "fs/promises";
-import { APP, copyLibrary } from "./helpers";
+import { APP, copyLibrary, recentStorage } from "./helpers";
 
 const picture = process.env.PRAYER_TOOLKIT_REAL_INPUT === "shots-restore" ? test : test.skip;
 const FOLDER = `${APP}/target/shots-libs/data/recovery`;
@@ -48,12 +48,7 @@ async function ask(theme: "light" | "dark", lefts: readonly Left[]): Promise<App
     width: 1280,
     height: 840,
     colorScheme: theme,
-    storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-      "orthodox-prayer-toolkit.appearance-prefs": JSON.stringify({ colorScheme: theme }),
-      "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-    },
+    storage: recentStorage(dir, theme),
   });
   await app.press("text:examples");
   await app.waitFor("id:recovery-list", { timeout: 10_000 });

@@ -15,8 +15,6 @@ import { onPeek, typed, type Waiting } from "../recovery/waiting";
 export type DraftOptions = {
   /** Commit while focused after idle. Off for identity fields (lang / edition). */
   idle?: boolean;
-  /** Commit on every change (New prayer id, so Create sees the value). */
-  live?: boolean;
   /** An emptied field is not written: the value stays until something is typed. */
   required?: boolean;
   /** What `next`, not yet committed, would change: recovery copies have it. */
@@ -24,8 +22,7 @@ export type DraftOptions = {
 };
 
 export function draftField(value: () => string, commit: (next: string) => void, options: DraftOptions = {}) {
-  const live = options.live === true;
-  const idle = !live && options.idle !== false;
+  const idle = options.idle !== false;
   const timer: IdleCommitTimer = { id: null };
   /** The value the field last agreed with, and what it holds. */
   let committed: string | undefined;
@@ -63,10 +60,7 @@ export function draftField(value: () => string, commit: (next: string) => void, 
       draft.set(next);
       held = next;
       if (waiting) typed();
-      if (live) {
-        committed = next;
-        commit(next);
-      } else if (idle) applyIdleCommitTrigger(timer, { type: "input", isComposing: false }, flush);
+      if (idle) applyIdleCommitTrigger(timer, { type: "input", isComposing: false }, flush);
     },
     onBlur() {
       left.set(true);

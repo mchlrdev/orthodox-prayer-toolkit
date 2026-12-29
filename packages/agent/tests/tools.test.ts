@@ -464,6 +464,15 @@ describe("prayer_export", () => {
 });
 
 describe("styles_read and styles_edit", () => {
+  it("asks about the colour that is stored: a hex is Default", async () => {
+    const t = setup();
+    await t.ok("styles_edit", { kind: "verse", set: { color: "#ff0000" } });
+    expect(t.state.questions.at(-1)!.message).toContain("Color Default.");
+    await t.ok("styles_edit", { kind: "verse", set: { color: "#8B2942" } });
+    expect(t.state.questions.at(-1)!.message).toContain("Color Accent.");
+    expect(JSON.stringify(TOOLS.find((tool) => tool.name === "styles_edit"))).not.toMatch(/primary|hex/);
+  });
+
   it("changes a Kind style after asking, and resets it", async () => {
     const t = setup();
     expect((await t.ok("styles_read")).kinds.verse).toMatchObject({ overridden: [] });
@@ -561,13 +570,13 @@ describe("an id two files share", () => {
     const revision = await t.revision("ostern");
     const calls: [string, object][] = [
       ["prayers_edit", { edits: [{ prayer: "ostern", revision, ops: [{ op: "set_kind", block: "v2", kind: "annotation" }] }] }],
-      ["prayers_edit", { undo: ["ostern"] }],
+      ["prayer_undo", { prayer: "ostern" }],
       ["prayer_save", { prayers: ["ostern"] }],
       ["prayer_delete", { prayer: "ostern" }],
     ];
     for (const [name, args] of calls) {
       const message = await t.fail(name, args);
-      if (!("undo" in args)) expect(message).toContain("ostern.json, sub/ostern.json");
+      expect(message).toContain("ostern.json, sub/ostern.json");
     }
     expect(t.state.questions).toEqual([]);
     expect(t.state.drafts.get("ostern")).toMatchObject({ past: [] });

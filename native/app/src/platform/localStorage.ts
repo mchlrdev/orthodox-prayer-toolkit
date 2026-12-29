@@ -37,15 +37,6 @@ export const localStorageMirror = {
     if (!cache.delete(key) && !unsaved.has(key)) return;
     persist(key, () => Storage.removeItem(key));
   },
-  clear(): void {
-    cache.clear();
-    unsaved.clear();
-    persist("", () => Storage.clear());
-  },
-  key: (index: number): string | null => [...cache.keys()][index] ?? null,
-  get length(): number {
-    return cache.size;
-  },
 };
 
 export async function hydrateLocalStorage(): Promise<void> {

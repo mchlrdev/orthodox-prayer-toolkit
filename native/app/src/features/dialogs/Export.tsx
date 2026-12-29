@@ -306,22 +306,8 @@ export function ExportDialog() {
       }
 
       const s = session();
-      const draft = s.draft!;
       const saved = await s.exportEntry(
-        {
-          path: s.selectedPath!,
-          id: draft.id,
-          title: null,
-          description: draft.description ?? null,
-          valid: s.draftErrors.length === 0,
-          errors: s.draftErrors,
-          filenameMismatch: false,
-          kinds: [],
-          readable: true,
-          needsMigration: false,
-          variants: [],
-          scanned: true,
-        },
+        { path: s.selectedPath! },
         two ? left()! : selected()!,
         format,
         {

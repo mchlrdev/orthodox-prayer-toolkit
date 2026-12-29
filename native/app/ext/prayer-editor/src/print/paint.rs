@@ -363,12 +363,7 @@ pub fn page(state: &mut State, editor: &mut Editor, index: usize, look: Look) ->
     let fill = |ink: &mut Ink, areas: &[Area], color: Color| {
         ink.fill(color);
         for a in areas {
-            let r = to_px(Rect {
-                x: a.x,
-                y: a.y,
-                width: a.width,
-                height: a.height,
-            });
+            let r = to_px(*a);
             ink.rect(r.x, r.y, r.width, r.height);
         }
     };

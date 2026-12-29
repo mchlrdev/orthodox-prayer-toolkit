@@ -56,11 +56,6 @@ export function applyDraftEdit(
   };
 }
 
-export function validationErrorsFor(prayer: Prayer): ValidationError[] {
-  const result = validate(prayer);
-  return result.ok ? [] : result.errors;
-}
-
 /** Errors (block saving) and warnings (informational) from one validate run. */
 export function validationFor(prayer: Prayer): {
   errors: ValidationError[];

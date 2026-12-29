@@ -4,8 +4,8 @@
  * keymap cannot say what is bound.
  */
 import { expect, test } from "nsh/test";
-import { readdir, readFile } from "fs/promises";
-import { APP } from "./helpers";
+import { readFile } from "fs/promises";
+import { APP, sources } from "./helpers";
 
 /** Bound more than once, and why that is one meaning at a time. */
 const SHARED: Record<string, number> = {
@@ -29,24 +29,17 @@ const named = (chord: string) => {
   return [...parts.slice(0, -1).sort(), parts.at(-1)].join("+");
 };
 
-async function sources(dir: string): Promise<string[]> {
-  const entries = await readdir(dir, { withFileTypes: true });
-  const found = await Promise.all(
-    entries.map((e) => (e.isDirectory() ? sources(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : [])),
-  );
-  return found.flat();
-}
-
 test("no shortcut is bound twice among those that can be live together", async () => {
   const bound = new Map<string, string[]>();
   let menu = "";
-  for (const path of await sources(`${APP}/src`)) {
-    const text = (await readFile(path, "utf8")).replace(comments, "").replace(hints, "");
+  for (const path of await sources()) {
+    if (!/\.tsx?$/.test(path)) continue;
+    const text = (await readFile(`${APP}/src/${path}`, "utf8")).replace(comments, "").replace(hints, "");
     if (path.endsWith("app/menu.ts")) {
       menu = text;
       continue;
     }
-    for (const [, chord] of text.matchAll(CHORD)) bound.set(named(chord!), [...(bound.get(named(chord!)) ?? []), path.slice(APP.length + 5)]);
+    for (const [, chord] of text.matchAll(CHORD)) bound.set(named(chord!), [...(bound.get(named(chord!)) ?? []), path]);
   }
   const twice = [...bound].filter(([chord, at]) => at.length > (SHARED[chord] ?? 1));
   expect(twice).toEqual([]);

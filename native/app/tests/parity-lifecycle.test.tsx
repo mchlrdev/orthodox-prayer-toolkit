@@ -1,6 +1,6 @@
 import { describe, expect, open, test } from "nsh/test";
 import { readFile, writeFile } from "fs/promises";
-import { APP, EXAMPLES, onDisk, openExamples, openPrayer, prayerOnDisk, fill } from "./helpers";
+import { APP, EXAMPLES, onDisk, openExamples, openPrayer, prayerOnDisk, fill, chooseImport, submitImport } from "./helpers";
 
 const ID = "tropar-prokopios";
 
@@ -114,11 +114,9 @@ describe("create, save, rename, delete", () => {
     await writeFile(source, JSON.stringify({ ...prayer, id: "importiert" }));
     const { app, dir } = await openExamples(open, { modules: { "nsh/desktop": { "FileDialog.openFile": () => source } } });
     const add = async () => {
-      await app.press("role:button[Library menu]");
-      await app.press("text:Import…");
+      await chooseImport(app);
       await app.press("id:choose-file");
-      await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-      await app.press("id:import-submit");
+      await submitImport(app);
     };
     await add();
     await app.waitFor("Imported");

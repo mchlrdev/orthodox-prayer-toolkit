@@ -6,13 +6,11 @@ import { Icon } from "./Icon";
 import { fitsAbove } from "./Menu";
 
 /** `keywords`: more words the search finds it by. */
-export type Option = { value: string; label: string; disabled?: boolean; keywords?: string[] };
+export type Option = { value: string; label: string; keywords?: string[] };
 
 export function Select(props: {
   label?: string;
   name?: string;
-  description?: string;
-  error?: string | null;
   value: string | null;
   options: Option[];
   placeholder?: string;
@@ -35,11 +33,11 @@ export function Select(props: {
   const cleared = () => props.clearable === true && current() !== undefined;
   const above = signal(false);
   return (
-    <FieldFrame label={props.label} description={props.description} error={props.error} size={props.size} class={props.class}>
+    <FieldFrame label={props.label} size={props.size} class={props.class}>
       <BaseSelect
         testID={props.testID}
         class="rounded-lg focus-visible:ring-2 focus-visible:ring-ring"
-        items={props.options.map((o) => ({ value: o.value, title: o.label, disabled: o.disabled, keywords: o.keywords }))}
+        items={props.options.map((o) => ({ value: o.value, title: o.label, keywords: o.keywords }))}
         onQueryChange={({ query }: { query: string }) => props.onQuery?.(query)}
         value={props.value}
         searchable={props.searchable}

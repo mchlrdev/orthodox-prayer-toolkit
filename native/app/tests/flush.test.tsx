@@ -4,7 +4,7 @@
  * Each case types and takes the way at once, without leaving the field.
  */
 import { describe, expect, open, test, type App } from "nsh/test";
-import { copyLibrary, onDisk, openExamples, openPrayer, prayerOnDisk } from "./helpers";
+import { copyLibrary, onDisk, openExamples, openPrayer, prayerOnDisk, chooseImport, submitImport } from "./helpers";
 
 type Open = (entry: string, options: object) => Promise<App>;
 const withUpdate: Open = (_entry, options) => open("./dialogs-entry.tsx", options);
@@ -210,11 +210,9 @@ describe("what was just typed is written", () => {
 
   test("save: the Import draft's title", async () => {
     const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.type("id:import-text", "Herr, erbarme dich.");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 20_000 });
     await app.press("id:import-title");
     await app.type("id:title-input", "Mein Tropar");

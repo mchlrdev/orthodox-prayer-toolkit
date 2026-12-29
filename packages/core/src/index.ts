@@ -27,7 +27,6 @@ export {
 } from "./types.js";
 
 export {
-  isInlineContent,
   isRunArray,
   keepNotes,
   markRangeAsNote,
@@ -39,7 +38,6 @@ export {
   toRuns,
   toggleNoteRange,
   toggleNoteLines,
-  unmarkNoteAt,
   unmarkRange,
   withoutControls,
 } from "./textRuns.js";
@@ -48,6 +46,7 @@ export { validate, validateForWrite } from "./validate.js";
 export { locateValidationErrors } from "./locateErrors.js";
 export type { ValidationErrorLocation } from "./locateErrors.js";
 export { sanitizeStyles, validateStyles, isValidKindId, sanitizeKindIdInput } from "./validateStyles.js";
+export { LEGACY_STYLE_FIELDS } from "./validateStyles.js";
 export type { StyleValidationResult } from "./validateStyles.js";
 export { KIND_ID_PATTERN, KIND_ID_MAX_LENGTH } from "./validateStyles.js";
 
@@ -160,7 +159,6 @@ export type {
 export { normalizeFormatVersion } from "./formatVersion.js";
 
 export {
-  LEGACY_STYLE_FIELDS,
   hasLegacyStyleFields,
   legacyStyleFields,
   removeStyleKey,
@@ -178,7 +176,6 @@ export {
 export type { ResolveStylesOptions } from "./resolveStyles.js";
 
 export {
-  isStyleColorToken,
   LEGACY_ACCENT_HEX,
   normalizeStyleColor,
 } from "./styleColor.js";
@@ -215,7 +212,6 @@ export {
   normalizeVariantMeta,
   resolveBlockDir,
   resolveDir,
-  variantIsRtl,
 } from "./resolveDir.js";
 export type { KindDir, TextDir } from "./resolveDir.js";
 
@@ -400,7 +396,6 @@ export {
   buildPrintCover,
   printAnchorKey,
   parsePrintAnchorKey,
-  PRINT_LINE_PITCH,
   PRINT_TOP_EDGE_EM,
   typstLangArgs,
 } from "./printBook.js";
@@ -470,7 +465,6 @@ export type {
   PrintPropDef,
   PrintPropType,
   PrintProblem,
-  PrintPseudoKind,
   PrintValue,
   TextSettings,
 } from "./printProps.js";
@@ -520,10 +514,6 @@ export type {
 } from "./printLayout.js";
 export { hyphenateText, hasHyphenationPatterns, hyphenationBreaks, SOFT_HYPHEN } from "./hyphenate.js";
 export {
-  EDITOR_BASE_SIZE,
-  EDITOR_FONT,
-  EDITOR_LINE_HEIGHT,
-  EDITOR_TRACKING,
   editorCellStyle,
   editorSpeakerInset,
 } from "./typesetInput.js";

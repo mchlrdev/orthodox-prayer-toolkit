@@ -6,7 +6,7 @@
  */
 import { open, test, type App } from "nsh/test";
 import { mkdir, readFile, writeFile } from "fs/promises";
-import { APP, copyLibrary, EXAMPLES, frames } from "./helpers";
+import { APP, copyLibrary, EXAMPLES, frames, recentStorage } from "./helpers";
 
 const mark = (name: string) => console.log(`MARK ${name} ${Date.now()}`);
 const cells = (app: App) => frames(app).filter((f) => f.id.startsWith("cell:"));
@@ -30,11 +30,7 @@ run(`perf ${name}`, async () => {
     width: 1280,
     height: 840,
     colorScheme: "light",
-    storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-      "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-    },
+    storage: recentStorage(dir),
   });
   await app.waitFor(`text:${dir.split("/").pop()}`, { timeout: 30000 });
   console.log(`START ${Date.now() - launched}`);

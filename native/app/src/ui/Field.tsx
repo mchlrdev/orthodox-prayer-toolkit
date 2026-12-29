@@ -1,26 +1,21 @@
-/** Text fields with Mantine's label, description and error lines. */
+/** Text fields with Mantine's label and error lines. */
 import { signal, Text, View, type InputRef, type JSX } from "nsh";
 import { Input } from "nsh/base";
 import { COLORS } from "./motion";
 import { Icon, type IconName } from "./Icon";
 
-export function Label(props: { children: string; required?: boolean; class?: string; size?: "find" | "xs" | "sm" }) {
+export function Label(props: { children: string; class?: string; size?: "find" | "xs" | "sm" }) {
   const type = () => (props.size === "xs" ? "text-xs leading-[18.6px]" : "text-sm leading-[21.7px]");
   return (
     <View class={`flex-row gap-1 ${props.class ?? ""}`}>
       <Text class={`font-medium text-foreground ${type()}`}>{props.children}</Text>
-      <If when={props.required}>
-        <Text class={`font-medium text-destructive ${type()}`}>*</Text>
-      </If>
     </View>
   );
 }
 
 export function FieldFrame(props: {
   label?: string;
-  description?: string;
   error?: string | null;
-  required?: boolean;
   size?: "find" | "xs" | "sm";
   class?: string;
   children: JSX.Element;
@@ -30,14 +25,10 @@ export function FieldFrame(props: {
       <If when={props.label}>
         {/* Mantine's input label is an inline block in a line of the root font: 24.8 tall. */}
         <View class={`h-[24.8px] justify-end ${props.size === "xs" ? "pb-[1.5px]" : "pb-px"}`}>
-          <Label required={props.required} size={props.size}>{props.label!}</Label>
+          <Label size={props.size}>{props.label!}</Label>
         </View>
       </If>
-      <If when={props.description}>
-        <Text class="text-xs leading-[14.4px] text-muted-foreground">{props.description}</Text>
-      </If>
-      {/* Mantine: the input follows the label, 5 under a description. */}
-      <View class={props.description ? "mt-[3px]" : ""}>{props.children}</View>
+      <View class="">{props.children}</View>
       <If when={props.error}>
         <Text role="alert" class="mt-1 text-xs text-destructive">
           {props.error}
@@ -51,9 +42,7 @@ export function TextField(props: {
   label?: string;
   /** Accessible name when there is no visible label. */
   name?: string;
-  description?: string;
   error?: string | null;
-  required?: boolean;
   value: string;
   placeholder?: string;
   /** "find" is the 28-point field of the find bar. */
@@ -80,9 +69,7 @@ export function TextField(props: {
   return (
     <FieldFrame
       label={props.label}
-      description={props.description}
       error={props.error}
-      required={props.required}
       size={props.size}
       class={props.class}
     >

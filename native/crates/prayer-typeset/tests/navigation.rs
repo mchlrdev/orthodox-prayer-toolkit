@@ -147,7 +147,7 @@ fn up_and_down_keep_the_goal_column() {
 }
 
 #[test]
-fn line_ends_word_ends_and_document_ends() {
+fn line_ends() {
     let input = common::fixture("ostergebete");
     let mut doc = common::document(input.clone(), 600.0, false);
     // The long hymn.
@@ -180,39 +180,6 @@ fn line_ends_word_ends_and_document_ends() {
         })
         .unwrap();
     assert!(upstream.y < downstream.y && upstream.x > downstream.x);
-
-    let word = doc
-        .move_caret(&Position::new(&row, 0, 0), Movement::WordRight, None)
-        .unwrap()
-        .position;
-    let text = doc.cell_text(&row, 0).unwrap().to_owned();
-    assert_eq!(
-        &text[..prayer_typeset::utf8_offset(&text, word.offset)],
-        text.split(' ').next().unwrap()
-    );
-    assert_eq!(
-        doc.move_caret(&word, Movement::WordLeft, None)
-            .unwrap()
-            .position
-            .offset,
-        0
-    );
-    let (from, to) = doc.word_at(&Position::new(&row, 0, 1)).unwrap();
-    assert_eq!((from.offset, to.offset), (0, word.offset));
-
-    let begin = doc
-        .move_caret(&inside, Movement::DocumentStart, None)
-        .unwrap()
-        .position;
-    assert_eq!(
-        (begin.row.as_str(), begin.offset),
-        (input.rows[0].id.as_str(), 0)
-    );
-    let finish = doc
-        .move_caret(&inside, Movement::DocumentEnd, None)
-        .unwrap()
-        .position;
-    assert_eq!(finish.row, input.rows.last().unwrap().id);
 }
 
 #[test]

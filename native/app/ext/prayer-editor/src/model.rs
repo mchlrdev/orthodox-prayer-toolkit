@@ -60,13 +60,7 @@ pub struct Selected {
     pub text: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Area {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-}
+pub use prayer_typeset::Rect as Area;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RevealMode {
@@ -995,18 +989,6 @@ impl Editor {
             .map_or_else(String::new, |a| a.buffer.text()[a.selection()].to_owned())
     }
 
-    pub fn selection(&self) -> Option<CellRange> {
-        self.active.as_ref().map(|a| {
-            let range = a.selection();
-            CellRange {
-                row: a.row.clone(),
-                column: a.column,
-                start: a.utf16(range.start),
-                end: a.utf16(range.end),
-            }
-        })
-    }
-
     // ----- editing ---------------------------------------------------------
 
     /// After every change of the buffer.
@@ -1047,12 +1029,9 @@ impl Editor {
         }
         let before = a.snapshot();
         // Typing over a selection is a step of its own.
-        let kind = if !range.is_empty() && kind == EditKind::Typing {
+        if !range.is_empty() && kind == EditKind::Typing {
             a.history.seal();
-            EditKind::Typing
-        } else {
-            kind
-        };
+        }
         a.history.record(kind, before);
         let start = range.start;
         a.buffer.replace(range, text);
@@ -2137,13 +2116,7 @@ impl Editor {
         let from = Position::new(row, column, start as usize);
         let to = Position::new(row, column, end as usize);
         let (page, r) = self.doc.selection_on_pages(&from, &to).into_iter().next()?;
-        let area = Area {
-            x: r.x,
-            y: r.y,
-            width: r.width,
-            height: r.height,
-        };
-        Some((page, area))
+        Some((page, r))
     }
 
     /// Brings a find hit into view when it is not: its own line, however tall
@@ -2174,12 +2147,7 @@ impl Editor {
             .selection_on_pages(&from, &to)
             .into_iter()
             .filter(|(on, _)| *on == page)
-            .map(|(_, r)| Area {
-                x: r.x,
-                y: r.y,
-                width: r.width,
-                height: r.height,
-            })
+            .map(|(_, r)| r)
             .collect()
     }
 

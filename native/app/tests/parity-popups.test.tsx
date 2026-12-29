@@ -6,7 +6,6 @@ const ID = "ostergebete";
 
 function inside(app: App, width: number, selector: string) {
   const box = app.layout(selector)!;
-  console.log(width, selector, Math.round(box.x), Math.round(box.x + box.width));
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(width);
 }
@@ -59,7 +58,6 @@ describe("popups stay inside the window", () => {
     await openPrayer(app, ID);
     const bottom = (selector: string) => {
       const box = app.layout(selector)!;
-      console.log(selector, Math.round(box.y), Math.round(box.y + box.height));
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(420);
     };

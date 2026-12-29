@@ -1,6 +1,6 @@
 /** What a tool is: one definition with its schema and its code. */
 import type { Prayer } from "@orthodox-prayer-toolkit/core";
-import type { AgentHost, LibraryInfo, Question, QuestionKind } from "./host";
+import type { AgentHost, LibraryInfo, Question } from "./host";
 import type { Schema } from "./schema";
 
 /** A problem the caller can act on; reaches it as a tool error. */
@@ -72,5 +72,3 @@ export const writes = (options: { destructive?: boolean; idempotent?: boolean } 
   idempotentHint: options.idempotent === true,
   openWorldHint: false,
 });
-
-export type { QuestionKind };

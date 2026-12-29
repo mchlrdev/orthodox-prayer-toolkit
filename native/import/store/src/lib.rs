@@ -143,10 +143,6 @@ fn same_disk(_: Option<&Path>, _: &Path) -> bool {
     false
 }
 
-fn agent() -> ureq::Agent {
-    agent_builder().build().new_agent()
-}
-
 fn agent_builder() -> ureq::config::ConfigBuilder<ureq::typestate::AgentScope> {
     use ureq::tls::{RootCerts, TlsConfig};
     // ring builds faster and smaller than aws-lc; its missing post-quantum key
@@ -413,7 +409,7 @@ impl Store {
         });
         changed(self.status());
 
-        let agent = agent();
+        let agent = agent_builder().build().new_agent();
         for file in &self.entry.files {
             self.set(stop, |live| live.state = Some("downloading"));
             let mut attempt = 0;

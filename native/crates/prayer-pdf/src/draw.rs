@@ -15,7 +15,7 @@ use krilla::text::{Font, GlyphId, KrillaGlyph, Tag};
 use prayer_typeset::{CellView, FaceId, FontStore, GlyphRun};
 
 use crate::book::Sheet;
-use crate::{ColorMode, PaletteColor};
+use crate::PaletteColor;
 
 pub(crate) fn page_settings(sheet: &Sheet) -> PageSettings {
     let around = |grow: f32| {
@@ -40,25 +40,19 @@ fn tint(percent: f32) -> u8 {
     (percent.clamp(0.0, 100.0) * 2.55).round() as u8
 }
 
-/// The colour of a palette entry: as printed (its own plate if a spot colour,
-/// else process), or for screens.
-fn color(entry: &PaletteColor, mode: ColorMode) -> Color {
+/// The colour of a palette entry as printed: its own plate if a spot colour,
+/// else process.
+fn color(entry: &PaletteColor) -> Color {
     let [c, m, y, k] = entry.cmyk;
     let process = cmyk::Color::new(tint(c), tint(m), tint(y), tint(k));
-    match mode {
-        ColorMode::Print if entry.spot => {
-            let space = separation::SeparationSpace::new(
-                separation::SeparationColorant::Custom(entry.name.clone()),
-                process.into(),
-            );
-            separation::Color::new(255, space).into()
-        }
-        ColorMode::Print => process.into(),
-        ColorMode::Screen => {
-            let mix = |x: f32| ((1.0 - x / 100.0) * (1.0 - k / 100.0) * 255.0).round() as u8;
-            rgb::Color::new(mix(c), mix(m), mix(y)).into()
-        }
+    if !entry.spot {
+        return process.into();
     }
+    let space = separation::SeparationSpace::new(
+        separation::SeparationColorant::Custom(entry.name.clone()),
+        process.into(),
+    );
+    separation::Color::new(255, space).into()
 }
 
 fn fill(color: Color) -> Fill {
@@ -73,14 +67,13 @@ impl Inks {
     pub fn new(
         fonts: Arc<FontStore>,
         palette: &HashMap<String, PaletteColor>,
-        mode: ColorMode,
     ) -> Self {
         Self {
             fonts,
             faces: HashMap::new(),
             colors: palette
                 .iter()
-                .map(|(id, entry)| (id.clone(), color(entry, mode)))
+                .map(|(id, entry)| (id.clone(), color(entry)))
                 .collect(),
         }
     }

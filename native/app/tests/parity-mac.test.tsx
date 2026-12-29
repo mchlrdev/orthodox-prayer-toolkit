@@ -21,7 +21,6 @@ test("Find starts with the words selected in the text", async () => {
   await app.keyboard.press("mod+f");
   await app.wait(400);
   const query = app.value("id:find-input") ?? "";
-  console.log("query", JSON.stringify(query));
   expect(query.length).toBeGreaterThan(3);
   await app.screenshot(`${APP}/.nsh/shots/find-selection.png`);
 });

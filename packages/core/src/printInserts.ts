@@ -8,6 +8,7 @@
  * is no free placement: an image is a block in the text flow, or a page of its
  * own. Images are kept in the file as data URLs, so a layout moves alone.
  */
+import { isPlainObject } from "./plainObject.js";
 import type { PrintPropDef, PrintProblem } from "./printProps.js";
 import { coercePrintValue, resolvePrintSection } from "./printProps.js";
 
@@ -339,10 +340,6 @@ const TYPES = new Set<PrintInsertType>(["pageBreak", "blankPage", "image"]);
 /** Base64 of the largest image, with room for the header. */
 const MAX_DATA_LENGTH = Math.ceil(MAX_INSERT_IMAGE_BYTES / 3) * 4 + 100;
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** True for image data a layout may hold: a data URL of a known type, not too large. */
 export function isPrintImageData(data: unknown): data is string {
   return typeof data === "string" && data.length <= MAX_DATA_LENGTH && insertImageMime(data) !== null;
@@ -360,7 +357,7 @@ export function sanitizeInserts(raw: unknown, path: string, problems: PrintProbl
   raw.forEach((entry, i) => {
     const at = `${path}.${i}`;
     if (
-      !isObject(entry) ||
+      !isPlainObject(entry) ||
       typeof entry.id !== "string" ||
       !INSERT_ID.test(entry.id) ||
       ids.has(entry.id) ||

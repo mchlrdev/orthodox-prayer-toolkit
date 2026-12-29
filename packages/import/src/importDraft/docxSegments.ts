@@ -15,7 +15,7 @@ import {
  * Headers, footers, footnotes and deleted (tracked) text are not read.
  */
 
-const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+import { WORD_NAMESPACE as W } from "./treeDocument";
 
 export type DocxElements = {
   /** Root of word/document.xml */

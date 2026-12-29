@@ -1,3 +1,4 @@
+import { isPlainObject } from "./plainObject.js";
 import {
   isKindPreset,
   type KindDef,
@@ -56,10 +57,6 @@ export function templateIdFromLabel(
   let n = 2;
   while (taken.has(`${base}-${n}`)) n += 1;
   return `${base}-${n}`;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function sanitizeKindList(

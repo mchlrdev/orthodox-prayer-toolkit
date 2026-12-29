@@ -46,7 +46,6 @@ export class PdfWithoutTextError extends Error {
 }
 
 type Line = {
-  items: PdfTextItem[];
   x0: number;
   x1: number;
   y: number;
@@ -115,7 +114,6 @@ function makeLine(items: PdfTextItem[]): Line | null {
   const visible = sorted.filter((i) => i.str.trim() !== "");
   const { key, item } = dominant(visible);
   return {
-    items: sorted,
     x0: Math.min(...visible.map((i) => i.x)),
     x1: Math.max(...visible.map((i) => i.x + i.width)),
     y: item.y,

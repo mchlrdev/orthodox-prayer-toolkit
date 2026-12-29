@@ -1,7 +1,7 @@
 /** Error paths, busy state, outline scrollspy and what stays stored. */
 import { describe, expect, open, test } from "nsh/test";
 import { mkdir, readFile, readdir } from "fs/promises";
-import { APP, EXAMPLES, fill, frames, onDisk, openExamples, openPrayer, otherLanguage } from "./helpers";
+import { APP, EXAMPLES, fill, frames, onDisk, openExamples, openPrayer, otherLanguage, recentStorage } from "./helpers";
 
 const ID = "ostergebete";
 const SMALL = "tropar-prokopios";
@@ -25,11 +25,7 @@ async function openLocked(name: string) {
     platform: "macos",
     width: 1280,
     height: 840,
-    storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-      "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([path]),
-    },
+    storage: recentStorage(path),
   });
   await app.press("text:examples");
   await app.waitFor("text:Select a prayer.");
@@ -110,7 +106,6 @@ describe("what cannot be written", () => {
     await fill(app, "label:Name", "kehrvers");
     await app.submit("label:Name");
     await app.wait(800);
-    console.log("after rename:", app.texts().filter((t) => /[Kk]ind |skipped|renamed/.test(t)).join(" | "));
     expect(app.shows("Kind rename failed") || app.shows("Kind partly renamed") || app.shows("Kind renamed")).toBe(true);
     expect(await onDisk(dir, "eigene-art.json")).toBe(before);
   });
@@ -181,7 +176,6 @@ describe("outline", () => {
     await app.scroll("id:prayer-text", 1500);
     await app.wait(400);
     const later = selected();
-    console.log("outline", JSON.stringify(first), "->", JSON.stringify(later));
     expect(later).not.toBe("");
     expect(later).not.toBe(first);
   });

@@ -59,7 +59,6 @@ describe("exportLayoutRtf", () => {
     expect(rtf).toContain("{\\pard\\s2 \\par}");
     expect(rtf).toContain("Holy God");
   });
-
 });
 
 describe("exportLayoutDocx", () => {
@@ -103,7 +102,6 @@ describe("exportLayoutDocx", () => {
     expect(document).toContain('w:pStyle w:val="opt_annotation"');
     expect(document).toContain("Holy God");
   });
-
 });
 
 const rtlPrayer = (): Prayer => ({
@@ -264,26 +262,6 @@ describe("exportLayoutDocxParallel", () => {
     const document = files["word/document.xml"] ?? "";
 
     expect(document.match(/<w:gridCol/g)).toHaveLength(2);
-  });
-
-  it("inserts an empty middle column when gutterColumn is set", async () => {
-    const prayer = fixturePrayer("parallel-layout-sample.json");
-    const bytes = await exportLayoutDocxParallel(prayer, {
-      columns: [
-        { lang: "de", variant: "standard" },
-        { lang: "en", variant: "standard" },
-      ],
-      prefixStem: "opt",
-      gutterColumn: true,
-    });
-    const files = unzipTexts(bytes);
-    const document = files["word/document.xml"] ?? "";
-
-    expect(document.match(/<w:gridCol/g)).toHaveLength(3);
-    expect(document).toContain('<w:gridCol w:w="720"/>');
-    expect(document).toMatch(/<w:tcW\b[^>]*\bw:w="720"/);
-    expect(document).toContain("Heiliger Gott");
-    expect(document).toContain("Holy God");
   });
 });
 

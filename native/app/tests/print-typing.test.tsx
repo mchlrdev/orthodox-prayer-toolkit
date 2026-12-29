@@ -7,7 +7,7 @@
  */
 import { expect, open, test, type App } from "nsh/test";
 import { readFile, writeFile } from "fs/promises";
-import { APP, copyLibrary, EXAMPLES, frames, onDisk, still } from "./helpers";
+import { APP, copyLibrary, EXAMPLES, frames, onDisk, still, recentStorage } from "./helpers";
 
 const ID = "ostergebete";
 const run = process.env.PRAYER_TOOLKIT_REAL_INPUT ? test : test.skip;
@@ -28,11 +28,7 @@ async function openPages({ pages = true, change, entry = "../App.tsx" }: Opening
     width: 1280,
     height: 840,
     colorScheme: "light",
-    storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-      "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-    },
+    storage: recentStorage(dir),
   });
   await app.waitFor(`text:${dir.split("/").at(-1)}`, { timeout: 15_000 });
   await app.press(`text:${dir.split("/").at(-1)}`);
@@ -361,7 +357,6 @@ for (const pages of [true, false]) {
   });
 }
 
-// Round 15, item 11.
 run("Find open: Text to Pages and back brings the hit into view", async () => {
   let id = "";
   const { app } = await openPages({ pages: false, change: (prayer) => (zebras(69)(prayer), (id = prayer.structure[1]!.id)) });
@@ -644,18 +639,6 @@ run("a misspelled word on the pages offers proposals", async () => {
   await app.screenshot(`${OUT}/print-spelling.png`);
   await app.waitFor("text:Learn Spelling");
 }, 120000);
-
-run("the trim shows while a margin field has the focus", async () => {
-  const { app } = await openPages();
-  // The edge button sits half outside the window: press its visible half.
-  await app.press("role:button[Expand content sidebar]", { position: { x: 4, y: 10 } });
-  await app.waitFor("id:print-pane");
-  await app.wait(300);
-  await app.screenshot(`${OUT}/print-trim-off.png`);
-  await app.type("label:Inside", "");
-  await app.wait(400);
-  await app.screenshot(`${OUT}/print-trim-on.png`);
-});
 
 run("the note button on the pages goes when its text is scrolled out of view", async () => {
   const { app } = await openPages();

@@ -106,7 +106,6 @@ let moved = doc.move_caret(&at, Movement::Down, None).expect("moved");
 // pass moved.goal_x on to the next Up/Down
 let caret = doc.caret(&moved.position);
 let marks = doc.selection_rects(&at, &moved.position, Some((0.0, 600.0)));
-let (from, to) = doc.word_at(&at).expect("word");
 
 doc.set_composition(Some(Composition { row: "v1".into(), column: 0, range: 3..3, text: "に".into() }))?;
 doc.set_composition(None)?;                    // cancel; commit = set_cell
@@ -212,10 +211,7 @@ are there:
 | a letter typed on page 1 | 0.2 ms | 0.2 ms |
 | a Block inserted on page 1 or in the middle | 0.4 ms | 0.6 ms |
 
-```bash
-cargo run --release --example editor_bench   # in native/
-cargo run --release --example page_bench
-```
+The benchmark programs behind these figures are no longer in the repository.
 
 ## Against Typst
 
@@ -254,21 +250,18 @@ page; `Book::pdf` writes it (`pdf.rs`).
 
 ```rust
 let input: PrintInput = serde_json::from_str(&json)?;
-let out = print_pdf(&input, fonts, &Options { color: ColorMode::Print, authors })?;
+let out = print_pdf(&input, fonts)?;
 // out.pdf, out.pages, out.problems (images and fonts that could not be used)
 ```
 
-`cargo run --release -p prayer-pdf --example print_pdf -- input.json out.pdf [screen]`
-
 - Sheets carry trim and bleed boxes, and crop marks if asked for. A spot colour
-  is its own plate, process colours stay CMYK; `ColorMode::Screen` writes RGB.
-- Fonts are embedded as subsets; title and author; bookmarks from the headings.
+  is its own plate, process colours stay CMYK.
+- Fonts are embedded as subsets; title; bookmarks from the headings.
 - An image is PNG, JPEG, GIF or WebP. A broken one is left out and named.
 - Text to copy and search: added hyphens are soft hyphens, so a reader finds the
   word whole. A cluster of several glyphs (letter with titlo or accent) carries
   its text as `ActualText`; Apple's PDFKit (Preview) drops some of those marks
   when copying, as it does with the Typst PDFs.
-- Not built: the cover; SVG and PDF images (named in `problems`).
 
 Against the Typst print (2026-12-24; Ostergebete, a Tropar, Dankgebete, Church
 Slavonic, inserts, 1170 rows of lorem in two columns): the same page counts and
@@ -304,8 +297,6 @@ cd native
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
-# Looking at a result:
-cargo run --release --example render -- crates/prayer-typeset/tests/fixtures/ostergebete.doc.json out.png 820
 ```
 
 The Rust tests set the documents in `tests/fixtures/*.doc.json`.

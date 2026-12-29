@@ -72,23 +72,46 @@ fn media_holds(query: &str) -> bool {
         part.split("and").all(|term| {
             let term = term.trim().trim_matches(|c| c == '(' || c == ')');
             let Some((name, value)) = term.split_once(':') else {
-                return true;
+                return range_holds(term);
             };
-            let pixels = value.trim().trim_end_matches("px").parse::<f64>().ok().or_else(|| {
-                value
-                    .trim()
-                    .trim_end_matches("em")
-                    .parse::<f64>()
-                    .ok()
-                    .map(|v| v * 16.0)
-            });
-            match (name.trim(), pixels) {
+            match (name.trim(), pixels(value)) {
                 ("max-width", Some(v)) => WIDTH <= v,
                 ("min-width", Some(v)) => WIDTH >= v,
                 ("prefers-color-scheme", _) => value.trim() == "light",
                 _ => true,
             }
         })
+    })
+}
+
+/// A length of a query in CSS pixels.
+fn pixels(value: &str) -> Option<f64> {
+    let value = value.trim();
+    [("px", 1.0), ("rem", 16.0), ("em", 16.0), ("", 1.0)]
+        .iter()
+        .find_map(|(unit, size)| value.strip_suffix(unit)?.parse::<f64>().ok().map(|v| v * size))
+}
+
+/// A range such as `width < 48rem` or `400px <= width <= 700px`; what is not
+/// one about the width holds.
+fn range_holds(term: &str) -> bool {
+    let parts: Vec<&str> = term.split(['<', '>', '=']).map(str::trim).filter(|p| !p.is_empty()).collect();
+    let operators: Vec<&str> = term
+        .split(|c| !matches!(c, '<' | '>' | '='))
+        .filter(|o| !o.is_empty())
+        .collect();
+    operators.iter().zip(parts.windows(2)).all(|(operator, pair)| {
+        let side = |part: &str| if part == "width" { Some(WIDTH) } else { pixels(part) };
+        let (Some(left), Some(right)) = (side(pair[0]), side(pair[1])) else {
+            return true;
+        };
+        match *operator {
+            "<" => left < right,
+            "<=" => left <= right,
+            ">" => left > right,
+            ">=" => left >= right,
+            _ => true,
+        }
     })
 }
 

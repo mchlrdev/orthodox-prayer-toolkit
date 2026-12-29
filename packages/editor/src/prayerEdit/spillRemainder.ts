@@ -5,7 +5,6 @@ import {
   toRuns,
   type InlineContent,
   type Prayer,
-  type TextRun,
 } from "@orthodox-prayer-toolkit/core";
 import type { ActiveVariant } from "../variant";
 import { applyCommittedContent } from "./commitContent";
@@ -14,27 +13,7 @@ import {
   translationEditorContent,
   usesLines,
 } from "./translations";
-
-function inlineToLines(content: InlineContent): InlineContent[] {
-  const lines: TextRun[][] = [[]];
-  for (const run of toRuns(content)) {
-    const parts = run.v.split("\n");
-    parts.forEach((part, i) => {
-      if (i > 0) lines.push([]);
-      if (part) lines[lines.length - 1]!.push({ ...run, v: part });
-    });
-  }
-  return lines.map((runs) => packInline(runs) ?? "");
-}
-
-function linesToInline(lines: InlineContent[]): InlineContent {
-  const runs: TextRun[] = [];
-  lines.forEach((line, i) => {
-    if (i > 0) runs.push({ t: "text", v: "\n" });
-    runs.push(...toRuns(line));
-  });
-  return packInline(runs) ?? "";
-}
+import { inlineToLines, linesToInline } from "./lines";
 
 function joinInline(head: InlineContent, tail: InlineContent): InlineContent {
   return packInline([...toRuns(head), ...toRuns(tail)]) ?? "";

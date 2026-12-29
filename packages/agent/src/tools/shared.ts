@@ -43,7 +43,7 @@ export function remember(context: ToolContext, prayer: Prayer): string {
   return revision;
 }
 
-export function errorsOf(prayer: Prayer) {
+export function errorsOf(prayer: unknown) {
   const result = validate(prayer);
   return {
     errors: result.ok ? [] : problemsOf(prayer, result.errors),

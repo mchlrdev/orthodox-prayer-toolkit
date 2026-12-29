@@ -1,4 +1,3 @@
-/** No Library open yet (LibraryWelcome.tsx). */
 import { Scroll, signal, Text, View } from "nsh";
 import { recentLibraryLabel } from "@orthodox-prayer-toolkit/editor/recentLibraries";
 import { Button, IconButton } from "../ui/Button";
@@ -6,20 +5,13 @@ import { createGlide, GlideFill } from "../ui/GlideHover";
 import { PRESS } from "../ui/motion";
 import { pick, session } from "../app/store";
 import { librarySettings, newLibrary } from "../app/ui";
-import { openLibrary } from "../app/commands";
+import { openLibrary, openRecent } from "../app/commands";
 import { Pressable } from "../ui/Pressable";
 
 export function Welcome() {
   const glide = createGlide();
   const recent = pick((s) => s.recentLibraries);
   const busy = pick((s) => s.busy);
-
-  const openRecent = (path: string) =>
-    void session()
-      .openRecentLibrary(path)
-      .then((cleared) => {
-        if (cleared) librarySettings.set(false);
-      });
 
   return (
     <Scroll class="flex-1" contentClass="min-h-full items-center justify-center px-6 py-8">

@@ -73,7 +73,7 @@ export function createHost(): AgentHost {
       const { manifest } = library;
       return {
         key: library.root,
-        name: s.folderBasename ?? "Library",
+        name: s.folderLabel ?? "Library",
         ...(manifest?.description ? { description: manifest.description } : {}),
         ...(manifest?.defaultVariant ? { defaultVariant: manifest.defaultVariant } : {}),
         ...(manifest?.stylePrefixStem ? { stylePrefixStem: manifest.stylePrefixStem } : {}),

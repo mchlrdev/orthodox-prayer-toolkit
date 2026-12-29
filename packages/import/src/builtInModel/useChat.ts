@@ -46,7 +46,6 @@ export type Chat = {
   dismissHint: (id: number) => void;
   /** The answer whose changes are marked in the import view (null = none). */
   highlighted: number | null;
-  hideHighlight: () => void;
 };
 
 /**
@@ -236,6 +235,5 @@ export function useChat(
     answerHint: (id) => patch(id, { hintAnswered: true }),
     dismissHint: (id) => patch(id, { hintDismissed: true }),
     highlighted,
-    hideHighlight: () => setHighlighted(null),
   };
 }

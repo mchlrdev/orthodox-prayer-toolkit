@@ -17,13 +17,11 @@ import type {
   SelectionChange,
 } from "./types";
 
-/** What today's editor does beyond the first contract. */
 export type PrayerSurfaceHandle = EditorHandle & {
   copy(): void;
   cut(): void;
   paste(): void;
   toggleNote(): void;
-  blur(): void;
   /** Puts `text` over the selection (a spelling proposal). */
   replaceSelection(text: string): void;
   /** Adds a word to the user's dictionary. */

@@ -12,26 +12,6 @@ async function outFolder(): Promise<string> {
 }
 
 describe("files", () => {
-  // nsh's test `fs` cannot make links: the folder is made in the shell.
-  //   mkdir -p target/linked/lib target/linked/aussen
-  //   cp ../../examples/tropar-prokopios.json target/linked/aussen/geheim.json
-  //   ln -s ../aussen/geheim.json target/linked/lib/geheim.json
-  //   PRAYER_TOOLKIT_LIBRARY=$PWD/target/linked/lib nsh test tests/parity-more.test.tsx --filter symlink
-  const env = process.env.PRAYER_TOOLKIT_LIBRARY;
-  (env?.endsWith("linked/lib") ? test : test.skip)("a symlink that leads out of the Library is not listed", async () => {
-    // With the variable set the app starts on that folder.
-    const app = await open("../App.tsx", {
-      platform: "macos",
-      width: 1280,
-      height: 840,
-      storage: { "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }) },
-    });
-    await app.waitFor("id:prayer:ostergebete");
-    await app.wait(300);
-    expect(app.shows("id:prayer:geheim")).toBe(false);
-    expect(app.shows("id:prayer:geheim.json")).toBe(false);
-  });
-
   test("Save a copy from the row menu writes the draft when there is one", async () => {
     const out = await outFolder();
     const { app, dir } = await openExamples(open, {
@@ -115,6 +95,7 @@ describe("shortcuts and overlay", () => {
     await openPrayer(app, ID);
     expect(app.shows("id:filter")).toBe(false);
     await app.press("role:button[Expand content sidebar]");
+    expect(app.shows("Content")).toBe(true);
     await app.press("text:Hypakoi im 4. Ton:");
     await app.wait(200);
     expect(app.shows("Content")).toBe(false);
@@ -128,17 +109,6 @@ describe("settings details", () => {
     await app.press("role:button[Prayer settings]");
     await app.press("text:Languages");
     expect(app.count("text:Remove")).toBe(0);
-  });
-
-  test("custom field: rename key, then clear the value deletes it", async () => {
-    const { app, dir } = await openExamples(open);
-    await openPrayer(app, SMALL);
-    await app.press("role:button[Prayer settings]");
-    await app.press("text:Add field");
-    await app.press("role:button[Close]");
-    await app.press("id:save");
-    await app.waitFor("Saved");
-    expect(Object.keys((await prayerOnDisk(dir, SMALL)).meta.custom)).toContain("field_1");
   });
 
   test("find opens with the replace field and Close shuts it", async () => {

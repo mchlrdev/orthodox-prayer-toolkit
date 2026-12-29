@@ -5,7 +5,7 @@
  */
 import { open, test, type App } from "nsh/test";
 import { mkdir, unlink, writeFile } from "fs/promises";
-import { APP, copyLibrary, scratchDir } from "./helpers";
+import { APP, copyLibrary, scratchDir, recentStorage, chooseImport, submitImport } from "./helpers";
 
 const run = process.env.PRAYER_TOOLKIT_REAL_INPUT === "fake-model" ? test : test.skip;
 type Theme = "light" | "dark";
@@ -19,12 +19,7 @@ async function start(theme: Theme): Promise<App> {
     width: 1280,
     height: 840,
     colorScheme: theme,
-    storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-      "orthodox-prayer-toolkit.appearance-prefs": JSON.stringify({ colorScheme: theme }),
-      "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-    },
+    storage: recentStorage(dir, theme),
   });
   await app.wait(400);
   await app.press("text:examples");
@@ -33,8 +28,7 @@ async function start(theme: Theme): Promise<App> {
 }
 
 const importDialog = async (app: App) => {
-  await app.press("role:button[Library menu]");
-  await app.press("text:Import…");
+  await chooseImport(app);
   await app.waitFor("id:import-text");
 };
 
@@ -81,8 +75,7 @@ for (const theme of ["light", "dark"] as const) {
     await mkdir(dir, { recursive: true });
     await writeFile(`${dir}/gebet.txt`, "Herr, erbarme Dich.\nSILENT\nAmen.\n");
     await app.dropFiles("id:import-drop", [file(`${dir}/gebet.txt`)]);
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:stop-sorting", { timeout: 30_000 });
     await app.press("id:stop-sorting");
     await app.waitFor("id:sorting-stopped");
@@ -112,19 +105,16 @@ for (const theme of ["light", "dark"] as const) {
     await unlink(gate).catch(() => {});
     await importDialog(app);
     await app.dropFiles("id:import-drop", [file(`${dir}/gebet.txt`)]);
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:stop-sorting", { timeout: 30_000 });
     await shot(app, "sorting");
     await writeFile(`${dir}/crash.txt`, "Herr, erbarme Dich.\nCRASH\nAmen.\n");
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     // The draft that is open goes first.
     if (app.shows("text:Discard")) await app.press("id:confirm");
     await app.waitFor("id:import-text");
     await app.dropFiles("id:import-drop", [file(`${dir}/crash.txt`)]);
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:resume-sorting", { timeout: 30_000 });
     await shot(app, "sorting-error");
     await writeFile(gate, "");
@@ -204,8 +194,7 @@ for (const theme of ["light", "dark"] as const) {
     const app = await start(theme);
     await importDialog(app);
     await app.dropFiles("id:import-drop", [fixture("page.pdf")]);
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 20_000 });
     await app.wait(1500);
     await shot(app, "import-pdf");
@@ -217,8 +206,7 @@ for (const theme of ["light", "dark"] as const) {
     await app.dropFiles("id:import-drop", [SCAN]);
     await app.waitFor("id:scan-panel", { timeout: 20_000 });
     await shot(app, "scan-panel");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 90_000 });
     await app.wait(1500);
     await shot(app, "scan-draft");

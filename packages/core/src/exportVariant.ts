@@ -1,3 +1,4 @@
+import { requireVariant } from "./layoutModel.js";
 import type { FlatBlock, FlatPrayer, Prayer, Translation } from "./types.js";
 
 export type ExportVariantOptions = {
@@ -52,14 +53,7 @@ export function exportVariant(
   prayer: Prayer,
   options: ExportVariantOptions,
 ): FlatPrayer {
-  const meta = prayer.variants.find(
-    (v) => v.lang === options.lang && v.variant === options.variant,
-  );
-  if (!meta) {
-    throw new Error(
-      `Variant not found: lang="${options.lang}" variant="${options.variant}"`,
-    );
-  }
+  const meta = requireVariant(prayer, options.lang, options.variant);
 
   const includeEmpty = options.includeBlocksWithoutTranslation === true;
   const structure: FlatBlock[] = [];

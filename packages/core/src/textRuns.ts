@@ -18,10 +18,6 @@ export function isRunArray(value: unknown): value is TextRun[] {
   return Array.isArray(value) && value.every(isRun);
 }
 
-export function isInlineContent(value: unknown): value is InlineContent {
-  return typeof value === "string" || isRunArray(value);
-}
-
 /** Expand stored content to runs (does not normalize). */
 export function toRuns(content: InlineContent): TextRun[] {
   if (typeof content === "string") {
@@ -166,6 +162,44 @@ function slicesFromRuns(runs: TextRun[]): Slice[] {
   return out;
 }
 
+/** The wording of `content` (lines joined by "\n") and, per UTF-16 unit, whether it is a note. */
+export function inlineFlags(content: InlineContent | InlineContent[]): { plain: string; notes: boolean[] } {
+  const lines =
+    typeof content === "string" || isRunArray(content) ? [content] : content;
+  let plain = "";
+  const notes: boolean[] = [];
+  for (const [i, line] of lines.entries()) {
+    if (i > 0) {
+      plain += "\n";
+      notes.push(false);
+    }
+    for (const run of toRuns(line)) {
+      plain += run.v;
+      for (let k = 0; k < run.v.length; k++) notes.push(run.t === "note");
+    }
+  }
+  return { plain, notes };
+}
+
+/** Give [start, end) the role `t`; whitespace at its ends keeps its own. */
+function setRole(content: InlineContent, start: number, end: number, t: TextRun["t"]): InlineContent {
+  // Offsets address the normalized text (what packInline stores).
+  const runs = normalizeRuns(toRuns(content));
+  const plain = plainText(runs);
+  const range = trimRange(plain, start, end);
+  if (range.start >= range.end) return packInline(runs) ?? "";
+  const pieces: TextRun[] = [];
+  const push = (role: TextRun["t"], from: number, to: number) => {
+    if (from < to) pieces.push({ t: role, v: plain.slice(from, to) });
+  };
+  for (const s of slicesFromRuns(runs)) {
+    push(s.t, s.from, Math.min(range.start, s.to));
+    push(t, Math.max(range.start, s.from), Math.min(range.end, s.to));
+    push(s.t, Math.max(range.end, s.from), s.to);
+  }
+  return packInline(pieces) ?? "";
+}
+
 /**
  * Mark [start, end) as note (plain-text offsets). Leading/trailing
  * whitespace in the selection stays text. No-op if range is empty/whitespace-only.
@@ -175,45 +209,7 @@ export function markRangeAsNote(
   start: number,
   end: number,
 ): InlineContent {
-  // Offsets address the normalized text (what packInline stores).
-  const runs = normalizeRuns(toRuns(content));
-  const plain = plainText(runs);
-  const range = trimRange(plain, start, end);
-  if (range.start >= range.end) {
-    return packInline(runs) ?? "";
-  }
-
-  const pieces: TextRun[] = [];
-  for (const slice of slicesFromRuns(runs)) {
-    const parts: Array<{ t: "text" | "note"; from: number; to: number }> = [];
-    const a = slice.from;
-    const b = slice.to;
-    if (range.start > a) {
-      parts.push({
-        t: slice.t,
-        from: a,
-        to: Math.min(range.start, b),
-      });
-    }
-    const noteFrom = Math.max(range.start, a);
-    const noteTo = Math.min(range.end, b);
-    if (noteFrom < noteTo) {
-      parts.push({ t: "note", from: noteFrom, to: noteTo });
-    }
-    if (range.end < b) {
-      parts.push({
-        t: slice.t,
-        from: Math.max(range.end, a),
-        to: b,
-      });
-    }
-    for (const p of parts) {
-      if (p.from >= p.to) continue;
-      pieces.push({ t: p.t, v: plain.slice(p.from, p.to) });
-    }
-  }
-
-  return packInline(pieces) ?? "";
+  return setRole(content, start, end, "note");
 }
 
 /**
@@ -225,36 +221,7 @@ export function unmarkRange(
   start: number,
   end: number,
 ): InlineContent {
-  const runs = normalizeRuns(toRuns(content));
-  const plain = plainText(runs);
-  const range = trimRange(plain, start, end);
-  if (range.start >= range.end) {
-    return packInline(runs) ?? "";
-  }
-
-  const pieces: TextRun[] = [];
-  for (const slice of slicesFromRuns(runs)) {
-    const a = slice.from;
-    const b = slice.to;
-    const overlaps = range.start < b && range.end > a;
-    if (!overlaps) {
-      pieces.push({ t: slice.t, v: slice.v });
-      continue;
-    }
-    if (range.start > a) {
-      pieces.push({ t: slice.t, v: plain.slice(a, range.start) });
-    }
-    const midFrom = Math.max(range.start, a);
-    const midTo = Math.min(range.end, b);
-    if (midFrom < midTo) {
-      pieces.push({ t: "text", v: plain.slice(midFrom, midTo) });
-    }
-    if (range.end < b) {
-      pieces.push({ t: slice.t, v: plain.slice(range.end, b) });
-    }
-  }
-
-  return packInline(pieces) ?? "";
+  return setRole(content, start, end, "text");
 }
 
 /** If the range overlaps any note run, unmark those whole runs; else mark the range. */
@@ -414,18 +381,7 @@ export function keepNotes<T extends InlineContent | InlineContent[]>(
   const parts = lines ?? [next as InlineContent];
   if (current === undefined || parts.some((part) => typeof part !== "string")) return next;
 
-  let before = "";
-  const noted: boolean[] = [];
-  (linesOf(current) ?? [current as InlineContent]).forEach((line, i) => {
-    if (i > 0) {
-      before += "\n";
-      noted.push(false);
-    }
-    for (const run of toRuns(line)) {
-      before += run.v;
-      for (let k = 0; k < run.v.length; k++) noted.push(run.t === "note");
-    }
-  });
+  const { plain: before, notes: noted } = inlineFlags(current);
   if (!noted.includes(true)) return next;
 
   const after = (parts as string[]).join("\n");
@@ -508,20 +464,3 @@ function marksAfter(old: readonly string[], now: readonly string[], noted: reado
   return out;
 }
 
-/** Convert the note run at `runIndex` to text and repack. */
-export function unmarkNoteAt(
-  content: InlineContent,
-  runIndex: number,
-): InlineContent {
-  const runs = normalizeRuns(toRuns(content));
-  if (runIndex < 0 || runIndex >= runs.length) {
-    return packInline(runs) ?? "";
-  }
-  if (runs[runIndex]!.t !== "note") {
-    return packInline(runs) ?? "";
-  }
-  const next = runs.map((r, i) =>
-    i === runIndex ? ({ t: "text" as const, v: r.v }) : r,
-  );
-  return packInline(next) ?? "";
-}

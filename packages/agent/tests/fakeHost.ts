@@ -8,7 +8,6 @@ import {
   type ImportDraft,
   resolveDisplayTitle,
   resolveStyles,
-  validate,
   type KindStyle,
   type Prayer,
   type StyleMap,
@@ -244,5 +243,5 @@ export function setup(prayers?: Prayer[], options?: RuntimeOptions) {
   const revision = async (id: string): Promise<string> => (await ok("prayer_read", { prayer: id })).revision;
   const edit = async (id: string, ops: unknown[]) => ok("prayers_edit", { edits: [{ prayer: id, revision: await revision(id), ops }] });
   const blocks = (id: string) => state.drafts.get(id)!.prayer.structure;
-  return { host, state, runtime, call, ok, fail, revision, edit, blocks, validate };
+  return { host, state, runtime, call, ok, fail, revision, edit, blocks };
 }

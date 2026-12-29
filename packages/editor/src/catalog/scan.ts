@@ -17,7 +17,6 @@ import {
   recomputeCatalogIndex,
   stubEntry,
   unreadableEntry,
-  upsertEntry,
 } from "./build";
 import {
   CATALOG_READ_CHUNK_SIZE,
@@ -171,21 +170,3 @@ export async function collectCatalog(
   return last;
 }
 
-export async function scanCatalogFile(
-  catalog: LibraryCatalog,
-  api: PrayerToolkitApi,
-  path: string,
-): Promise<LibraryCatalog> {
-  const rows = await api.readTexts(catalog.root, [path]);
-  const text = rows[0]?.text;
-  if (text === undefined) {
-    throw new Error(`Failed to read ${path}`);
-  }
-  const preferred = catalog.manifest?.defaultVariant ?? null;
-  const entry = entryFromText(path, text, preferred, catalog.libraryStylesRaw);
-  return recomputeCatalogIndex({
-    ...catalog,
-    entries: upsertEntry(catalog.entries, entry),
-    scanComplete: catalog.scanComplete,
-  });
-}

@@ -1,4 +1,3 @@
-/** Prayer settings (PrayerSettingsModal.tsx). */
 import { effect, untracked, View } from "nsh";
 import { SettingsHub } from "../../ui/SettingsHub";
 import { pick, session } from "../../app/store";

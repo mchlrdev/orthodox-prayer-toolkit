@@ -1,13 +1,12 @@
 /** Import: nothing is mixed up between files. */
 import { describe, expect, open, test, type App } from "nsh/test";
 import { mkdir, writeFile } from "fs/promises";
-import { APP, openExamples, scratchDir } from "./helpers";
+import { APP, openExamples, scratchDir, chooseImport } from "./helpers";
 
 const url = (path: string) => `file://${encodeURI(path)}`;
 
 async function openImport(app: App): Promise<void> {
-  await app.press("role:button[Library menu]");
-  await app.press("text:Import…");
+  await chooseImport(app);
   await app.waitFor("id:import-text");
 }
 

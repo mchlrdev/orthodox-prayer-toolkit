@@ -15,6 +15,7 @@
  * image framed or to the edge, a back text. What it looks like comes from
  * `COVER_PROPS` (same pattern as `printProps.ts`).
  */
+import { isPlainObject } from "./plainObject.js";
 import type { PrintPropDef, PrintProblem } from "./printProps.js";
 import { resolvePrintSection, sanitizePrintSection } from "./printProps.js";
 import { insertImagePath, isPrintImageData } from "./printInserts.js";
@@ -224,13 +225,9 @@ export function resolveCover(cover: PrintCover | undefined, ctx: CoverContext): 
   return resolvePrintSection(COVER_PROPS, cover, ctx);
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function sanitizeImage(raw: unknown, path: string, problems: PrintProblem[]): CoverImage | undefined {
   if (raw === undefined) return undefined;
-  if (!isObject(raw) || !isPrintImageData(raw.data)) {
+  if (!isPlainObject(raw) || !isPrintImageData(raw.data)) {
     problems.push({ path, message: "Image data missing or not a PNG, JPEG, GIF, WebP, SVG or PDF" });
     return undefined;
   }
@@ -243,7 +240,7 @@ function sanitizeImage(raw: unknown, path: string, problems: PrintProblem[]): Co
 export function sanitizeCover(raw: unknown, path: string, problems: PrintProblem[]): PrintCover | undefined {
   if (raw === undefined) return undefined;
   const cover: PrintCover = sanitizePrintSection(COVER_PROPS as never, raw, path, problems);
-  if (isObject(raw)) {
+  if (isPlainObject(raw)) {
     const front = sanitizeImage(raw.frontImage, `${path}.frontImage`, problems);
     if (front) cover.frontImage = front;
     const back = sanitizeImage(raw.backImage, `${path}.backImage`, problems);

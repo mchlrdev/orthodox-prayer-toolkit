@@ -6,6 +6,7 @@
  * origin go into the Decisions as context. External agents read the hints
  * through a Tool.
  */
+import { isPlainObject } from "./plainObject.js";
 import {
   leaveOutOps,
   draftBlockPlainText,
@@ -18,7 +19,7 @@ import {
   mayDecide,
 } from "./importDraft.js";
 import type { DraftChange } from "./importChanges.js";
-import { describeLook, isToneOrRepeat, type DecisionBatch } from "./importDecisions.js";
+import { describeLook, isToneOrRepeat, oneLine, type DecisionBatch } from "./importDecisions.js";
 import type { SegmentLook, Source, SourceSegment } from "./importSource.js";
 import { speakerDisplayLabel } from "./speakers.js";
 import { isKindPreset, kindDisplayLabel, type KindDef, type ValidationError } from "./types.js";
@@ -80,10 +81,6 @@ export function emptyMemory(): LibraryMemory {
 }
 
 // --- File ---------------------------------------------------------------
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isAnswer(value: unknown): value is string {
   return typeof value === "string" && (value === EXCLUDE || isValidKindId(value));
@@ -279,11 +276,6 @@ function locate(draft: ImportDraft, block: DraftBlock): Located | null {
     }
   }
   return null;
-}
-
-function oneLine(text: string, max = 240): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 
 function rgbOf(value: string): [number, number, number] | null {
@@ -511,7 +503,7 @@ export function draftOrigin(draft: ImportDraft): string {
 }
 
 /**
- * A Decision with the memory as context: every hint, and for role questions
+ * A Decision with the memory as context: the hints that apply to the origin, and for role questions
  * up to `max` examples (same origin first, then the newest) whose answer is
  * one of the options. Returns `batch` when there is nothing to add.
  */

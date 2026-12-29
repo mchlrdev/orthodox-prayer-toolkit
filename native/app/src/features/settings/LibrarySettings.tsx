@@ -1,4 +1,3 @@
-/** Library settings (LibrarySettingsModal.tsx). */
 import { computed, signal, Text, untracked, View } from "nsh";
 import {
   addTemplateKind,

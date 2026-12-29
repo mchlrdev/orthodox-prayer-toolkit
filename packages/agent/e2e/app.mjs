@@ -347,20 +347,24 @@ async function importing() {
   check("the draft is closed", !(await ok(client, "app_status")).import);
 }
 
-/** The user types while an agent edits. */
+/** Script: click into the first verse of the first column. */
+const CLICK_VERSE = `
+    const nodes = []; const walk = (n) => { if (n.testID) nodes.push({ id: n.testID, ...n.frame }); n.children.forEach(walk); };
+    app.layoutTree().forEach(walk);
+    const text = nodes.find((n) => n.id === "prayer-text"), cell = nodes.find((n) => n.id.startsWith("cell:v1:"));
+    await app.press("id:prayer-text", { position: { x: cell.x - text.x + 20, y: cell.y - text.y + 10 } });
+`;
+
 /** The German text of a Block as read. */
 const german = (b) => Object.entries(b.text).find(([ref]) => ref.startsWith("de"))[1];
 
+/** The user types while an agent edits. */
 async function typing() {
   // The user opens it: no question for its changes.
   ui(`await app.press("text:Tropar des Großmärtyrers Prokopios"); await app.waitFor("id:prayer-text"); await app.wait(300);`);
   const revision = (await read(client, "tropar-prokopios")).revision;
   // Click into the verse, type, and call with the revision from before.
-  ui(`
-    const nodes = []; const walk = (n) => { if (n.testID) nodes.push({ id: n.testID, ...n.frame }); n.children.forEach(walk); };
-    app.layoutTree().forEach(walk);
-    const text = nodes.find((n) => n.id === "prayer-text"), cell = nodes.find((n) => n.id.startsWith("cell:v1:"));
-    await app.press("id:prayer-text", { position: { x: cell.x - text.x + 20, y: cell.y - text.y + 10 } });
+  ui(`${CLICK_VERSE}
     await app.keyboard.press("X");
   `);
   const stale = await edit(client, "tropar-prokopios", revision, [{ op: "delete_block", block: "r1" }]);
@@ -440,21 +444,11 @@ async function settings() {
       )?.[1],
     );
   await ok(await connect(key, PORT + 1), "app_show", { prayer: "tropar-prokopios" });
-  ui(`
-    const nodes = []; const walk = (n) => { if (n.testID) nodes.push({ id: n.testID, ...n.frame }); n.children.forEach(walk); };
-    app.layoutTree().forEach(walk);
-    const text = nodes.find((n) => n.id === "prayer-text"), cell = nodes.find((n) => n.id.startsWith("cell:v1:"));
-    await app.press("id:prayer-text", { position: { x: cell.x - text.x + 20, y: cell.y - text.y + 10 } });
-  `);
+  ui(CLICK_VERSE);
   const on = speed();
   ui(`${CLOSE} ${OPEN_SETTINGS} await app.press("id:nav:agent"); await app.press("id:agent-enabled"); ${CLOSE} await app.wait(300);`);
   check("off again: nothing listens", await refused(PORT + 1));
-  ui(`
-    const nodes = []; const walk = (n) => { if (n.testID) nodes.push({ id: n.testID, ...n.frame }); n.children.forEach(walk); };
-    app.layoutTree().forEach(walk);
-    const text = nodes.find((n) => n.id === "prayer-text"), cell = nodes.find((n) => n.id.startsWith("cell:v1:"));
-    await app.press("id:prayer-text", { position: { x: cell.x - text.x + 20, y: cell.y - text.y + 10 } });
-  `);
+  ui(CLICK_VERSE);
   const off = speed();
   check(`typing 60 keys: ${on} ms with Agent access, ${off} ms without`, on < off * 1.5 + 200);
 

@@ -11,7 +11,6 @@ import { recordEdit } from "./history";
 import { editDraftAt, putPrayerFromText } from "./operations";
 import { sameContent } from "./same";
 
-export { sameContent };
 import { resolveVisibleVariants } from "./visibleVariants";
 import type { PrayerSessionState, SessionDraft } from "./types";
 

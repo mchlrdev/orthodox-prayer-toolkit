@@ -6,7 +6,7 @@
  */
 import { open, test, type App } from "nsh/test";
 import { mkdir, readFile, writeFile } from "fs/promises";
-import { APP, copyLibrary, EXAMPLES, frames } from "./helpers";
+import { APP, copyLibrary, EXAMPLES, frames, recentStorage } from "./helpers";
 
 const mark = (name: string) => console.log(`MARK ${name} ${Date.now()}`);
 const run = process.env.PRAYER_EDITOR_TIMING ? test : test.skip;
@@ -28,11 +28,7 @@ run("perf print lorem-1170", async () => {
     width: 1280,
     height: 840,
     colorScheme: "light",
-    storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-      "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-    },
+    storage: recentStorage(dir),
   });
   await app.wait(1000);
   await app.press(`text:${dir.split("/").pop()}`);

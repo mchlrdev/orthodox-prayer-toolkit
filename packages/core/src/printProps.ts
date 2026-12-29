@@ -266,7 +266,6 @@ export const PRINT_PSEUDO_KINDS = {
   "@speaker": "Speaker",
   "@note": "Note",
 } as const;
-export type PrintPseudoKind = keyof typeof PRINT_PSEUDO_KINDS;
 
 export type KindPrintContext = {
   kind: string;
@@ -304,7 +303,7 @@ const WEIGHTS = [
 ] as const;
 
 export const KIND_PROPS: readonly (PrintPropDef<KindPrintSettings, KindPrintContext> & {
-  /** Also offered for the pseudo Kinds listed (default: real Kinds and `@title`). */
+  /** Also offered for `@speaker` and `@note` (default: only real Kinds and `@title`). */
   inline?: boolean;
 })[] = [
   {

@@ -7,7 +7,6 @@
  */
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Prayer } from "@orthodox-prayer-toolkit/core";
 import { prayerFileText } from "../src/session/persistPrayer";
 import { samplePrayer } from "./helpers";
 import { layoutOf, layoutText, marginsOf, startSession, textOf, withText } from "./sessionHarness";

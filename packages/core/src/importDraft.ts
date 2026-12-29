@@ -24,7 +24,7 @@ import {
 import type { Source, SourceSegment, UncertainRange } from "./importSource.js";
 import { kindAllowsSpeaker } from "./kinds.js";
 import { isValidSpeakerId } from "./speakers.js";
-import { isRunArray, keepNotes, toRuns, type InlineContent } from "./textRuns.js";
+import { keepNotes, type InlineContent, inlineFlags } from "./textRuns.js";
 import {
   isKindPreset,
   type Block,
@@ -469,13 +469,7 @@ function assemblePrayer(draft: ImportDraft, structure: Block[]): Prayer {
  * missing translations are omitted. Run it through `validate()` before saving.
  */
 export function importDraftToPrayer(draft: ImportDraft): Prayer {
-  const ctx = contextOf(draft);
-  const structure: Block[] = [];
-  for (const block of draft.blocks) {
-    const converted = draftBlockToBlock(draft, ctx, block);
-    if (converted) structure.push(converted);
-  }
-  return assemblePrayer(draft, structure);
+  return createImportPrayerBuilder()(draft);
 }
 
 /**
@@ -838,24 +832,6 @@ function checkRange(pieces: readonly Piece[], start: number, end: number): void 
   }
 }
 
-function inlineFlags(content: InlineContent | InlineContent[]): { plain: string; notes: boolean[] } {
-  const lines =
-    typeof content === "string" || isRunArray(content) ? [content] : content;
-  let plain = "";
-  const notes: boolean[] = [];
-  for (const [i, line] of lines.entries()) {
-    if (i > 0) {
-      plain += "\n";
-      notes.push(false);
-    }
-    for (const run of toRuns(line)) {
-      plain += run.v;
-      for (let k = 0; k < run.v.length; k++) notes.push(run.t === "note");
-    }
-  }
-  return { plain, notes };
-}
-
 function setText(pieces: Piece[], lineMode: boolean, content: InlineContent | InlineContent[]): Piece[] {
   const { plain: next, notes } = inlineFlags(content);
   const prev = piecesPlain(pieces, lineMode);
@@ -876,7 +852,8 @@ function setText(pieces: Piece[], lineMode: boolean, content: InlineContent | In
   const insert = () => {
     if (inserted) return;
     inserted = true;
-    for (const ch of next.slice(head, next.length - tail)) {
+    // By UTF-16 unit, as `notes` counts.
+    for (const ch of next.slice(head, next.length - tail).split("")) {
       out.push(ch === "\n" ? { t: "sep" } : { t: "ch", ch, note: false });
     }
   };

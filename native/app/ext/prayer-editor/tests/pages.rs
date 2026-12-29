@@ -1,27 +1,15 @@
 //! Typing on the print view's pages: the same model on a book.
 
+mod common;
+
+use common::fonts;
 use std::collections::HashSet;
-use std::sync::{Arc, OnceLock};
 
 use prayer_editor::model::{Editor, Mods, Out};
 use prayer_editor::paper::typed_cell;
 use prayer_editor::protocol::{Run, RunKind};
 use prayer_pdf::PrintInput;
-use prayer_typeset::{FontStore, Look, StyledCell, StyledSpan};
-
-fn fonts() -> Arc<FontStore> {
-    static STORE: OnceLock<Arc<FontStore>> = OnceLock::new();
-    STORE
-        .get_or_init(|| {
-            let mut store = FontStore::new();
-            store.add_dir(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../../../packages/typeset/fonts"
-            ));
-            Arc::new(store)
-        })
-        .clone()
-}
+use prayer_typeset::{Look, StyledCell, StyledSpan};
 
 /// The crate's print fixture, and the ids of its Blocks that have text.
 fn input() -> PrintInput {

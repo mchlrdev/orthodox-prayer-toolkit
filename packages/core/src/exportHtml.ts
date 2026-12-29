@@ -1,3 +1,4 @@
+import { requireVariant } from "./layoutModel.js";
 import { toRuns, type InlineContent, splitLines } from "./textRuns.js";
 import {
   resolveHtmlTag,
@@ -152,14 +153,7 @@ export function exportHtml(
   const sp = resolveSpeakerExport(options.speakers);
 
   // Ensure variant exists even when wrapper is off (consistent with exportVariant).
-  const meta = prayer.variants.find(
-    (v) => v.lang === lang && v.variant === variant,
-  );
-  if (!meta) {
-    throw new Error(
-      `Variant not found: lang="${lang}" variant="${variant}"`,
-    );
-  }
+  const meta = requireVariant(prayer, lang, variant);
 
   const includeEmpty = includeBlocksWithoutTranslation === true;
   const elements: string[] = [];

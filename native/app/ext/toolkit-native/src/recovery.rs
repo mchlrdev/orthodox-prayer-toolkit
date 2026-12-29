@@ -572,7 +572,7 @@ mod tests {
 
     #[test]
     fn the_mark_is_of_the_text() {
-        assert_eq!(Recovery::mark("a".into()), Recovery::mark("a".into()));
-        assert_ne!(Recovery::mark("a".into()), Recovery::mark("b".into()));
+        // Stored on disk: the same in the next version.
+        assert_eq!(Recovery::mark("a".into()), "af63dc4c8601ec8c-1");
     }
 }

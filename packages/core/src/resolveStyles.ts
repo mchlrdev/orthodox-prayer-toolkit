@@ -49,19 +49,16 @@ export type ResolveStylesOptions = {
   discoveredKinds: string[];
   /** Library `styles.json` (sanitized); wins over the built-in defaults. */
   libraryOverrides?: StyleMap;
-  /** Style assigned to newly discovered unknown kinds. */
-  defaultPreset?: KindStyle;
 };
 
 /**
  * Resolve kind styles: library overrides on top of `DEFAULT_KIND_STYLES`
- * (presets) or `defaultPreset`. Every discovered kind gets an entry.
+ * (presets) or `FALLBACK_KIND_STYLE`. Every discovered kind gets an entry.
  */
 export function resolveStyles(options: ResolveStylesOptions): StyleMap {
   const {
     discoveredKinds,
     libraryOverrides,
-    defaultPreset = FALLBACK_KIND_STYLE,
   } = options;
 
   const kindSet = new Set([
@@ -73,7 +70,7 @@ export function resolveStyles(options: ResolveStylesOptions): StyleMap {
   const resolved: StyleMap = {};
   for (const kind of kindSet) {
     // A Kind may be called "constructor": own entries only.
-    const base = Object.hasOwn(DEFAULT_KIND_STYLES, kind) ? DEFAULT_KIND_STYLES[kind]! : defaultPreset;
+    const base = Object.hasOwn(DEFAULT_KIND_STYLES, kind) ? DEFAULT_KIND_STYLES[kind]! : FALLBACK_KIND_STYLE;
     const override = libraryOverrides && Object.hasOwn(libraryOverrides, kind) ? libraryOverrides[kind] : undefined;
     resolved[kind] = override ? { ...base, ...override } : { ...base };
   }

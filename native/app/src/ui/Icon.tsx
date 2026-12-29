@@ -27,7 +27,6 @@ import cutSvg from "./icons/cut.svg";
 import dotsSvg from "./icons/dots.svg";
 import downloadSvg from "./icons/download.svg";
 import fileExportSvg from "./icons/file-export.svg";
-import fileImportSvg from "./icons/file-import.svg";
 import fileTextSvg from "./icons/file-text.svg";
 import folderSvg from "./icons/folder.svg";
 import folderOpenSvg from "./icons/folder-open.svg";
@@ -86,7 +85,6 @@ const ICONS = {
   "dots": dotsSvg,
   "download": downloadSvg,
   "file-export": fileExportSvg,
-  "file-import": fileImportSvg,
   "file-text": fileTextSvg,
   "folder": folderSvg,
   "folder-open": folderOpenSvg,

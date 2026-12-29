@@ -9,7 +9,6 @@ import {
   splitInline,
   toRuns,
   toggleNoteRange,
-  unmarkNoteAt,
   unmarkRange,
   validate,
   type InlineContent,
@@ -88,15 +87,6 @@ describe("mark / unmark / toggle", () => {
 
   it("no-ops on whitespace-only selection", () => {
     expect(markRangeAsNote("a  b", 1, 3)).toBe("a  b");
-  });
-
-  it("unmarks a note run by index back to plain text", () => {
-    const rich = [
-      { t: "text" as const, v: "Amen " },
-      { t: "note" as const, v: "(zwölfmal)" },
-      { t: "text" as const, v: "." },
-    ];
-    expect(unmarkNoteAt(rich, 1)).toBe("Amen (zwölfmal).");
   });
 
   it("unmarks a character range", () => {

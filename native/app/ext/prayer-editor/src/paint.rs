@@ -232,8 +232,7 @@ pub fn row(editor: &mut Editor, row: &str, top: f32, palette: &Palette) -> Vec<C
             ink.words(&pieces, x, y, |_| palette.on_current);
             ink.op(CanvasOp::Restore);
             // Restore brought the earlier state back.
-            ink.fill = None;
-            ink.font = None;
+            ink.forget();
         }
 
         // Words the dictionary does not know: dots under them, as macOS draws.

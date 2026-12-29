@@ -3,7 +3,6 @@ import type { Prayer } from "@orthodox-prayer-toolkit/core";
 import {
   pickExportParallelColumns,
   pickExportVariant,
-  pickOtherExportColumn,
 } from "../src/session/exportPick";
 
 function prayerWithVariants(
@@ -152,18 +151,5 @@ describe("pickExportParallelColumns", () => {
       { lang: "en", variant: "standard" },
       { lang: "de", variant: "standard" },
     ]);
-  });
-});
-
-describe("pickOtherExportColumn", () => {
-  const prayer = prayerWithVariants([
-    { lang: "de", variant: "standard" },
-    { lang: "en", variant: "standard" },
-  ]);
-
-  it("returns the other language", () => {
-    expect(
-      pickOtherExportColumn(prayer, { lang: "de", variant: "standard" }),
-    ).toEqual({ lang: "en", variant: "standard" });
   });
 });

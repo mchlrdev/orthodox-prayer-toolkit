@@ -132,7 +132,12 @@ struct Spoken {
     text: Arc<str>,
 }
 
-#[derive(Clone)]
+/// The ops as nsh paints them.
+pub(crate) fn painted(ops: &[CanvasOp]) -> Painter {
+    ops.iter().fold(Painter::new(), |painter, op| painter.op(op.clone()))
+}
+
+#[derive(Clone, PartialEq)]
 struct RowItem {
     id: String,
     top: f32,
@@ -141,17 +146,6 @@ struct RowItem {
     /// The row of the caret, or of an open menu: a plate of its own.
     lit: bool,
     flashed: bool,
-}
-
-impl PartialEq for RowItem {
-    fn eq(&self, o: &Self) -> bool {
-        self.id == o.id
-            && self.top == o.top
-            && self.height == o.height
-            && self.drawn == o.drawn
-            && self.lit == o.lit
-            && self.flashed == o.flashed
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1009,13 +1003,7 @@ fn row_view(surface: Rc<Surface>, item: ReadSignal<RowItem>) -> impl IntoElement
                 }),
         )
         .child(
-            canvas(move || {
-                drawn
-                    .get()
-                    .ops
-                    .iter()
-                    .fold(Painter::new(), |painter, op| painter.op(op.clone()))
-            })
+            canvas(move || painted(&drawn.get().ops))
             .absolute()
             .inset_0()
             .pointer_events(PointerEvents::None)

@@ -1,8 +1,7 @@
 /** Reading one Prayer and checking Prayer JSON. */
-import { validate } from "@orthodox-prayer-toolkit/core";
 import * as s from "../schema";
 import { defineTool, READ_ONLY, ToolError } from "../tool";
-import { compactBlock, findVariant, problemsOf, variantRef, VARIANT_HELP } from "../view";
+import { compactBlock, findVariant, variantRef, VARIANT_HELP } from "../view";
 import { errorsOf, loadPrayer, prayerId, problem, remember } from "./shared";
 
 const prayerRead = defineTool({
@@ -87,12 +86,8 @@ const prayerValidate = defineTool({
       throw new ToolError("Give exactly one of prayer or json");
     }
     const value: unknown = args.json ?? (await loadPrayer(context, args.prayer!)).prayer;
-    const result = validate(value);
-    return {
-      valid: result.ok,
-      errors: result.ok ? [] : problemsOf(value, result.errors),
-      warnings: problemsOf(value, result.warnings),
-    };
+    const found = errorsOf(value);
+    return { valid: found.errors.length === 0, ...found };
   },
 });
 

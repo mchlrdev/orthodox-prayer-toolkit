@@ -1,7 +1,6 @@
 import type { Prayer, SpeakerLabel, VariantMeta } from "./types.js";
 import { normalizeFormatVersion } from "./formatVersion.js";
 import {
-  KIND_ID_MAX_LENGTH,
   isValidKindId,
   sanitizeKindIdInput,
 } from "./validateStyles.js";
@@ -78,7 +77,7 @@ export function isValidSpeakerId(id: string): boolean {
 
 /** Strip characters that cannot appear in a speaker id; used while typing. */
 export function sanitizeSpeakerIdInput(raw: string): string {
-  return sanitizeKindIdInput(raw).slice(0, KIND_ID_MAX_LENGTH);
+  return sanitizeKindIdInput(raw);
 }
 
 /**
@@ -213,7 +212,6 @@ function englishFallbackLabel(
   const candidates = prayer.variants.filter(
     (v) => isEnglishLang(v.lang) && !isSameVariant(v, from),
   );
-  if (candidates.length === 0) return undefined;
   const pick =
     candidates.find((v) => v.variant === from.variant) ?? candidates[0];
   return pick?.speakers?.[id];

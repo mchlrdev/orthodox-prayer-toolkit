@@ -6,7 +6,7 @@
  */
 import { describe, expect, open, test, type App } from "nsh/test";
 import { readFile } from "fs/promises";
-import { APP, cells, copyLibrary, EXAMPLES, frames, openPrayer } from "./helpers";
+import { APP, cells, copyLibrary, EXAMPLES, frames, openPrayer, recentStorage } from "./helpers";
 
 // The folder dialog cannot be stood in for on a real platform: a recent Library instead.
 async function held(options: { reducedMotion?: boolean; width?: number; prayers?: Record<string, string> }) {
@@ -17,12 +17,7 @@ async function held(options: { reducedMotion?: boolean; width?: number; prayers?
     colorScheme: "light",
     reducedMotion: options.reducedMotion,
     clock: {},
-    storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-      "orthodox-prayer-toolkit.appearance-prefs": JSON.stringify({ colorScheme: "light" }),
-      "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-    },
+    storage: recentStorage(dir, "light"),
   });
   await app.wait(400);
   await app.press("text:examples");

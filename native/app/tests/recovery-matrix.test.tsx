@@ -11,7 +11,7 @@
  */
 import { describe, expect, test, type App } from "nsh/test";
 import { mkdir, unlink, writeFile } from "fs/promises";
-import { copyLibrary, fill, onDisk, openPrayer, prayerOnDisk } from "./helpers";
+import { copyLibrary, fill, onDisk, openPrayer, prayerOnDisk, chooseImport, submitImport } from "./helpers";
 import { book, bookShown, copies, FOLDER, ID, noCopy, oneCopy, orphan, start, until, type Copy } from "./recovery-helpers";
 
 const run = process.env.PRAYER_TOOLKIT_REAL_INPUT === "recovery-matrix" ? test : test.skip;
@@ -83,12 +83,10 @@ async function pages(app: App): Promise<void> {
 }
 
 async function importText(app: App): Promise<void> {
-  await app.press("role:button[Library menu]");
-  await app.press("text:Import…");
+  await chooseImport(app);
   await app.waitFor("id:import-text");
   await app.type("id:import-text", "PROBE\n\nHerr, erbarme dich.\n\nAmen.");
-  await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-  await app.press("id:import-submit");
+  await submitImport(app);
   await app.waitFor("id:import-workspace", { timeout: 20_000 });
 }
 

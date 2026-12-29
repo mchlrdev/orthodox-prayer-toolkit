@@ -119,7 +119,6 @@ export function ConfirmDialog(props: {
   title: string;
   message: string;
   confirmLabel?: string;
-  cancelLabel?: string;
   /** The brand color: what it does removes something. Else the neutral primary. */
   removes?: boolean;
   loading?: boolean;
@@ -140,7 +139,7 @@ export function ConfirmDialog(props: {
       footer={
         <>
           <Button variant="default" disabled={props.loading} onPress={() => props.onClose()}>
-            {props.cancelLabel ?? "Cancel"}
+            Cancel
           </Button>
           <Button variant={props.removes === false ? "filled" : "accent"} testID="confirm" loading={props.loading} onPress={() => props.onConfirm()}>
             {props.confirmLabel ?? "Delete"}

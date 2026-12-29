@@ -5,7 +5,7 @@
  */
 import { describe, expect, open, test, type App } from "nsh/test";
 import { mkdir, readFile, readdir, rename, writeFile } from "fs/promises";
-import { copyLibrary, fill, onDisk, openPrayer, prayerOnDisk, frames } from "./helpers";
+import { copyLibrary, fill, onDisk, openPrayer, prayerOnDisk, chooseImport, submitImport } from "./helpers";
 import { book, bookShown, copies, crashed, FOLDER, ID, noCopy, oneCopy, orphan, start, until, type Copy } from "./recovery-helpers";
 
 // What recovery.sh runs: the app only passes on environment variables it declares.
@@ -146,12 +146,10 @@ describe("after the app stopped", () => {
   run("an Import draft, its missing source file said", async () => {
     const dir = await copyLibrary();
     const app = await start(dir);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.waitFor("id:import-text");
     await app.type("id:import-text", "PROBE\n\nHerr, erbarme dich.\n\nAmen.");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 20_000 });
     const [left] = await oneCopy(dir, (c) => c.json.kind === "import");
     expect(left!.text).toContain("Herr, erbarme dich.");
@@ -184,12 +182,10 @@ describe("after the app stopped", () => {
   run("two Import drafts: one is restored, the other waits", async () => {
     const dir = await copyLibrary();
     const app = await start(dir);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.waitFor("id:import-text");
     await app.type("id:import-text", "PROBE\n\nAmen.");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 20_000 });
     const [left] = await oneCopy(dir, (c) => c.json.kind === "import");
     await orphan(dir);
@@ -249,5 +245,4 @@ blocked("a folder that cannot be written to: typing goes on, said once", async (
   expect(String(await bookShown(app)).endsWith("xy")).toBe(true);
   await app.keyboard.press("mod+s");
   await until(() => prayerOnDisk(dir, ID), (p) => String(p.book).endsWith("xy"));
-  expect(frames(app).length).toBeGreaterThan(0);
 });

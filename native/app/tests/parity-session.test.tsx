@@ -116,14 +116,6 @@ describe("find and replace", () => {
 });
 
 describe("outline and narrow window", () => {
-  test("content sidebar lists the headings", async () => {
-    const { app } = await openExamples(open);
-    await openPrayer(app, ID);
-    await app.press("role:button[Expand content sidebar]");
-    expect(app.shows("Content")).toBe(true);
-    expect(app.shows("Hypakoi im 4. Ton:")).toBe(true);
-  });
-
   test("below 1100 the sidebars lie over the text and close on the backdrop", async () => {
     const { app } = await openExamples(open);
     await openPrayer(app, ID);
@@ -149,15 +141,6 @@ describe("more header and list behaviour", () => {
     expect(app.shows("id:chip:el::standard")).toBe(true);
     expect(app.shows("id:chip:en::standard")).toBe(true);
     expect(app.shows("id:add-column")).toBe(true);
-  });
-
-  test("an outline entry jumps to its Block; groups collapse", async () => {
-    const { app } = await openExamples(open);
-    await openPrayer(app, ID);
-    await app.press("role:button[Expand content sidebar]");
-    await app.press("text:Hypakoi im 4. Ton:");
-    await app.wait(300);
-    if (app.shows("role:button[Expand all]")) await app.press("role:button[Expand all]");
   });
 
   test("an invalid Prayer can be deleted from the list", async () => {

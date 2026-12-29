@@ -15,7 +15,6 @@ use nsh_core::KeyCapture;
 use nsh_core::canvas::CanvasOp;
 use nsh_core::keymap::Keystroke;
 use nsh_core::prelude::*;
-use prayer_pdf::Options;
 
 use super::edit;
 use super::fonts::PrintFonts;
@@ -27,6 +26,7 @@ use crate::events::*;
 use crate::model::Editor;
 use crate::protocol::Match;
 use crate::typing::{self, Command, Typing, act, command};
+use crate::view::painted;
 use crate::view::{epoch_ms, timing};
 
 /// Pages drawn above and below the viewport, px.
@@ -673,11 +673,10 @@ impl PdfSnapshot {
         let mut book = this.with_mut(|s| s.book.take()).ok_or("already exported")?;
         blocking(move || {
             let start = timing().then(Instant::now);
-            let options = Options::default();
             let printed = if cover {
-                book.cover_pdf(&options)
+                book.cover_pdf()
             } else {
-                book.pdf(&options)
+                book.pdf()
             }
             .map_err(|e| e.to_string())?;
             if let Some(start) = start {
@@ -913,13 +912,7 @@ fn page_node(item: ReadSignal<PageItem>) -> impl IntoElement {
         .label(move || format!("Page {}", index + 1))
         .test_id(&format!("page:{}", index + 1))
         .child(
-            canvas(move || {
-                drawn
-                    .get()
-                    .ops
-                    .iter()
-                    .fold(Painter::new(), |painter, op| painter.op(op.clone()))
-            })
+            canvas(move || painted(&drawn.get().ops))
             .absolute()
             .inset_0()
             .pointer_events(PointerEvents::None),
@@ -965,13 +958,7 @@ fn sheet_node(item: ReadSignal<SheetItem>) -> impl IntoElement {
         .shadow([shadow(1.0, 2.0, 0x14), shadow(6.0, 24.0, 0x1a)])
         .test_id("cover-sheet")
         .child(
-            canvas(move || {
-                drawn
-                    .get()
-                    .ops
-                    .iter()
-                    .fold(Painter::new(), |painter, op| painter.op(op.clone()))
-            })
+            canvas(move || painted(&drawn.get().ops))
             .absolute()
             .inset_0()
             .pointer_events(PointerEvents::None),

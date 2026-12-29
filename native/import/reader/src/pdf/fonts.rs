@@ -24,9 +24,9 @@ const FORCE_BOLD_FLAG: u32 = 1 << 18;
 /// Forms inside forms are followed this deep.
 const MAX_DEPTH: usize = 8;
 
-fn program_key(data: &[u8]) -> u128 {
+fn program_key(data: &[u8], index: u32) -> u128 {
     let mut state = SipHasher13::new();
-    (data, 0u32).hash(&mut state);
+    (data, index).hash(&mut state);
     state.finish128().as_u128()
 }
 
@@ -131,15 +131,13 @@ impl Fonts {
                 continue;
             };
             let Ok(data) = stream.decoded() else { continue };
-            self.faces.entry(program_key(&data)).or_insert_with(|| face.clone());
+            self.faces.entry(program_key(&data, 0)).or_insert_with(|| face.clone());
             embedded = true;
         }
         if !embedded && !base.is_empty() {
             // Drawn with one of hayro's substitutes; the key is that substitute's.
             let (data, index) = standard_for(&face).get_font_data();
-            let mut state = SipHasher13::new();
-            (data.as_ref().as_ref(), index).hash(&mut state);
-            self.faces.entry(state.finish128().as_u128()).or_insert(face);
+            self.faces.entry(program_key(data.as_ref().as_ref(), index)).or_insert(face);
         }
     }
 }

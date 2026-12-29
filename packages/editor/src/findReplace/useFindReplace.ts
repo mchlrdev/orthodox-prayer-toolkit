@@ -56,12 +56,7 @@ export function useFindReplace({
   scrollRootRef,
 }: Args) {
   const stateByPathRef = useRef(new Map<string, FindReplaceState>());
-  const [state, setState] = useState<FindReplaceState>(() => {
-    return (
-      stateByPathRef.current.get(prayerPath) ??
-      createDefaultFindReplaceState()
-    );
-  });
+  const [state, setState] = useState<FindReplaceState>(() => createDefaultFindReplaceState());
 
   /** Search actions asked for: opening, the query and its options, next, previous, Replace. */
   const [asked, setAsked] = useState(0);
@@ -318,7 +313,6 @@ export function useFindReplace({
 
   return {
     state,
-    debouncedQuery,
     matches,
     activeIndex,
     currentMatch,

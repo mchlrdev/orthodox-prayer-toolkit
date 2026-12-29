@@ -1,9 +1,6 @@
+import { isPlainObject } from "./plainObject.js";
 import { isKindPreset, type Prayer } from "./types.js";
 import type { KindTemplate } from "./templates.js";
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export type IndexedVariant = {
   lang: string;

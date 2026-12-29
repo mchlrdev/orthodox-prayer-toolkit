@@ -63,7 +63,7 @@ async function readIfThere(path: string): Promise<string | null> {
   return Files.realPath(path) === null ? null : readFile(path, "utf8");
 }
 
-async function isDirectory(path: string): Promise<boolean> {
+export async function isDirectory(path: string): Promise<boolean> {
   try {
     return (await stat(path)).isDirectory();
   } catch {
@@ -146,7 +146,6 @@ export const closing = {
   close: (): void => {},
   /** Set by the shell: the menu's Close asks as the close button does. */
   pressClose: (): void => {},
-  dirty: false,
 };
 
 // --- Export dialog ----------------------------------------------------------
@@ -165,7 +164,7 @@ function exportDialog(name: string): { title: string; filters: { name: string; e
 /** A file of the toolkit's own folder, or null. */
 const readConfig = (file: string) => async (root: string) => readIfThere(inLibrary(root, file));
 
-const subscribe = <T>(set: Set<T>, listener: T): (() => void) => {
+export const subscribe = <T>(set: Set<T>, listener: T): (() => void) => {
   set.add(listener);
   return () => set.delete(listener);
 };
@@ -182,11 +181,6 @@ export const api: PrayerToolkitApi = {
   },
   createLibraryFolder: async (opts: { name: string; manifestJson: string }): Promise<string | null> => {
     const name = opts.name.trim();
-    if (!name) throw new Error("Library name is required");
-    if (/[/\\]/.test(name) || name === "." || name === "..") {
-      throw new Error("Library name cannot contain path separators");
-    }
-    if (!opts.manifestJson.trim()) throw new Error("manifestJson is required");
     const parent = await FileDialog.openFolder({
       title: "Choose location for the new library",
       buttonLabel: "Create here",
@@ -220,7 +214,6 @@ export const api: PrayerToolkitApi = {
   readText: async (libraryRoot: string, relativePath: string) =>
     readFile(inLibrary(libraryRoot, relativePath), "utf8"),
   readTexts: async (libraryRoot: string, relativePaths: string[]) => {
-    if (relativePaths.length > 100) throw new Error("Too many files in one read");
     // A file that cannot be read is left out: the scan marks it and goes on.
     const read = await Promise.all(
       relativePaths.map((path) =>
@@ -317,9 +310,7 @@ export const api: PrayerToolkitApi = {
   onFindNextRequested: (cb: () => void) => onCommand((command) => command === "find-next" && cb()),
   onCloseRequested: (cb: () => void) => subscribe(closeListeners, cb),
   confirmClose: () => closing.close(),
-  setDirty: (dirty: boolean) => {
-    closing.dirty = dirty;
-  },
+  setDirty: () => {},
   watchLibrary: async (libraryRoot: string | null) => watchLibrary(libraryRoot),
   onLibraryChanged: (cb: (change: Change) => void) => subscribe(changeListeners, cb),
   onCommand: (cb: (command: string) => void) => onCommand(cb),

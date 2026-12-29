@@ -7,7 +7,7 @@
  */
 import { open, test, type App } from "nsh/test";
 import { readFile, rename, writeFile } from "fs/promises";
-import { APP, copyLibrary, frames } from "./helpers";
+import { APP, copyLibrary, frames, recentStorage } from "./helpers";
 
 const OUT = `${APP}/.nsh/shots`;
 const LIBS = `${APP}/target/shots-libs`;
@@ -421,12 +421,7 @@ async function onCopy(theme: Theme, extra: Record<string, string> = {}) {
     width: 1280,
     height: 840,
     colorScheme: theme,
-    storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-      "orthodox-prayer-toolkit.appearance-prefs": JSON.stringify({ colorScheme: theme }),
-      "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-    },
+    storage: recentStorage(dir, theme),
   });
   await app.wait(400);
   await openLibrary(app);
@@ -608,12 +603,7 @@ for (const theme of ["light", "dark"] as const) {
       width: 1280,
       height: 840,
       colorScheme: theme,
-      storage: {
-        "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-        "orthodox-prayer-toolkit.appearance-prefs": JSON.stringify({ colorScheme: theme }),
-        "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-        "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-      },
+      storage: recentStorage(dir, theme),
     });
     await app.wait(400);
     await openLibrary(app);

@@ -24,18 +24,12 @@ const described = (json: JsonSchema, meta?: Meta): JsonSchema =>
   meta?.description ? { ...json, description: meta.description } : json;
 const make = <T>(json: JsonSchema, check: Schema<T>["check"]): Schema<T> => ({ json, check });
 
-export function string(meta?: Meta & { minLength?: number; maxLength?: number; pattern?: RegExp }): Schema<string> {
+export function string(meta?: Meta & { minLength?: number }): Schema<string> {
   const json: JsonSchema = { type: "string" };
   if (meta?.minLength !== undefined) json.minLength = meta.minLength;
-  if (meta?.maxLength !== undefined) json.maxLength = meta.maxLength;
-  if (meta?.pattern) json.pattern = meta.pattern.source;
   return make(described(json, meta), (v, path) => {
     if (typeof v !== "string") return `${at(path)} must be a string`;
     if (meta?.minLength !== undefined && v.length < meta.minLength) return `${at(path)} must not be empty`;
-    if (meta?.maxLength !== undefined && v.length > meta.maxLength) {
-      return `${at(path)} is longer than ${meta.maxLength} characters`;
-    }
-    if (meta?.pattern && !meta.pattern.test(v)) return `${at(path)} has an invalid format`;
     return null;
   });
 }
@@ -111,7 +105,7 @@ export type ObjectType<S extends Shape> = Flatten<
   { [K in Exclude<keyof S, OptionalKeys<S>>]: Infer<S[K]> } & { [K in OptionalKeys<S>]?: Infer<S[K]> }
 >;
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** An object with exactly these properties (`open` allows more). */
@@ -161,10 +155,6 @@ export function anyObject(meta?: Meta): Schema<Record<string, unknown>> {
   return make(described({ type: "object" }, meta), (v, path) =>
     isRecord(v) ? null : `${at(path)} must be an object`,
   );
-}
-
-export function unknown(meta?: Meta): Schema<unknown> {
-  return make(described({}, meta), () => null);
 }
 
 /** First alternative that fits wins; the message is the closest one's. */

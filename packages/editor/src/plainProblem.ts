@@ -79,13 +79,11 @@ function sentence(error: Problem, context: ProblemContext): string | null {
     const speaker = id && first ? resolveSpeakerLabel(context.prayer!, first, id, "name") : m[1]!;
     return `No name for ${speaker} in ${nameOf(m[2]!, m[3]!, context)}.`;
   }
-  if (message === "Invalid inline content") return "Some formatting cannot be read.";
   if (message === "Inline runs must not be empty") return "A piece of formatting has no text.";
   if (message === "invalid kind name") return `“${path.slice(1)}” cannot be used as a kind name.`;
   if (/allowlisted HTML tag/.test(message)) return "This HTML tag cannot be used.";
   // Wrapper attributes of the HTML export.
   if ((m = /^unexpected token "(.*)"$/.exec(message))) return `“${m[1]}” cannot be read.`;
-  if ((m = /^invalid attribute name "(.*)"$/.exec(message))) return `“${m[1]}” is not an attribute name.`;
   if ((m = /^(?:event handler )?attribute "(.*)" is not allowed$/.exec(message))) return `“${m[1]}” is not allowed.`;
   // A sentence of the app's own, said already.
   if (/^[A-Z].*\.$/.test(message) && !/required property|^Unexpected property/i.test(message)) return message;

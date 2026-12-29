@@ -6,7 +6,6 @@ import { renderExport, type ExportFormat, type ExportOptions } from "./renderExp
 export {
   prayerHasSpeakers,
   presetFromSeparator,
-  renderExport,
   separatorFromPreset,
 } from "./renderExport";
 export type {
@@ -15,7 +14,6 @@ export type {
   HtmlExportRequest,
   LayoutExportRequest,
   ParallelExportRequest,
-  RenderedExport,
   SeparatorPreset,
 } from "./renderExport";
 

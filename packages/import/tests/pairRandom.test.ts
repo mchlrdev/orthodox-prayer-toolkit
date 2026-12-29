@@ -31,7 +31,6 @@ function apply(d: ImportDraft, ops: ImportOp[]): ImportDraft {
 
 function run(seed: number): void {
   const pick = random(seed);
-  const one = <T>(list: readonly T[]): T => list[pick(list.length)]!;
   const n = 4 + pick(8);
   // Some German paragraphs (headings) have no Greek; the Greek has lines of its own.
   const bare = new Set(Array.from({ length: n }, (_, i) => i).filter(() => pick(7) === 0));

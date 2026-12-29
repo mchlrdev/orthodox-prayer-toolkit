@@ -2,7 +2,6 @@ import { mapOffsetToLine } from "./prayerEdit/lines";
 import {
   normalizeRuns,
   packInline,
-  plainText,
   toRuns,
   type InlineContent,
   type TextRun,
@@ -215,27 +214,6 @@ export function getSelectionOffsets(
   };
 }
 
-/** True when the current selection lies entirely inside one note span. */
-export function selectionIsSingleNote(el: HTMLElement): boolean {
-  const sel = window.getSelection();
-  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false;
-  const range = sel.getRangeAt(0);
-  const startEl =
-    range.startContainer.nodeType === Node.ELEMENT_NODE
-      ? (range.startContainer as HTMLElement)
-      : range.startContainer.parentElement;
-  const endEl =
-    range.endContainer.nodeType === Node.ELEMENT_NODE
-      ? (range.endContainer as HTMLElement)
-      : range.endContainer.parentElement;
-  const startNote = startEl?.closest?.(".inline-note") as HTMLElement | null;
-  const endNote = endEl?.closest?.(".inline-note") as HTMLElement | null;
-  if (!startNote || startNote !== endNote || !el.contains(startNote)) {
-    return false;
-  }
-  return true;
-}
-
 /** True when selection start or end is inside a note. */
 export function selectionOverlapsNote(el: HTMLElement): boolean {
   const sel = window.getSelection();
@@ -335,48 +313,6 @@ export function restoreSelectionOffsets(
   sel.removeAllRanges();
   sel.addRange(range);
   return true;
-}
-
-/** Client rectangles for a plain-text range inside an editable root. */
-export function rangeRectsFromOffsets(
-  root: HTMLElement,
-  start: number,
-  end: number,
-): DOMRect[] {
-  const range = createRangeFromOffsets(root, start, end);
-  if (!range) return [];
-  return [...range.getClientRects()];
-}
-
-export function findNoteRunIndexAtOffset(
-  content: InlineContent,
-  offset: number,
-): number | null {
-  const runs = toRuns(content);
-  let pos = 0;
-  for (let i = 0; i < runs.length; i++) {
-    const run = runs[i]!;
-    const next = pos + run.v.length;
-    if (offset >= pos && offset < next && run.t === "note") return i;
-    if (offset === next && run.t === "note" && offset > pos) return i;
-    pos = next;
-  }
-  return null;
-}
-
-export function linePlainBounds(lines: InlineContent[]): Array<{
-  start: number;
-  end: number;
-}> {
-  const bounds: Array<{ start: number; end: number }> = [];
-  let offset = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const len = plainText(lines[i]!).length;
-    bounds.push({ start: offset, end: offset + len });
-    offset += len;
-    if (i < lines.length - 1) offset += 1;
-  }
-  return bounds;
 }
 
 export { mapOffsetToLine };

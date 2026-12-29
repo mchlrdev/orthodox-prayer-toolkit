@@ -1,35 +1,19 @@
 //! The cover as pages of the book and as a sheet of its own.
 
-use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
 
-use prayer_pdf::{Book, Item, Options, Picture, PrintInput, Spine};
-use prayer_typeset::FontStore;
+mod common;
+
+use common::{fonts, fixture_text};
+use prayer_pdf::{Book, Item, Picture, PrintInput, Spine};
 use serde_json::{Value, json};
 
 const MM: f32 = 72.0 / 25.4;
 /// A 1 × 2 px PNG.
 const PNG: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAAAAAC86un7AAAADElEQVR4nGNoYGgAAAIEAQHNMi3gAAAAAElFTkSuQmCC";
 
-fn manifest() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-}
-
-fn fonts() -> Arc<FontStore> {
-    static FONTS: OnceLock<Arc<FontStore>> = OnceLock::new();
-    FONTS
-        .get_or_init(|| {
-            let mut store = FontStore::new();
-            store.add_dir(manifest().join("../../../packages/typeset/fonts"));
-            Arc::new(store)
-        })
-        .clone()
-}
-
 /// The fixture's book with a cover of `mode` and every part of it.
 fn input(mode: &str) -> PrintInput {
-    let path = manifest().join("tests/fixtures/ostergebete.print.json");
-    let text = std::fs::read_to_string(path).expect("fixture");
+    let text = fixture_text();
     let mut input: Value = serde_json::from_str(&text).expect("json");
     let look = |size: f32, align: &str| {
         json!({ "lang": "de", "font": "Source Serif 4", "size": size, "pitch": size * 1.2,
@@ -93,7 +77,7 @@ fn a_bound_cover_is_the_first_and_last_page() {
     assert_eq!(book.cover_side(0), Some(true));
     assert_eq!(book.cover_side(pages - 1), Some(false));
     assert!(book.cover_sheet().is_none());
-    let printed = book.pdf(&Options::default()).expect("pdf");
+    let printed = book.pdf().expect("pdf");
     assert_eq!(printed.pages, pages);
 }
 
@@ -117,7 +101,7 @@ fn a_sheet_is_back_spine_and_front() {
     assert!(down && cells == 1);
     // The book has no cover pages; the sheet has a file of its own.
     assert_eq!(book.cover_side(0), None);
-    let printed = book.cover_pdf(&Options::default()).expect("pdf");
+    let printed = book.cover_pdf().expect("pdf");
     assert_eq!(printed.pages, 1);
     assert!(printed.problems.is_empty(), "{:?}", printed.problems);
     assert!(printed.pdf.starts_with(b"%PDF"));

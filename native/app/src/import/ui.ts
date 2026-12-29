@@ -46,7 +46,6 @@ export type DraftColumn = {
 
 /** "Add translation": the open draft the second language joins. */
 export type AddLanguageTarget = {
-  title: string;
   /** The first Variant, by name ("German"). */
   firstName: string;
   /** Blocks of the first Variant. */
@@ -63,7 +62,6 @@ export type AddLanguageTarget = {
 export function addLanguageTarget(draft: ImportDraft, sourceId: string): AddLanguageTarget {
   const first = draft.variants[0]!;
   return {
-    title: first.title,
     firstName: variantName(first, draft.variants),
     blockCount: draft.blocks.filter((b) => draftBlockVisible(draft, b) && b.content[first.key]).length,
     firstColumnCount: draftBlocksInColumn(draft, 0, first.key).length,

@@ -31,13 +31,11 @@ export function PaneRow(props: {
   label: string;
   set: boolean;
   onReset?: () => void;
-  /** Label above a full-width control. */
-  wide?: boolean;
   children: JSX.Element;
 }) {
   return (
-    <View class={props.wide ? "gap-1 py-1" : "min-h-9 flex-row items-center gap-2"}>
-      <View class={`flex-row items-center gap-0.5 ${props.wide ? "" : "w-24"}`}>
+    <View class="min-h-9 flex-row items-center gap-2">
+      <View class="flex-row items-center gap-0.5 w-24">
         <Text class="line-clamp-2 shrink text-[13px] leading-4 text-muted-foreground">{props.label}</Text>
         <If when={props.set && props.onReset}>
           <IconButton icon="arrow-back-up" iconSize={12} size={18} label={`Reset ${props.label}`} onPress={() => props.onReset!()} />
@@ -59,7 +57,6 @@ export function NumberField(props: {
   max: number;
   step: number;
   unit?: string;
-  set: boolean;
   onChange: (value: number) => void;
   onFocus?: () => void;
   onBlur?: () => void;
@@ -128,7 +125,6 @@ export function NumberField(props: {
 export function TextInputField(props: {
   label: string;
   value: string;
-  set: boolean;
   multiline?: boolean;
   onChange: (value: string) => void;
 }) {
@@ -197,7 +193,6 @@ export function ListField(props: {
   options: { value: string; label: string; color?: PrintColor }[];
   placeholder?: string;
   searchable?: boolean;
-  set: boolean;
   testID?: string;
   onChange: (value: string) => void;
 }) {
@@ -248,7 +243,6 @@ export function ListField(props: {
 export function ValueInput(props: {
   def: PrintPropDef<never, never>;
   value: PrintValue;
-  set: boolean;
   colors: Record<string, PrintColor>;
   onChange: (value: PrintValue) => void;
   onFocus?: () => void;
@@ -265,7 +259,6 @@ export function ValueInput(props: {
           max={def.max}
           step={def.step}
           unit={def.unit}
-          set={props.set}
           onChange={(v) => props.onChange(v)}
           onFocus={props.onFocus}
           onBlur={props.onBlur}
@@ -286,7 +279,6 @@ export function ValueInput(props: {
           label={def.label}
           value={props.value as string}
           options={def.options.map((o) => ({ value: o.value, label: o.label }))}
-          set={props.set}
           onChange={(v) => props.onChange(v)}
         />
       );
@@ -301,7 +293,6 @@ export function ValueInput(props: {
             ...(def.none ? [{ value: "none", label: def.none }] : []),
             ...Object.entries(props.colors).map(([value, c]) => ({ value, label: c.name, color: c })),
           ]}
-          set={props.set}
           onChange={(v) => props.onChange(v)}
         />
       );
@@ -310,7 +301,6 @@ export function ValueInput(props: {
         <TextInputField
           label={def.label}
           value={props.value as string}
-          set={props.set}
           multiline={Boolean(def.lines)}
           onChange={(v) => props.onChange(v)}
         />
@@ -319,7 +309,7 @@ export function ValueInput(props: {
 }
 
 /** A row that opens something in Selection. */
-export function LinkRow(props: { label: string; set: boolean; onPress: () => void; glide?: Glide }) {
+export function LinkRow(props: { label: string; onPress: () => void; glide?: Glide }) {
   return (
     <Pressable
       accessibilityLabel={props.label}

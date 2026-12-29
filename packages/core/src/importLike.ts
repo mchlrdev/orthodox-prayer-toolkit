@@ -22,7 +22,7 @@ import { labelPrefixEnd } from "./importDecisions.js";
 import type { SourceSegment } from "./importSource.js";
 import { kindAllowsSpeaker } from "./kinds.js";
 import { lookKey } from "./libraryMemory.js";
-import { toRuns } from "./textRuns.js";
+import { inlineFlags } from "./textRuns.js";
 
 // --- Likeness -------------------------------------------------------------
 
@@ -193,15 +193,7 @@ export type HandEdit =
 function noteFlags(draft: ImportDraft, block: DraftBlock, variant: string): boolean[] {
   const content = draftBlockContent(draft, block, variant);
   if (!content) return [];
-  const flags: boolean[] = [];
-  const lines = "lines" in content ? content.lines : [content.text];
-  lines.forEach((line, i) => {
-    if (i > 0) flags.push(false);
-    for (const run of toRuns(line)) {
-      for (let k = 0; k < run.v.length; k++) flags.push(run.t === "note");
-    }
-  });
-  return flags;
+  return inlineFlags("lines" in content ? content.lines : content.text).notes;
 }
 
 function noteEdit(before: ImportDraft, after: ImportDraft, id: string, variant: string): HandEdit | null {

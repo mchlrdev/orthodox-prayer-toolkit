@@ -1,4 +1,3 @@
-/** App settings (AppSettingsModal.tsx). */
 import { computed, effect, signal, Text, untracked, View } from "nsh";
 import { Slider } from "nsh/base";
 import { Files } from "toolkit-native";

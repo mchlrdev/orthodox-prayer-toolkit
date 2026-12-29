@@ -87,10 +87,10 @@ export type EditorTypesetOptions = {
   fonts?: Record<string, EditorVariantFont>;
 };
 
-export const EDITOR_BASE_SIZE = 16;
-export const EDITOR_LINE_HEIGHT = 1.55;
-export const EDITOR_TRACKING = -0.01;
-export const EDITOR_FONT = "Source Serif 4";
+const EDITOR_BASE_SIZE = 16;
+const EDITOR_LINE_HEIGHT = 1.55;
+const EDITOR_TRACKING = -0.01;
+const EDITOR_FONT = "Source Serif 4";
 
 /** The pill (19 px at least) plus its margin; longer labels grow with it. */
 export const editorSpeakerInset = (label: string) => Math.max(19, 12 + Array.from(label).length * 7) + 8;
@@ -132,10 +132,8 @@ export function editorCellStyle(
     pitch: size * (options.lineHeight ?? EDITOR_LINE_HEIGHT),
     lineBox: { mode: "centered" },
     align,
-    // As the editor today, so spaces only ever widen.
     firstFit: true,
     indent: 0,
-    // As the editor today: whole words wrap, no hyphenation.
     hyphenate: false,
     hangingPunctuation: false,
     run: {

@@ -66,17 +66,8 @@ export const windowShim = {
   },
 };
 
-class EventShim {
-  defaultPrevented = false;
-  constructor(readonly type: string) {}
-  preventDefault() {
-    this.defaultPrevented = true;
-  }
-}
-
 const global = globalThis as unknown as Record<string, unknown>;
 global.structuredClone ??= deepClone;
-global.Event ??= EventShim;
 global.window ??= windowShim;
 global.localStorage ??= localStorageMirror;
 global.navigator ??= { platform: platform.os === "macos" ? "MacIntel" : platform.os, userAgent: "" };

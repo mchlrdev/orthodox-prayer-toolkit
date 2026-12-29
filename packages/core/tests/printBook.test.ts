@@ -4,7 +4,6 @@ import {
   DEFAULT_KIND_STYLES,
   DEFAULT_PRINT_FONT,
   SOFT_HYPHEN,
-  parsePrintAnchorKey,
   printAnchorKey,
   typstLangArgs,
   type Prayer,
@@ -105,12 +104,6 @@ describe("buildPrintBook", () => {
       styles: DEFAULT_KIND_STYLES,
     });
     expect(source).toContain("cmyk(0%, 0%, 0%, 100%)");
-  });
-
-  it("round-trips anchor keys", () => {
-    const key = { edge: "e" as const, prayerId: "p-1", blockId: "b3-x", column: 1 };
-    expect(parsePrintAnchorKey(printAnchorKey(key))).toEqual(key);
-    expect(parsePrintAnchorKey("opt-content-end")).toBeNull();
   });
 });
 

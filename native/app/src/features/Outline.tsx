@@ -1,4 +1,3 @@
-/** The Content sidebar (ContentOutline.tsx). */
 import { computed, effect, List, signal, Text, untracked, View } from "nsh";
 import {
   buildPrayerOutline,

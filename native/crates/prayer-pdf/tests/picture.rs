@@ -1,31 +1,15 @@
 //! SVG and PDF pictures: their own size, vector in the PDF, and nothing read
 //! from outside the file.
 
-use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
 
-use prayer_pdf::{Book, Item, Options, PrintInput, print_pdf, vector_size};
-use prayer_typeset::FontStore;
+mod common;
+
+use common::{count, fonts, manifest, fixture_text};
+use prayer_pdf::{Book, Item, PrintInput, print_pdf, vector_size};
 use serde_json::{Value, json};
 
-fn manifest() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-}
-
-fn fonts() -> Arc<FontStore> {
-    static FONTS: OnceLock<Arc<FontStore>> = OnceLock::new();
-    FONTS
-        .get_or_init(|| {
-            let mut store = FontStore::new();
-            store.add_dir(manifest().join("../../../packages/typeset/fonts"));
-            Arc::new(store)
-        })
-        .clone()
-}
-
 fn fixture() -> Value {
-    let path = manifest().join("tests/fixtures/ostergebete.print.json");
-    serde_json::from_str(&std::fs::read_to_string(path).expect("fixture")).expect("json")
+    serde_json::from_str(&fixture_text()).expect("json")
 }
 
 fn data_url(mime: &str, bytes: &[u8]) -> String {
@@ -86,12 +70,6 @@ fn picture(book: &mut Book) -> (f32, f32) {
     panic!("no picture")
 }
 
-fn count(pdf: &[u8], what: &str) -> usize {
-    pdf.windows(what.len())
-        .filter(|w| *w == what.as_bytes())
-        .count()
-}
-
 #[test]
 fn an_svg_takes_its_size_and_stays_vector() {
     let data = svg(DRAWING);
@@ -100,7 +78,7 @@ fn an_svg_takes_its_size_and_stays_vector() {
     let mut book = book(input);
     assert!(book.unread().is_empty());
     assert_eq!(picture(&mut book), (100.0, 50.0));
-    let printed = book.pdf(&Options::default()).expect("pdf");
+    let printed = book.pdf().expect("pdf");
     assert!(printed.problems.is_empty(), "{:?}", printed.problems);
     // Drawn, not as a bitmap.
     assert_eq!(count(&printed.pdf, "/Subtype/Image"), 0);
@@ -110,8 +88,7 @@ fn an_svg_takes_its_size_and_stays_vector() {
 fn a_pdf_takes_its_page_size_and_is_embedded() {
     let page = print_pdf(
         &serde_json::from_value(fixture()).expect("input"),
-        fonts(),
-        &Options::default(),
+        fonts()
     )
     .expect("a PDF to show");
     let data = data_url("application/pdf", &page.pdf);
@@ -120,7 +97,7 @@ fn a_pdf_takes_its_page_size_and_is_embedded() {
     let mut book = book(with_picture(&data));
     let (w, h) = picture(&mut book);
     assert!((h / w - height / width).abs() < 0.001);
-    let printed = book.pdf(&Options::default()).expect("pdf");
+    let printed = book.pdf().expect("pdf");
     assert!(printed.problems.is_empty(), "{:?}", printed.problems);
     assert!(count(&printed.pdf, "/Subtype/Form") > 0);
 }
@@ -157,7 +134,7 @@ fn an_inline_bitmap_in_an_svg_is_drawn() {
     let png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
     let body = format!(r#"<image href="{png}" width="50" height="50"/>"#);
     let printed = book(with_picture(&svg(&body)))
-        .pdf(&Options::default())
+        .pdf()
         .expect("pdf");
     assert!(
         count(&printed.pdf, "/Subtype/Image") > 0,
@@ -176,7 +153,7 @@ fn an_svg_reads_nothing_from_outside() {
         secret.display()
     );
     let printed = book(with_picture(&svg(&body)))
-        .pdf(&Options::default())
+        .pdf()
         .expect("pdf");
     assert_eq!(count(&printed.pdf, "/Subtype/Image"), 0);
     assert_eq!(count(&printed.pdf, "/Subtype/Form"), 0);

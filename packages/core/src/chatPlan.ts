@@ -269,12 +269,12 @@ const STOP = new Set(
 
 export const withoutQuotes = (instruction: string): string => readQuotes(instruction).outside;
 
-/** What the instruction names as words of the text: its quotes, else brackets that are no side remark to "this" or to a number. */
 /** A quote without a "…" or ":" that only trails it; one made of nothing else stays. */
 export function bare(quote: string): string {
   return quote.replace(/\s*(…|\.\.\.)\s*$/u, "").replace(/(?<=\p{L}):$/u, "").trim() || quote.trim();
 }
 
+/** What the instruction names as words of the text: its quotes, else brackets that are no side remark to "this" or to a number. */
 export function namedText(instruction: string): string[] {
   const quotes = readQuotes(instruction).quotes;
   const outside = withoutQuotes(instruction);

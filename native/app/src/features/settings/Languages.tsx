@@ -1,4 +1,3 @@
-/** Prayer settings → Languages (LanguagesPanel.tsx). */
 import { signal, Text, View } from "nsh";
 import type { Prayer, VariantMeta } from "@orthodox-prayer-toolkit/core";
 import { patchVariantMeta } from "@orthodox-prayer-toolkit/editor/prayerEdit/variantMeta";
@@ -160,7 +159,6 @@ export function Languages(props: { prayer: Prayer }) {
             library={library()}
             taken={props.prayer.variants}
             onChange={(value) => chosen.set(value)}
-            onDone={() => {}}
           />
           <TitleField size="xs" value={title()} onChange={(v) => title.set(v)} onSubmit={add} />
           <View class="flex-row gap-2">

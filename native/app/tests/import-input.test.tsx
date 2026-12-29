@@ -6,7 +6,7 @@
  */
 import { describe, expect, open, test, type App } from "nsh/test";
 import { mkdir, readFile, unlink, writeFile } from "fs/promises";
-import { APP, fill, openExamples, scratchDir } from "./helpers";
+import { APP, fill, openExamples, scratchDir, chooseImport, submitImport } from "./helpers";
 
 const run = process.env.PRAYER_TOOLKIT_REAL_INPUT === "fake-model" ? test : test.skip;
 const GATE = `${APP}/target/fake-model/helpers/go`;
@@ -47,8 +47,7 @@ type Action = "typed" | "pasted" | "dropped" | "scanDropped" | "slowDropped" | "
 
 const drop = (app: App, path: string) => app.dropFiles("id:import-drop", [url(path)]);
 const submit = async (app: App) => {
-  await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-  await app.press("id:import-submit");
+  await submitImport(app);
 };
 
 const STEPS: Step[] = [
@@ -73,7 +72,7 @@ const STEPS: Step[] = [
       await submit(app);
     },
     done: (app) => !app.shows("id:import-text"),
-    relanguaged: (app) => field(app) === `${PAGE}/held`,
+    relanguaged: (app) => field(app) === `${PAGE}/held` && app.enabled("id:import-submit"),
     actions: ["typed", "pasted", "dropped", "scanDropped", "slowDropped", "address", "language", "closed"],
   },
   {
@@ -123,7 +122,10 @@ const ACTIONS: Record<Action, { act: (app: App, f: Files) => Promise<void>; stan
   },
   address: {
     act: (app) => fill(app, "id:import-text", `${PAGE}/page.html`),
-    stands: (app) => expect(field(app)).toBe(`${PAGE}/page.html`),
+    stands: (app) => {
+      expect(field(app)).toBe(`${PAGE}/page.html`);
+      expect(app.enabled("id:import-submit")).toBe(true);
+    },
   },
   removed: {
     // While it is recognised, Cancel stops it and the scan stays.
@@ -155,8 +157,7 @@ describe("name and Source after a fetched scan", () => {
     await mkdir(prayer.replace("/gebet.json", ""), { recursive: true });
     await writeFile(prayer, JSON.stringify({ id: "gebet", variants: [], structure: [] }));
     const { app } = await openExamples(open);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.waitFor("id:import-submit");
 
     const fetched = async () => {
@@ -208,8 +209,7 @@ describe("name and Source after a fetched scan", () => {
 describe("the input wins: beside the model", () => {
   const unsure = (app: App) => app.texts("id:import-workspace").join(" ").split("Verse?").length - 1;
   const begin = async (app: App, text: string) => {
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     if (app.shows("text:Discard")) await app.press("id:confirm");
     await app.type("id:import-text", text);
     await submit(app);
@@ -254,14 +254,12 @@ for (const adding of [false, true]) {
         const dialog = async () => {
           if (adding) await app.press("id:add-language");
           else {
-            await app.press("role:button[Library menu]");
-            await app.press("text:Import…");
+            await chooseImport(app);
           }
           await app.waitFor("id:import-submit");
         };
         if (adding) {
-          await app.press("role:button[Library menu]");
-          await app.press("text:Import…");
+          await chooseImport(app);
           await app.type("id:import-text", "Eins.\n\nZwei.");
           await submit(app);
           await app.waitFor("id:add-language", { timeout: 20_000 });

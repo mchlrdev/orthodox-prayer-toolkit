@@ -15,12 +15,9 @@ let app: Awaited<ReturnType<typeof startSession>>;
 beforeEach(() => vi.resetModules());
 afterEach(() => app.unmount());
 
-const start = (files: Record<string, string>, change?: (toolkit: Parameters<NonNullable<Parameters<typeof startSession>[1]>>[0]) => void) =>
-  startSession(files, change);
-
 describe("one file that cannot be read", () => {
   it("is marked, and the scan ends", async () => {
-    app = await start({ "a.json": prayerFileText(a), "locked.json": "x" }, (toolkit) => {
+    app = await startSession({ "a.json": prayerFileText(a), "locked.json": "x" }, (toolkit) => {
       const read = toolkit.api.readTexts;
       toolkit.api.readTexts = async (root, paths) => read(root, paths.filter((p) => p !== "locked.json"));
     });
@@ -39,7 +36,7 @@ describe("a Kind rename over files whose Kinds are unknown", () => {
   };
 
   it("is refused and names them", async () => {
-    app = await start(files, locked);
+    app = await startSession(files, locked);
     await app.open("b.json");
     app.notices.length = 0;
     await act(async () => app.session.requestKindRename("hymn", "chant"));
@@ -52,7 +49,7 @@ describe("a Kind rename over files whose Kinds are unknown", () => {
 
   it("that could not rewrite every Prayer is partly done", async () => {
     const other = { ...own, id: "c" };
-    app = await start({ "b.json": prayerFileText(own), "c.json": prayerFileText(other) });
+    app = await startSession({ "b.json": prayerFileText(own), "c.json": prayerFileText(other) });
     await act(async () => app.session.requestKindRename("hymn", "chant"));
     app.toolkit.failWrites.add("c.json");
     app.notices.length = 0;
@@ -66,7 +63,7 @@ describe("a Kind rename and library files changed outside", () => {
   const b = prayerFileText(own);
 
   it("writes no Prayer before it has seen that the styles changed, and works the next time", async () => {
-    app = await start({ "b.json": b, [STYLES_PATH]: STYLES });
+    app = await startSession({ "b.json": b, [STYLES_PATH]: STYLES });
     const theirs = JSON.stringify({ hymn: { color: "accent" } });
     app.toolkit.files[STYLES_PATH] = theirs;
     await act(async () => void (await app.session.requestKindRename("hymn", "chant")));
@@ -79,7 +76,7 @@ describe("a Kind rename and library files changed outside", () => {
   });
 
   it("that stopped half-way can be finished", async () => {
-    app = await start({ "b.json": b, "c.json": prayerFileText({ ...own, id: "c" }) });
+    app = await startSession({ "b.json": b, "c.json": prayerFileText({ ...own, id: "c" }) });
     await act(async () => void (await app.session.requestKindRename("hymn", "chant")));
     app.toolkit.failWrites.add("c.json");
     await act(async () => void (await app.session.confirmKindRename()));
@@ -99,14 +96,14 @@ describe("one folder that cannot be read", () => {
   };
 
   it("is said once, and no style is called unused", async () => {
-    app = await start(files, locked);
+    app = await startSession(files, locked);
     expect(app.session.library!.entries.map((e) => e.path)).toEqual(["a.json"]);
     expect(app.notices.map((n) => n.message)).toEqual(["The folder “locked” cannot be read."]);
     expect(app.session.unusedStyleKeys).toEqual([]);
   });
 
   it("that is the Library itself goes by its name", async () => {
-    app = await start(files, (toolkit) => {
+    app = await startSession(files, (toolkit) => {
       const list = toolkit.api.listJsonFiles;
       toolkit.api.listJsonFiles = async (root) => [...(await list(root)), "./"];
     });
@@ -114,7 +111,7 @@ describe("one folder that cannot be read", () => {
   });
 
   it("no Kind is renamed across a Library that is not whole", async () => {
-    app = await start({ ...files, "b.json": prayerFileText(own) }, locked);
+    app = await startSession({ ...files, "b.json": prayerFileText(own) }, locked);
     await app.open("b.json");
     app.notices.length = 0;
     await act(async () => app.session.requestKindRename("hymn", "chant"));
@@ -126,8 +123,8 @@ describe("one folder that cannot be read", () => {
 describe("a folder that cannot be read since the update was asked", () => {
   it("stops the format update before anything is written", async () => {
     const old = JSON.stringify({ ...own, kinds: undefined, formatVersion: undefined });
-    app = await start({ "b.json": old });
-    expect(app.session.migrationStatus).not.toBeNull();
+    app = await startSession({ "b.json": old });
+    expect(app.session.migrationStatus.pending).toBe(true);
     const list = app.toolkit.api.listJsonFiles;
     app.toolkit.api.listJsonFiles = async (root) => [...(await list(root)), "locked/"];
     app.notices.length = 0;
@@ -139,7 +136,7 @@ describe("a folder that cannot be read since the update was asked", () => {
 
 describe("a Kind removed only in an unsaved draft", () => {
   async function removed() {
-    app = await start({ "b.json": prayerFileText(own), "a.json": prayerFileText(a), [STYLES_PATH]: STYLES });
+    app = await startSession({ "b.json": prayerFileText(own), "a.json": prayerFileText(a), [STYLES_PATH]: STYLES });
     await app.open("b.json");
     await act(async () => app.session.updateDraft({ ...own, structure: [{ ...own.structure[0]!, kind: "verse" }], kinds: [] }));
   }

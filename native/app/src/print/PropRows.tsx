@@ -107,7 +107,6 @@ export function PropRows(props: {
               <ValueInput
                 def={def}
                 value={props.values[def.key]!}
-                set={set()}
                 colors={props.colors}
                 onChange={(v) => props.onChange(def.key, v)}
                 onFocus={guided ? () => trimGuides.set(true) : undefined}

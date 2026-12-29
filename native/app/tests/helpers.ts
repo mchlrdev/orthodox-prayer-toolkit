@@ -40,12 +40,6 @@ export function frames(app: App): { id: string; x: number; y: number; width: num
   return out;
 }
 
-export const describeFrames = (app: App, limit = 30): string =>
-  frames(app)
-    .slice(0, limit)
-    .map((f) => `${f.id}${f.hidden ? " (hidden)" : ""} ${Math.round(f.x)},${Math.round(f.y)} ${Math.round(f.width)}x${Math.round(f.height)}`)
-    .join("\n");
-
 /** Start the app, dismiss What's new, open a fresh copy of the examples. */
 export async function openExamples(
   open: (entry: string, options: object) => Promise<App>,
@@ -131,4 +125,30 @@ export async function fill(app: App, selector: string, text: string): Promise<vo
 export async function otherLanguage(app: App): Promise<void> {
   await app.type("label:Search Language", "zz");
   await app.press("text:Other language…");
+}
+
+/** Every file under `src/`, as a path relative to it. */
+export async function sources(dir = ""): Promise<string[]> {
+  const entries = await readdir(`${APP}/src/${dir}`, { withFileTypes: true });
+  return (await Promise.all(entries.map((e) => (e.isDirectory() ? sources(`${dir}${e.name}/`) : [`${dir}${e.name}`])))).flat();
+}
+
+/** Settings of an app that knows the Library at `path`; What's new was seen. */
+export const recentStorage = (path: string, colorScheme?: string): Record<string, string> => ({
+  "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
+  ...(colorScheme ? { "orthodox-prayer-toolkit.appearance-prefs": JSON.stringify({ colorScheme }) } : {}),
+  "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path, lastOpened: 1 }]),
+  "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([path]),
+});
+
+/** "Import…" in the Library menu. */
+export async function chooseImport(app: App): Promise<void> {
+  await app.press("role:button[Library menu]");
+  await app.press("text:Import…");
+}
+
+/** Presses Import once it can be pressed. */
+export async function submitImport(app: App): Promise<void> {
+  await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
+  await app.press("id:import-submit");
 }

@@ -5,18 +5,16 @@
  */
 import { describe, expect, open, test, type App } from "nsh/test";
 import { readFile } from "fs/promises";
-import { APP, copyLibrary, fill, frames, openExamples } from "./helpers";
+import { APP, copyLibrary, fill, frames, openExamples, recentStorage, chooseImport, submitImport } from "./helpers";
 
 const run = process.env.PRAYER_TOOLKIT_REAL_INPUT === "scan" ? test : test.skip;
 const SCAN = `${APP}/../../packages/app/tests/fixtures/scans/troparion-tilted.jpg`;
 const open2 = async (app: App) => {
-  await app.press("role:button[Library menu]");
-  await app.press("text:Import…");
+  await chooseImport(app);
   await app.waitFor("id:import-text");
   await app.dropFiles("id:import-drop", [`file://${encodeURI(SCAN)}`]);
   await app.waitFor("id:scan-panel", { timeout: 20_000 });
-  await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-  await app.press("id:import-submit");
+  await submitImport(app);
   await app.waitFor("id:import-workspace", { timeout: 90_000 });
   await app.wait(1000);
 };
@@ -27,8 +25,7 @@ const addScan = async (app: App) => {
   await app.dropFiles("id:import-drop", [`file://${encodeURI(SCAN)}`]);
   await app.waitFor("id:scan-panel", { timeout: 20_000 });
   // English is offered first, and its own pack reads the page.
-  await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-  await app.press("id:import-submit");
+  await submitImport(app);
   await app.waitUntil(() => !app.shows("id:import-text"), { timeout: 90_000 });
   await app.wait(1000);
 };
@@ -84,11 +81,7 @@ describe("scans", () => {
         width: 1280,
         height: 840,
         platform: "macos",
-        storage: {
-          "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-          "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-          "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-        },
+        storage: recentStorage(dir),
       });
       await app.waitFor(`text:${dir.split("/").at(-1)}`, { timeout: 15_000 });
       await app.press(`text:${dir.split("/").at(-1)}`);
@@ -131,14 +124,7 @@ describe("scans", () => {
     "a photographed page becomes a draft with its picture, and a Prayer",
     async () => {
       const { app, dir } = await openExamples(open);
-      await app.press("role:button[Library menu]");
-      await app.press("text:Import…");
-      await app.waitFor("id:import-text");
-      await app.dropFiles("id:import-drop", [`file://${encodeURI(SCAN)}`]);
-      await app.waitFor("id:scan-panel", { timeout: 20_000 });
-      await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-      await app.press("id:import-submit");
-      await app.waitFor("id:import-workspace", { timeout: 90_000 });
+      await open2(app);
       await app.wait(1000);
       // The picture with a box for each paragraph, and the words in doubt counted.
       const boxes = frames(app).filter((f) => f.id.startsWith("pdf-segment:"));

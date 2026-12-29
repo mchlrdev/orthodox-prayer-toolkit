@@ -5,8 +5,8 @@
  * that was open comes back with what was typed.
  */
 import { describe, expect, open, test, type App, type LayoutTreeNode } from "nsh/test";
-import { readdir, readFile, unlink, writeFile } from "fs/promises";
-import { APP, cells, openExamples, openPrayer } from "./helpers";
+import { readFile, unlink, writeFile } from "fs/promises";
+import { APP, cells, openExamples, openPrayer, sources, submitImport } from "./helpers";
 import { crashed, start } from "./recovery-helpers";
 
 type Open = (entry: string, options: object) => Promise<App>;
@@ -54,8 +54,7 @@ async function unsaved(app: App): Promise<void> {
 async function draft(app: App): Promise<void> {
   await menu(app, "Import…");
   await app.type("id:import-text", "TROPARION\n\nTon 4\n\nEin Lied.");
-  await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-  await app.press("id:import-submit");
+  await submitImport(app);
   await app.waitFor("id:import-workspace", { timeout: 20_000 });
   await app.wait(300);
 }
@@ -159,8 +158,6 @@ const DIALOGS: Dialog[] = [
 describe("no dialog over a dialog", () => {
   test("every dialog is a ui/Modal, so that it takes its turn", async () => {
     const own: string[] = [];
-    const sources = async (dir: string): Promise<string[]> =>
-      (await Promise.all((await readdir(`${APP}/src/${dir}`, { withFileTypes: true })).map((e) => (e.isDirectory() ? sources(`${dir}${e.name}/`) : [`${dir}${e.name}`])))).flat();
     for (const path of await sources("")) {
       if (!path.endsWith(".tsx") || path === "ui/Modal.tsx") continue;
       if (/<(Alert)?Dialog\b|<Sheet\b|AlertDialog\.show/.test(await readFile(`${APP}/src/${path}`, "utf8"))) own.push(path);
@@ -170,8 +167,6 @@ describe("no dialog over a dialog", () => {
 
   test("a dialog's shortcuts come from ui/Modal, so that one out of sight hears no key", async () => {
     const bound: string[] = [];
-    const sources = async (dir: string): Promise<string[]> =>
-      (await Promise.all((await readdir(`${APP}/src/${dir}`, { withFileTypes: true })).map((e) => (e.isDirectory() ? sources(`${dir}${e.name}/`) : [`${dir}${e.name}`])))).flat();
     for (const path of await sources("")) {
       if (!path.endsWith(".tsx") || path === "ui/Modal.tsx") continue;
       const text = await readFile(`${APP}/src/${path}`, "utf8");

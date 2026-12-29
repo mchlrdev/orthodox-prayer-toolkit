@@ -1,7 +1,7 @@
 /** Run like perf-print.test.tsx, on its own so that marks never interleave. */
 import { expect, open, test, type App } from "nsh/test";
 import { mkdir, readFile, readdir, rmdir, unlink, writeFile } from "fs/promises";
-import { APP, frames, scratchDir } from "./helpers";
+import { APP, frames, scratchDir, recentStorage } from "./helpers";
 
 const run = process.env.PRAYER_EDITOR_TIMING ? test : test.skip;
 
@@ -40,11 +40,7 @@ for (const count of [500, 2000]) run(`perf Library of ${count}`, async () => {
     await makeLibrary(dir, count);
     const app = opened = await open("./PerfLibraryApp.tsx", {
       width: 1280, height: 840, colorScheme: "light",
-      storage: {
-        "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-        "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-        "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-      },
+      storage: recentStorage(dir),
     });
     const ready = (name: string) => app.waitUntil(() => app.storage()[`perf-${name}`] === "done", { timeout: 30000 });
     await ready("all-read");

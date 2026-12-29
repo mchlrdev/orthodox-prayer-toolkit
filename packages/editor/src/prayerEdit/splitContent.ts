@@ -4,16 +4,7 @@ import {
   splitInline,
   type InlineContent,
 } from "@orthodox-prayer-toolkit/core";
-import { mapOffsetToLine } from "./lines";
-
-function asLines(
-  content: InlineContent | InlineContent[],
-): InlineContent[] {
-  if (typeof content === "string" || isRunArray(content)) {
-    return [content];
-  }
-  return content;
-}
+import { asLines, mapOffsetToLine } from "./lines";
 
 /**
  * Split serialized editor content at plain-text offsets.

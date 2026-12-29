@@ -160,11 +160,6 @@ function contentFor(kind: string, given: Content): InlineContent | InlineContent
   return plainText(text).trim().length > 0 ? text : null;
 }
 
-/** Put content into a cell; an empty one drops the translation. */
-function setCell(prayer: Prayer, block: Block, ref: VariantMeta, value: InlineContent | InlineContent[] | null): Prayer {
-  return applyCommittedContent(prayer, block.id, ref, value);
-}
-
 function freshId(prayer: Prayer, wanted: string | undefined): string {
   const taken = new Set(prayer.structure.map((b) => b.id));
   if (wanted !== undefined) {
@@ -236,8 +231,8 @@ function splitBlockAt(prayer: Prayer, op: Extract<EditOp, { op: "split_block" }>
     }
     const tr = block.translations.find((t) => t.lang === ref.lang && t.variant === ref.variant);
     const parts = splitEditorContent(translationEditorContent(block.kind, tr), offset, offset, lineMode);
-    next = setCell(next, block, ref, trimEdge(parts.before, lineMode, "end"));
-    next = setCell(next, next.structure[index + 1]!, ref, trimEdge(parts.after, lineMode, "start"));
+    next = applyCommittedContent(next, block.id, ref, trimEdge(parts.before, lineMode, "end"));
+    next = applyCommittedContent(next, next.structure[index + 1]!.id, ref, trimEdge(parts.after, lineMode, "start"));
   }
   return next;
 }
@@ -258,7 +253,7 @@ function mergeWithNext(prayer: Prayer, op: Extract<EditOp, { op: "merge_blocks" 
       const tr = next.structure[index]!.translations.find((t) => t.lang === ref.lang && t.variant === ref.variant);
       const runs = toRuns(translationEditorContent(upper.kind, tr) as InlineContent);
       const separator = { t: "text" as const, v: op.separator ?? " " };
-      next = setCell(next, upper, ref, packInline([...runs, separator]));
+      next = applyCommittedContent(next, upper.id, ref, packInline([...runs, separator]));
     }
   }
   const merged = mergeBlocks(next, index, "upper", prayer.variants[0]!, op.separator === undefined);
@@ -281,13 +276,13 @@ function setNote(prayer: Prayer, op: Extract<EditOp, { op: "set_note" }>): Praye
   const mark = op.remove ? unmarkRange : markRangeAsNote;
   const tr = block.translations.find((t) => t.lang === ref.lang && t.variant === ref.variant);
   const current = translationEditorContent(block.kind, tr);
-  if (!usesLines(block.kind)) return setCell(prayer, block, ref, mark(current as InlineContent, start, end));
+  if (!usesLines(block.kind)) return applyCommittedContent(prayer, block.id, ref, mark(current as InlineContent, start, end));
   const lines = [...(current as InlineContent[])];
   const from = mapOffsetToLine(lines, start);
   const to = mapOffsetToLine(lines, end);
   if (from.lineIndex !== to.lineIndex) throw new ToolError("A note cannot run over several verse lines");
   lines[from.lineIndex] = mark(lines[from.lineIndex]!, from.local, to.local);
-  return setCell(prayer, block, ref, lines);
+  return applyCommittedContent(prayer, block.id, ref, lines);
 }
 
 function setDetails(prayer: Prayer, op: Extract<EditOp, { op: "set_details" }>): Prayer {
@@ -358,7 +353,7 @@ export function applyOp(prayer: Prayer, op: EditOp): Prayer {
         const tr = block.translations.find((t) => t.lang === ref.lang && t.variant === ref.variant);
         content = keepNotes(tr && translationEditorContent(block.kind, tr), content);
       }
-      return setCell(prayer, block, ref, content);
+      return applyCommittedContent(prayer, block.id, ref, content);
     }
     case "set_kind":
       return applyBlockEdits(prayer, [{ block: op.block, kind: op.kind }]);
@@ -372,7 +367,7 @@ export function applyOp(prayer: Prayer, op: EditOp): Prayer {
       if (op.speaker !== undefined) next = applyBlockEdits(next, [{ block: id, speaker: op.speaker }]);
       for (const tr of op.translations ?? []) {
         const block = next.structure[index]!;
-        next = setCell(next, block, findVariant(prayer, tr.variant), contentFor(block.kind, tr));
+        next = applyCommittedContent(next, block.id, findVariant(prayer, tr.variant), contentFor(block.kind, tr));
       }
       return next;
     }

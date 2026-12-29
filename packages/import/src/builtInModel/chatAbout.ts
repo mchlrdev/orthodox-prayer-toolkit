@@ -4,6 +4,7 @@
  * belongs to one Library and one import session (`useChat` starts another), and
  * a draft never gives an id out twice (`useImportDraft`).
  */
+import { plainText } from "@orthodox-prayer-toolkit/core";
 import type { Block, ChatAction, ChatPlan, ChatTurn } from "@orthodox-prayer-toolkit/core";
 import type { ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
 import type { DraftStep } from "../importDraft/useImportDraft";
@@ -42,14 +43,8 @@ export type ChatRecord = {
 
 /** A Prayer Block's words in every language, whichever is shown. */
 export function wordingOf(block: Block): string {
-  const plain = (content: unknown): string =>
-    typeof content === "string"
-      ? content
-      : Array.isArray(content)
-        ? content.map((run) => (run as { v: string }).v).join("")
-        : "";
   return block.translations
-    .map((t) => `${t.lang}/${t.variant}:${"lines" in t && t.lines ? t.lines.map(plain).join("\n") : plain(t.text)}`)
+    .map((t) => `${t.lang}/${t.variant}:${t.lines ? t.lines.map((l) => plainText(l)).join("\n") : plainText(t.text ?? "")}`)
     .sort()
     .join("\n");
 }

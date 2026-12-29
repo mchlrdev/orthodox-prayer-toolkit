@@ -10,7 +10,7 @@
  */
 import { expect, open, test, type App } from "nsh/test";
 import { mkdir, readFile, readdir, writeFile } from "fs/promises";
-import { APP, cells, copyLibrary, fill, onDisk, openPrayer, pressCell, prayerOnDisk } from "./helpers";
+import { APP, cells, copyLibrary, fill, onDisk, openPrayer, pressCell, prayerOnDisk, recentStorage, chooseImport, submitImport } from "./helpers";
 
 const [, half, what] = /^crash-(type|again|restore)-(prayer|import|narrow)$/.exec(process.env.PRAYER_TOOLKIT_REAL_INPUT ?? "") ?? [];
 const WORK = `${APP}/target/recovery-test/crash-${what}`;
@@ -24,11 +24,7 @@ async function launch(dir: string): Promise<App> {
   const app = await open("../App.tsx", {
     width: 1280,
     height: 840,
-    storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-      "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-    },
+    storage: recentStorage(dir),
   });
   await app.press("text:examples");
   await app.waitFor("id:prayer:ostergebete", { timeout: 15_000 });
@@ -130,12 +126,10 @@ typing(`type and be killed: ${what}`, async () => {
     await app.waitFor("id:prayer-text");
     await app.wait(500);
   } else {
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.waitFor("id:import-text");
     await app.type("id:import-text", "PROBE\n\nHerr, erbarme dich.\n\nAmen.");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 20_000 });
     await app.wait(800);
   }

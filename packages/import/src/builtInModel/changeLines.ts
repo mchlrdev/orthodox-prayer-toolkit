@@ -54,14 +54,11 @@ export function changeSummary(
 ): string {
   const parts: string[] = [];
   // Counted with their noun: a bare "2" reads like the block of that number.
-  const blocks = (list: readonly DraftChange[]) => {
-    const n = new Set(list.map((c) => c.block)).size;
-    return `${n} ${n === 1 ? "block" : "blocks"}`;
-  };
   const count = (list: readonly DraftChange[], one: string, many: string) => {
     const n = new Set(list.map((c) => c.block)).size;
     return `${n} ${n === 1 ? one : many}`;
   };
+  const blocks = (list: readonly DraftChange[]) => count(list, "block", "blocks");
   const of = <W extends DraftChange["what"]>(what: W) =>
     changes.filter((c): c is Extract<DraftChange, { what: W }> => c.what === what);
   const excluded = of("excluded");

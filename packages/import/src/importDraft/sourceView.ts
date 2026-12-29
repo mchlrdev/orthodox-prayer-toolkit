@@ -65,15 +65,13 @@ export function groupLetters(draft: ImportDraft): Map<string, string> {
   return out;
 }
 
-export type SourcePart = SegmentInfo;
-
 /** The Source text a block points at, per segment (first Variant with text, or the given one). */
 export function sourceParts(
   block: DraftBlock,
   segments: ReadonlyMap<string, SegmentInfo>,
   /** Only this Variant's text (none when the block lacks it). */
   variantKey?: string,
-): SourcePart[] {
+): SegmentInfo[] {
   const spans: DraftSpan[] =
     (variantKey !== undefined
       ? block.content[variantKey]

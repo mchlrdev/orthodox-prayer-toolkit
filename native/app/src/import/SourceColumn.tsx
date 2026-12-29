@@ -25,8 +25,7 @@ import {
   segmentIndex,
   sourceParts,
   type SegmentInfo,
-  type SourcePart,
-} from "@orthodox-prayer-toolkit/import/importDraft/sourceView";
+  } from "@orthodox-prayer-toolkit/import/importDraft/sourceView";
 import {
   pairItems,
   pairOps,
@@ -144,7 +143,7 @@ function lookClass(look: SegmentInfo["look"], bodySize: number | null): string {
 }
 
 /** Segment text with its marks (inline runs that look different). */
-function MarkedText(props: { part: SourcePart; class: string }) {
+function MarkedText(props: { part: SegmentInfo; class: string }) {
   const pieces = () => markedPieces(props.part.text, props.part.marks);
   return (
     <Text class={props.class}>
@@ -169,7 +168,7 @@ function MarkedText(props: { part: SourcePart; class: string }) {
 }
 
 function SourceRow(props: {
-  part: SourcePart;
+  part: SegmentInfo;
   bodySize: number | null;
   peer?: boolean;
   other?: boolean;

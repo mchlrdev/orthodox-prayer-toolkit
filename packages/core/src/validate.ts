@@ -1,14 +1,15 @@
 import type { ErrorObject } from "ajv";
-import { PRAYER_ID_PATTERN, prayerIdProblem } from "./library.js";
+import { prayerIdProblem } from "./library.js";
 import { validate as validateSchema } from "./generated/prayerSchemaValidator.js";
 import {
   CURRENT_FORMAT_VERSION,
   isKindPreset,
+  type InlineContent,
   type Prayer,
   type ValidationError,
   type ValidationResult,
 } from "./types.js";
-import { isInlineContent, normalizeRuns, toRuns } from "./textRuns.js";
+import { normalizeRuns, toRuns } from "./textRuns.js";
 import { normalizePrayerVariants } from "./resolveDir.js";
 import { presetSpeakerName, speakerDisplayLabel } from "./speakers.js";
 import { kindAllowsSpeaker } from "./kinds.js";
@@ -32,14 +33,10 @@ function formatAjvError(error: ErrorObject): ValidationError {
 }
 
 function checkInline(
-  value: unknown,
+  value: InlineContent,
   path: string,
   errors: ValidationError[],
 ): void {
-  if (!isInlineContent(value)) {
-    errors.push({ path, message: "Invalid inline content" });
-    return;
-  }
   if (typeof value === "string") return;
   const normalized = normalizeRuns(toRuns(value));
   if (normalized.length === 0) {
@@ -59,10 +56,8 @@ function semanticChecks(prayer: Prayer): ValidationError[] {
   const errors: ValidationError[] = [];
 
   // The schema pattern covers the characters; this adds Windows' reserved names.
-  if (typeof prayer.id === "string" && PRAYER_ID_PATTERN.test(prayer.id)) {
-    const problem = prayerIdProblem(prayer.id);
-    if (problem) errors.push({ path: "/id", message: problem });
-  }
+  const problem = prayerIdProblem(prayer.id);
+  if (problem) errors.push({ path: "/id", message: problem });
 
   const declared = new Set<string>();
   for (const [i, def] of (prayer.kinds ?? []).entries()) {
@@ -129,7 +124,7 @@ function semanticChecks(prayer: Prayer): ValidationError[] {
         });
       }
       if (hasText) {
-        checkInline(tr.text, `/structure/${i}/translations/${j}/text`, errors);
+        checkInline(tr.text!, `/structure/${i}/translations/${j}/text`, errors);
       }
       if (hasLines) {
         for (const [k, line] of tr.lines!.entries()) {
@@ -168,7 +163,6 @@ function titleWarnings(prayer: Prayer): ValidationError[] {
 function speakerWarnings(prayer: Prayer): ValidationError[] {
   const warnings: ValidationError[] = [];
   const used = new Set<string>();
-  const warned = new Set<string>();
   for (const block of prayer.structure) {
     if (block.speaker === undefined) continue;
     used.add(block.speaker);
@@ -176,8 +170,6 @@ function speakerWarnings(prayer: Prayer): ValidationError[] {
   if (used.size === 0) return warnings;
   for (const [i, v] of prayer.variants.entries()) {
     for (const id of used) {
-      const key = `${i}::${id}`;
-      if (warned.has(key)) continue;
       const hasTranslation = prayer.structure.some(
         (b) =>
           b.speaker === id &&
@@ -187,7 +179,6 @@ function speakerWarnings(prayer: Prayer): ValidationError[] {
       );
       // A built-in speaker has its name in the languages that have a list.
       if (!hasTranslation || v.speakers?.[id]?.name || presetSpeakerName(id, v.lang)) continue;
-      warned.add(key);
       warnings.push({
         path: `/variants/${i}/speakers/${id}`,
         message: `Speaker “${speakerDisplayLabel(id)}” has no name in ${v.lang} / ${v.variant}`,

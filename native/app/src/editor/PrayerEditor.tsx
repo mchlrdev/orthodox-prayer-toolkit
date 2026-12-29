@@ -16,7 +16,6 @@ const timing = !!process.env.PRAYER_EDITOR_TIMING;
 
 export type { PrayerSurfaceHandle } from "./wiring";
 
-/** What today's editor does beyond the first contract. */
 export type PrayerSurfaceExtras = {
   onSpillToNext?: WiringEvents["onSpillToNext"];
   onSpeakerClick?: (e: { blockId: string; rect: Rect }) => void;

@@ -44,15 +44,15 @@ export function printTextLeft(g: PrintLayoutGeometry, page: number): number {
   return page % 2 === 0 ? g.marginInside : g.marginOutside;
 }
 
+/** Text size and line pitch (pt) a cell is set in. */
+export type PrintLineMetrics = { baseSize: number; linePitch: number };
+
 /**
  * Block cells from the engine's anchors. The start marker gives the top of
  * the first line; the end marker the last baseline, so a descent (0.3em) is
  * added. A cell over a page break gets one rect per page; with the engine's
  * `pages`, each rect also gets the number of lines Typst set in it.
  */
-/** Text size and line pitch (pt) a cell is set in. */
-export type PrintLineMetrics = { baseSize: number; linePitch: number };
-
 export function printCells(
   anchors: PrintAnchor[],
   g: PrintLayoutGeometry,

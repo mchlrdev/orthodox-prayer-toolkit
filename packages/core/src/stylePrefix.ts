@@ -15,10 +15,7 @@ export function isValidStylePrefixStem(stem: string): boolean {
 export function resolveLibraryStylePrefixStem(
   libraryStem: string | undefined | null,
 ): string {
-  if (libraryStem !== undefined && libraryStem !== null && libraryStem !== "") {
-    return libraryStem;
-  }
-  return DEFAULT_STYLE_PREFIX_STEM;
+  return libraryStem || DEFAULT_STYLE_PREFIX_STEM;
 }
 
 /** Paragraph/character style name: `{stem}_` + name, or bare name when stem empty. */

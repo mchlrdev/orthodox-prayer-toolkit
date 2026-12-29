@@ -173,22 +173,18 @@ impl State {
         self.labels.get(id).cloned().unwrap_or_default()
     }
 
+    fn cell(&self, row: &str, column: usize) -> Option<&prayer_typeset::StyledCell> {
+        self.rows.get(row).and_then(|r| r.row.cells.get(column)).and_then(Option::as_ref)
+    }
+
     /// The language of a row's column.
     pub fn language(&self, row: &str, column: usize) -> String {
-        self.rows
-            .get(row)
-            .and_then(|r| r.row.cells.get(column))
-            .and_then(Option::as_ref)
-            .map_or_else(String::new, |c| c.look.lang.clone())
+        self.cell(row, column).map_or_else(String::new, |c| c.look.lang.clone())
     }
 
     /// Whether the column of a row prints a speaker label.
     pub fn speaks(&self, row: &str, column: usize) -> bool {
-        self.rows
-            .get(row)
-            .and_then(|r| r.row.cells.get(column))
-            .and_then(Option::as_ref)
-            .is_some_and(|c| c.speaker.is_some())
+        self.cell(row, column).is_some_and(|c| c.speaker.is_some())
     }
 }
 

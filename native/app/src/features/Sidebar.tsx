@@ -24,7 +24,7 @@ import {
   renamingFile,
   sidebars,
 } from "../app/ui";
-import { openLibrary } from "../app/commands";
+import { openLibrary, openRecent } from "../app/commands";
 import { askAgain, undecided } from "../recovery";
 import { guardLibrary, newPrayer, openImport, selectEntry } from "../import/store";
 import { sidebarMode } from "../import/ui";
@@ -52,17 +52,6 @@ function libraryItems(): MenuEntry[] {
     { label: "Library settings", icon: "settings", onSelect: () => librarySettings.set(true) },
     ...recoveryItems(),
   ];
-}
-
-function openRecent(path: string): void {
-  guardLibrary(
-    () =>
-      void session()
-        .openRecentLibrary(path)
-        .then((cleared) => {
-          if (cleared) librarySettings.set(false);
-        }),
-  );
 }
 
 async function openSelected(entry: LibraryEntry): Promise<void> {

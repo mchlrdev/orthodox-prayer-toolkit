@@ -41,18 +41,10 @@ function uniqueRefs(cols: ActiveVariant[]): ActiveVariant[] {
 }
 
 /** First other variant when `taken` is already chosen for the opposite column. */
-export function pickOtherExportColumn(
+function pickOtherExportColumn(
   prayer: Prayer,
   taken: ActiveVariant,
-  preferred?: ActiveVariant | null,
 ): ActiveVariant | null {
-  if (
-    preferred &&
-    !sameVariant(preferred, taken) &&
-    existsOnPrayer(prayer, preferred)
-  ) {
-    return preferred;
-  }
   const other = prayer.variants.find((v) => !sameVariant(v, taken));
   return other ? asRef(other) : null;
 }

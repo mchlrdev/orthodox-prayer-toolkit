@@ -71,7 +71,7 @@ impl Spelling {
         self.asked.remove(&job);
         let marks: Vec<_> = misspelled
             .into_iter()
-            .map(|r| byte_offset(&job.text, r.start)..byte_offset(&job.text, r.end))
+            .map(|r| prayer_typeset::utf8_offset(&job.text, r.start)..prayer_typeset::utf8_offset(&job.text, r.end))
             .filter(|r| !r.is_empty() && !polytonic(&job.text[r.clone()]))
             .collect();
         let key = (job.row, job.column);
@@ -155,17 +155,6 @@ fn carried(old: &str, new: &str, marks: &[Range<usize>]) -> Vec<Range<usize>> {
 }
 
 /// The byte offset of a UTF-16 offset (the end of the text when past it).
-fn byte_offset(text: &str, utf16: usize) -> usize {
-    let mut seen = 0;
-    for (at, c) in text.char_indices() {
-        if seen >= utf16 {
-            return at;
-        }
-        seen += c.len_utf16();
-    }
-    text.len()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

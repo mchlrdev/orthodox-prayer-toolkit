@@ -60,10 +60,6 @@ impl Document {
         }
     }
 
-    pub fn page_spec(&self) -> Option<PageSpec> {
-        self.paged.as_ref().map(|p| p.spec)
-    }
-
     /// Cuts the pages again where something changed; the number of pages cut
     /// anew. Pages are cut when next asked for: a shell calls this only to
     /// choose the moment.

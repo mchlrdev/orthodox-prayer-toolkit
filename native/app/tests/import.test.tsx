@@ -6,7 +6,7 @@
 import { targets } from "../src/import/handles";
 import { describe, expect, open, test, type App } from "nsh/test";
 import { mkdir, readdir, readFile, unlink, writeFile } from "fs/promises";
-import { APP, copyLibrary, fill, frames, openExamples, scratchDir, otherLanguage } from "./helpers";
+import { APP, copyLibrary, fill, frames, openExamples, scratchDir, otherLanguage, chooseImport, submitImport } from "./helpers";
 import { FAULTS, translate } from "./translator";
 import { writePdf } from "./pdfs";
 
@@ -14,8 +14,7 @@ const FIXTURES = `${APP}/tests/fixtures/import`;
 const url = (name: string) => `file://${encodeURI(`${FIXTURES}/${name}`)}`;
 
 async function openImport(app: App): Promise<void> {
-  await app.press("role:button[Library menu]");
-  await app.press("text:Import…");
+  await chooseImport(app);
   await app.waitFor("id:import-text");
 }
 
@@ -25,8 +24,7 @@ async function dropFile(app: App, name: string): Promise<void> {
 
 /** Submit the dialog and wait for the draft. */
 async function start(app: App): Promise<void> {
-  await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-  await app.press("id:import-submit");
+  await submitImport(app);
   await app.waitFor("id:import-workspace", { timeout: 20_000 });
   await app.wait(300);
 }
@@ -188,8 +186,7 @@ describe("the open draft is never lost silently", () => {
   test("a new import asks first", async () => {
     const { app } = await openExamples(open);
     await draft(app);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.waitFor("A new import replaces the open one and your changes to it.");
     await app.press("role:button[Cancel]");
     expect(app.shows("id:import-workspace")).toBe(true);
@@ -283,8 +280,7 @@ describe("working on the draft", () => {
     await app.press("id:import-language");
     await otherLanguage(app);
     await app.type("Language code", "en");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitUntil(() => !app.shows("id:import-text"), { timeout: 10_000 });
     await app.wait(500);
     expect(app.texts("id:shown-language").join(" ")).toContain("English");
@@ -330,8 +326,7 @@ describe("working on the draft", () => {
     await app.press("id:import-language");
     await otherLanguage(app);
     await app.type("Language code", "en");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitUntil(() => !app.shows("id:import-text"), { timeout: 10_000 });
     const partner = async (english: string) => {
       await app.press(`role:button[Source ${english}]`);
@@ -415,8 +410,7 @@ describe("working on the draft", () => {
     await app.press("id:import-language");
     await otherLanguage(app);
     await app.type("Language code", "ro");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitUntil(() => shown().includes("Romanian"), { timeout: 10_000 });
 
     await app.press("id:shown-language");
@@ -537,8 +531,7 @@ describe("two PDFs as two languages", () => {
     await app.press("id:import-language");
     await otherLanguage(app);
     await app.type("Language code", "en");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitUntil(() => !app.shows("id:import-text"), { timeout: 10_000 });
     return at;
   }

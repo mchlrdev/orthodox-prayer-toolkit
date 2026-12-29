@@ -6,7 +6,6 @@ export type ParseHtmlAttributesResult =
   | { ok: true; attributes: Record<string, string> }
   | { ok: false; errors: string[] };
 
-const ATTR_NAME = /^[A-Za-z_:][\w:.-]*$/;
 const TOKEN =
   /([A-Za-z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
@@ -28,7 +27,6 @@ export function parseHtmlAttributes(input: string): ParseHtmlAttributesResult {
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
-  TOKEN.lastIndex = 0;
   while ((match = TOKEN.exec(trimmed)) !== null) {
     if (match.index > lastIndex) {
       const gap = trimmed.slice(lastIndex, match.index).trim();
@@ -39,10 +37,6 @@ export function parseHtmlAttributes(input: string): ParseHtmlAttributesResult {
     lastIndex = TOKEN.lastIndex;
 
     const name = match[1]!;
-    if (!ATTR_NAME.test(name)) {
-      errors.push(`invalid attribute name "${name}"`);
-      continue;
-    }
     const forbidden = isForbiddenName(name);
     if (forbidden) {
       errors.push(forbidden);

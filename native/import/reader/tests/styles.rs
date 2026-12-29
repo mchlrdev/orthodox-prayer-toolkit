@@ -49,3 +49,29 @@ fn looks_match_chromium() {
     );
     assert_eq!(expected.len(), actual.len());
 }
+
+#[test]
+fn a_query_for_narrower_screens_hides_nothing() {
+    let hidden = |query: &str| {
+        let html = format!("<style>@media {query} {{ p {{ display: none }} }}</style><p>Amen</p>");
+        let mut looks = Vec::new();
+        let document = read(&html).unwrap();
+        flatten(&document.root, &document, &mut looks);
+        looks.iter().any(|look| look[0] == "P" && look[1] == true)
+    };
+    // The page is laid out 900 px wide.
+    for narrow in [
+        "(max-width: 40rem)",
+        "(max-width: 40em)",
+        "(width < 48rem)",
+        "screen and (width <= 600px)",
+        "(48rem > width)",
+        "(400px <= width < 900px)",
+        "(width >= 901px)",
+    ] {
+        assert!(!hidden(narrow), "{narrow}");
+    }
+    for wide in ["(max-width: 60rem)", "(width > 48rem)", "(width <= 900px)", "(400px <= width <= 900px)"] {
+        assert!(hidden(wide), "{wide}");
+    }
+}

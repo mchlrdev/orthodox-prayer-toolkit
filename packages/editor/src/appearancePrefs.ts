@@ -1,3 +1,4 @@
+import { readStored, writeStored } from "./stored";
 import {
   DEFAULT_COLUMN_WIDTH,
   readColumnWidth,
@@ -43,40 +44,26 @@ function isPreference(value: unknown): value is ColorSchemePreference {
   return value === "light" || value === "dark" || value === "system";
 }
 
-function readPrefs(): AppearancePrefs {
-  try {
-    const raw = localStorage.getItem(APPEARANCE_STORAGE_KEY);
-    if (!raw) return { ...DEFAULTS };
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { ...DEFAULTS };
-    }
-    const obj = parsed as Record<string, unknown>;
-    return {
-      colorScheme: isPreference(obj.colorScheme)
-        ? obj.colorScheme
-        : DEFAULTS.colorScheme,
-      editorFontSize: clampEditorFontSize(
-        obj.editorFontSize === undefined
-          ? DEFAULT_EDITOR_FONT_SIZE
-          : obj.editorFontSize,
-      ),
-      columnWidth: readColumnWidth(obj.columnWidth),
-      variantFonts: readVariantFonts(obj.variantFonts),
-    };
-  } catch {
+export function loadAppearancePrefs(): AppearancePrefs {
+  const parsed = readStored(APPEARANCE_STORAGE_KEY);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return { ...DEFAULTS };
   }
-}
-
-export function loadAppearancePrefs(): AppearancePrefs {
-  return readPrefs();
+  const obj = parsed as Record<string, unknown>;
+  return {
+    colorScheme: isPreference(obj.colorScheme)
+      ? obj.colorScheme
+      : DEFAULTS.colorScheme,
+    editorFontSize: clampEditorFontSize(
+      obj.editorFontSize === undefined
+        ? DEFAULT_EDITOR_FONT_SIZE
+        : obj.editorFontSize,
+    ),
+    columnWidth: readColumnWidth(obj.columnWidth),
+    variantFonts: readVariantFonts(obj.variantFonts),
+  };
 }
 
 export function saveAppearancePrefs(prefs: AppearancePrefs): void {
-  try {
-    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(prefs));
-  } catch {
-    // Quota / private mode — ignore.
-  }
+  writeStored(APPEARANCE_STORAGE_KEY, prefs);
 }

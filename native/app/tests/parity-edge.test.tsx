@@ -1,6 +1,6 @@
 import { describe, expect, open, test } from "nsh/test";
 import { readFile, writeFile } from "fs/promises";
-import { APP, EXAMPLES, fill, onDisk, openExamples, openPrayer, prayerOnDisk } from "./helpers";
+import { APP, EXAMPLES, fill, onDisk, openExamples, openPrayer, prayerOnDisk, chooseImport, submitImport } from "./helpers";
 
 const ID = "ostergebete";
 const SMALL = "tropar-prokopios";
@@ -94,11 +94,9 @@ describe("saving and switching", () => {
     const prayer = await read(SMALL);
     await writeFile(source, JSON.stringify({ ...prayer, id: undefined }));
     const { app, dir } = await openExamples(open, { modules: { "nsh/desktop": { "FileDialog.openFile": () => source } } });
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.press("id:choose-file");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("Cannot import “x.layout.json” as a prayer file.");
     expect(await onDisk(dir, "x.layout.json")).toBeNull();
   });

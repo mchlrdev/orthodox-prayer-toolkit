@@ -113,7 +113,7 @@ export type LayoutPairStory = {
   rows: LayoutPairRow[];
 };
 
-function requireVariant(
+export function requireVariant(
   prayer: Prayer,
   lang: string,
   variant: string,

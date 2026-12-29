@@ -5,8 +5,6 @@ export {
   kindRenameIssue,
   orderKinds,
   getTranslation,
-  setTranslation,
-  isBlockTranslationFilled,
   isTranslationFilled,
   isBlockEmptyAcrossVariants,
   fillPercent,
@@ -15,7 +13,6 @@ export {
   applyCommittedContent,
   committedContentUnchanged,
   editorCommitUnchanged,
-  inlineContentEqual,
 } from "./commitContent";
 export {
   createBlockId,
@@ -30,16 +27,11 @@ export { splitEditorContent } from "./splitContent";
 export {
   buildPrayerOutline,
   flattenOutlineEntries,
-  OUTLINE_ACTIVE_THRESHOLD_SLACK_PX,
   resolveActiveOutlineId,
-  type OutlineAnchor,
   type OutlineEntry,
-  type OutlineKind,
 } from "./outline";
 export {
   mergeBlocks,
-  type MergeKeep,
-  type MergeResult,
 } from "./mergeBlocks";
 export { moveRemainderToNext } from "./spillRemainder";
 export {
@@ -50,7 +42,6 @@ export {
   speakerAddIssue,
   speakerPaneRows,
   speakerRenameIssue,
-  type SpeakerRenameResult,
 } from "./speakers";
 export {
   kindAddChoices,

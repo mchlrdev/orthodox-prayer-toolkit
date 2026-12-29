@@ -5,7 +5,7 @@
  */
 import { cleanup, computed, effect, Image, pixelRatio, Scroll, signal, Text, untracked, View, type ScrollRef } from "nsh";
 import type { SourceSegment } from "@orthodox-prayer-toolkit/core";
-import { pagePicture, picturesFolder } from "../platform/readers";
+import { pagePicture, picturesFolder, type PagePicture } from "../platform/readers";
 import { IconButton } from "../ui/Button";
 import { Spinner } from "../ui/Spinner";
 import { TARGET, targets } from "./handles";
@@ -20,10 +20,8 @@ const ZOOMS = [1, 1.5, 2, 3];
 /** The widest picture the reader draws. */
 const MOST_PIXELS = 3000;
 
-type Picture = { image: string; width: number; height: number; pages: number };
-
 /** Rendered pages by file and page. */
-const pictures = new Map<string, Promise<Picture>>();
+const pictures = new Map<string, Promise<PagePicture>>();
 /** A folder for each file: the pictures are named by page, so two would write over each other. */
 const folders = new Map<string, string>();
 
@@ -33,7 +31,7 @@ export function resetPagePictures(): void {
   folders.clear();
 }
 
-function picture(path: string, page: number, pixels: number): Promise<Picture> {
+function picture(path: string, page: number, pixels: number): Promise<PagePicture> {
   const key = `${page}\n${pixels}\n${path}`;
   let known = pictures.get(key);
   if (!known) {
@@ -66,7 +64,7 @@ export function PdfPane(props: {
   onSegmentClick: (segment: string, extend: boolean) => void;
 }) {
   /** The picture on screen, with the file and page it is of: the boxes are of that page. */
-  const shown = signal<(Picture & { path: string; page: number }) | null>(null);
+  const shown = signal<(PagePicture & { path: string; page: number }) | null>(null);
   /** The last picture's size and page count: held while the next one is waited for. */
   const last = signal({ path: "", width: PAGE_WIDTH, height: 480, pages: 1 });
   const waiting = signal(false);
@@ -77,7 +75,7 @@ export function PdfPane(props: {
   /** As many as the page is shown with: the zoom and the screen's own. */
   const pixels = computed(() => Math.min(MOST_PIXELS, Math.round(PAGE_WIDTH * zoom() * pixelRatio())));
 
-  const show = (next: Picture, path: string, page: number) => {
+  const show = (next: PagePicture, path: string, page: number) => {
     last.set({ path, width: next.width, height: next.height, pages: next.pages });
     waiting.set(false);
     shown.set({ ...next, path, page });

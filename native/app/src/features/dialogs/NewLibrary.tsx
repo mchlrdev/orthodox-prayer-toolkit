@@ -1,4 +1,3 @@
-/** New library (NewLibraryModal.tsx). */
 import { effect, signal, untracked, View } from "nsh";
 import { normalizeLibraryManifest, type LibraryManifest } from "@orthodox-prayer-toolkit/core";
 import type { ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";

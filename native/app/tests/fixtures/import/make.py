@@ -44,13 +44,6 @@ docx(
     + "".join(para(l) for l in LINES)
     + "</w:body></w:document>",
 )
-# 1000 paragraphs, for the measurements.
-docx(
-    here / "thousand.docx",
-    f'<?xml version="1.0" encoding="UTF-8"?><w:document {W}><w:body>'
-    + "".join(para(f"{LINES[i % 3]} ({i + 1})") for i in range(1000))
-    + "</w:body></w:document>",
-)
 # Hostile: a document that unpacks to far more than any Word file.
 docx(here / "bomb.docx", f"<w:document {W}><w:body>" + " " * (400 * 1024 * 1024) + "</w:body></w:document>")
 (here / "broken.docx").write_bytes(b"PK\x03\x04 this is not a zip at all")

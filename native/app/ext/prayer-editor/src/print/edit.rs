@@ -437,13 +437,7 @@ impl Pages {
             };
             let fragments = self.book(|b| b.fragments(index));
             for f in fragments.into_iter().filter(|f| f.row == "@title") {
-                let area = Area {
-                    x: f.rect.x,
-                    y: f.rect.y,
-                    width: f.rect.width,
-                    height: f.rect.height,
-                };
-                let title = self.area(page, area);
+                let title = self.area(page, f.rect);
                 let space = of.y - (title.y + title.height);
                 if space > -1.0 && least.is_none_or(|l| space < l) {
                     least = Some(space);

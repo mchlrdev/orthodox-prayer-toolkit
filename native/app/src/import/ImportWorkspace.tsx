@@ -272,7 +272,7 @@ export function ImportWorkspace() {
   }
 
   // --- The chat's marks ----------------------------------------------------
-  const highlight = computed(() => {
+  const highlight = computed<ChatMarks | null>(() => {
     const c = chat();
     const d = draft();
     const answer = c.messages.find((m) => m.id === c.highlighted);
@@ -359,7 +359,6 @@ export function ImportWorkspace() {
   );
 
   // --- The editor and its Source column ------------------------------------
-  const marks = computed<ChatMarks | null>(() => highlight());
   const column = sourceColumn({
     draft,
     prayer,
@@ -367,7 +366,7 @@ export function ImportWorkspace() {
     active: focusedBlock,
     held: () => (caret()?.whole ? caret()!.blockId : null),
     pending: () => progress()?.pending ?? null,
-    marks,
+    marks: highlight,
     pages: () => pageFile() !== null,
     apply,
     pairInOrder: (op) => imports().firstDraft.pairInOrder(op),

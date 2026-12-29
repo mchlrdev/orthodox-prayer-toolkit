@@ -28,24 +28,12 @@ import {
 } from "./speakerExport.js";
 import type { Prayer } from "./types.js";
 
-/** Preferred grid (DXA). Word scales with 100% table width. */
-const PARALLEL_COLUMN_DXA = 4680;
-/** Narrow empty gutter (~0.5 in). Language gap and speaker gutter share this. */
-const PARALLEL_GUTTER_DXA = 720;
-const PARALLEL_SIDE_WITH_GUTTER_DXA = 4320;
-/**
- * Speaker column (~1 in) of the 9360 DXA text width. Layout DOCX column
- * placement: Speaker 1440 | Text 7920. Word table Own column:
- * neither gutter 1440 | 3960 | 3960;
- * language gutter 1440 | 3600 | 720 | 3600;
- * speaker gutter 1440 | 720 | 3600 | 3600;
- * both 1440 | 720 | 3240 | 720 | 3240.
- */
-const SPEAKER_COLUMN_DXA = 1440;
-const SPEAKER_TEXT_DXA = 7920;
-const SPEAKER_PARALLEL_SIDE_DXA = 3960;
-const SPEAKER_PARALLEL_SIDE_WITH_GUTTER_DXA = 3600;
-const SPEAKER_PARALLEL_SIDE_BOTH_GUTTERS_DXA = 3240;
+/** Text width of the page (DXA). Word scales the grid with 100% table width. */
+const TEXT_DXA = 9360;
+/** Narrow empty column (~0.5 in): between the languages, and after the speakers. */
+const GUTTER_DXA = 720;
+/** Speaker column (~1 in). */
+const SPEAKER_DXA = 1440;
 
 function cellWidth(size: number): { size: number; type: typeof WidthType.DXA } {
   return { size, type: WidthType.DXA };
@@ -125,6 +113,16 @@ function characterStyleDefs(names: string[]): ICharacterStyleOptions[] {
   }));
 }
 
+function documentOf(styleNames: string[], characterStyles: string[], children: (Paragraph | Table)[]): Document {
+  return new Document({
+    styles: {
+      paragraphStyles: collectParagraphStyleNames(styleNames),
+      characterStyles: characterStyleDefs(characterStyles),
+    },
+    sections: [{ properties: {}, children }],
+  });
+}
+
 function speakerCell(
   speaker: LayoutSpeaker | undefined,
   separator: string,
@@ -149,7 +147,7 @@ function speakerCell(
 
 /** Column placement: Speaker | Text, one row per block, no inline lead. */
 function buildSpeakerColumnDocument(story: LayoutStory): Document {
-  const columnWidths = [SPEAKER_COLUMN_DXA, SPEAKER_TEXT_DXA];
+  const columnWidths = [SPEAKER_DXA, TEXT_DXA - SPEAKER_DXA];
   const table = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     layout: TableLayoutType.FIXED,
@@ -167,15 +165,7 @@ function buildSpeakerColumnDocument(story: LayoutStory): Document {
         }),
     ),
   });
-  return new Document({
-    styles: {
-      paragraphStyles: collectParagraphStyleNames(
-        story.paragraphs.map((p) => p.styleName),
-      ),
-      characterStyles: characterStyleDefs(story.characterStyles),
-    },
-    sections: [{ properties: {}, children: [table] }],
-  });
+  return documentOf(story.paragraphs.map((p) => p.styleName), story.characterStyles, [table]);
 }
 
 function buildDocument(story: LayoutStory): Document {
@@ -184,20 +174,7 @@ function buildDocument(story: LayoutStory): Document {
     paragraphFromLayout(p, story.noteStyleName, story.speakerSeparator),
   );
 
-  return new Document({
-    styles: {
-      paragraphStyles: collectParagraphStyleNames(
-        story.paragraphs.map((p) => p.styleName),
-      ),
-      characterStyles: characterStyleDefs(story.characterStyles),
-    },
-    sections: [
-      {
-        properties: {},
-        children,
-      },
-    ],
-  });
+  return documentOf(story.paragraphs.map((p) => p.styleName), story.characterStyles, children);
 }
 
 function pairCell(
@@ -219,51 +196,12 @@ function emptyGutterCell(width: number): TableCell {
   });
 }
 
-/** Speaker | [speaker gutter] | Left | [language gutter] | Right — 9360 DXA. */
-function parallelColumnWidths(opts: {
-  withSpeaker: boolean;
-  languageGutter: boolean;
-  speakerGutter: boolean;
-}): number[] {
-  if (!opts.withSpeaker) {
-    return opts.languageGutter
-      ? [
-          PARALLEL_SIDE_WITH_GUTTER_DXA,
-          PARALLEL_GUTTER_DXA,
-          PARALLEL_SIDE_WITH_GUTTER_DXA,
-        ]
-      : [PARALLEL_COLUMN_DXA, PARALLEL_COLUMN_DXA];
-  }
-  if (opts.speakerGutter && opts.languageGutter) {
-    return [
-      SPEAKER_COLUMN_DXA,
-      PARALLEL_GUTTER_DXA,
-      SPEAKER_PARALLEL_SIDE_BOTH_GUTTERS_DXA,
-      PARALLEL_GUTTER_DXA,
-      SPEAKER_PARALLEL_SIDE_BOTH_GUTTERS_DXA,
-    ];
-  }
-  if (opts.speakerGutter) {
-    return [
-      SPEAKER_COLUMN_DXA,
-      PARALLEL_GUTTER_DXA,
-      SPEAKER_PARALLEL_SIDE_WITH_GUTTER_DXA,
-      SPEAKER_PARALLEL_SIDE_WITH_GUTTER_DXA,
-    ];
-  }
-  if (opts.languageGutter) {
-    return [
-      SPEAKER_COLUMN_DXA,
-      SPEAKER_PARALLEL_SIDE_WITH_GUTTER_DXA,
-      PARALLEL_GUTTER_DXA,
-      SPEAKER_PARALLEL_SIDE_WITH_GUTTER_DXA,
-    ];
-  }
-  return [
-    SPEAKER_COLUMN_DXA,
-    SPEAKER_PARALLEL_SIDE_DXA,
-    SPEAKER_PARALLEL_SIDE_DXA,
-  ];
+/** Speaker | [speaker gutter] | Left | [language gutter] | Right; the two languages share what is left. */
+function parallelColumnWidths(opts: { withSpeaker: boolean; languageGutter: boolean; speakerGutter: boolean }): number[] {
+  const start = [...(opts.withSpeaker ? [SPEAKER_DXA] : []), ...(opts.speakerGutter ? [GUTTER_DXA] : [])];
+  const middle = opts.languageGutter ? [GUTTER_DXA] : [];
+  const side = (TEXT_DXA - [...start, ...middle].reduce((a, b) => a + b, 0)) / 2;
+  return [...start, side, ...middle, side];
 }
 
 function buildPairDocument(
@@ -322,18 +260,7 @@ function buildPairDocument(
     }),
   });
 
-  return new Document({
-    styles: {
-      paragraphStyles: collectParagraphStyleNames(styleNames),
-      characterStyles: characterStyleDefs(story.characterStyles),
-    },
-    sections: [
-      {
-        properties: {},
-        children: [table],
-      },
-    ],
-  });
+  return documentOf(styleNames, story.characterStyles, [table]);
 }
 
 /**

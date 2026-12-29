@@ -181,7 +181,6 @@ export function Menu(props: {
   trigger: JSX.Element;
   entries: MenuEntry[];
   width?: number;
-  placement?: "top" | "bottom" | "left" | "right";
   align?: "start" | "center" | "end";
   onOpenChange?: (open: boolean) => void;
 }) {
@@ -205,7 +204,7 @@ export function Menu(props: {
         if (beyond(bounds).right > 0.5) atEnd.set(true);
         if (fitsAbove(placement, bounds, 8, 36)) above.set(true);
       }}
-      placement={above() ? "top" : (props.placement ?? "bottom")}
+      placement={above() ? "top" : "bottom"}
       align={atEnd() ? "end" : (props.align ?? "start")}
       offset={8}
       margin={EDGE}
@@ -227,7 +226,6 @@ export function Menu(props: {
 export function RightClick(props: {
   trigger: JSX.Element;
   entries: () => MenuEntry[];
-  width?: number;
   class?: string;
   onOpenChange?: (open: boolean) => void;
 }) {
@@ -253,7 +251,7 @@ export function RightClick(props: {
     >
       <MenuKey.Provider value={fromKeys}>{props.trigger}</MenuKey.Provider>
       <If when={at()}>
-        <PointMenu x={at()!.x} y={at()!.y} width={props.width} entries={props.entries()} onClose={close} />
+        <PointMenu x={at()!.x} y={at()!.y} entries={props.entries()} onClose={close} />
       </If>
     </View>
   );

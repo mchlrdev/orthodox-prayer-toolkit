@@ -4,7 +4,8 @@
  */
 import { describe, expect, test, type App } from "nsh/test";
 import { readdir, readFile, rename, unlink, writeFile } from "fs/promises";
-import { APP, brokenText, copyLibrary, fill, inTrash, NEWER_LAYOUT, onDisk, openPrayer, prayerOnDisk, frames } from "./helpers";
+import { APP, brokenText, copyLibrary, fill, inTrash, NEWER_LAYOUT, onDisk, openPrayer, prayerOnDisk, frames, chooseImport, submitImport } from "./helpers";
+import { writePdf } from "./pdfs";
 import { book, bookShown, copies, crashed, FOLDER, ID, noCopy, oneCopy, orphan, start, until, type Copy } from "./recovery-helpers";
 
 const run = process.env.PRAYER_TOOLKIT_REAL_INPUT === "recovery" ? test : test.skip;
@@ -671,13 +672,11 @@ describe("what was not tried before", () => {
   run("an Import source changed on disk: the preview draws the file as it is now", async () => {
     const dir = await copyLibrary();
     const source = `${dir}/quelle.pdf`;
-    await writeFile(source, pdf(1));
+    await writePdf(source, Array.from({ length: 1 }, () => ["TROPARION", "Herr, erbarme dich.", "Amen."]));
     const app = await start(dir);
-    await app.press("role:button[Library menu]");
-    await app.press("text:Import…");
+    await chooseImport(app);
     await app.dropFiles("id:import-drop", [`file://${encodeURI(source)}`]);
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 20_000 });
     await app.waitFor("id:pdf-pane", { timeout: 20_000 });
     // One page: no page number.
@@ -685,7 +684,7 @@ describe("what was not tried before", () => {
     await app.waitUntil(() => frames(app).filter((f) => f.id.startsWith("pdf-segment:")).length === 3);
     await oneCopy(dir, (c) => c.json.kind === "import" && JSON.stringify(c.json.data.files).includes("quelle.pdf"));
     await orphan(dir);
-    await writeFile(source, pdf(2));
+    await writePdf(source, Array.from({ length: 2 }, () => ["TROPARION", "Herr, erbarme dich.", "Amen."]));
     const next = await asked(dir);
     await next.press("id:restore");
     await next.waitFor("id:import-workspace", { timeout: 10_000 });
@@ -696,29 +695,6 @@ describe("what was not tried before", () => {
     expect(next.texts("id:import-title").join(" ")).toContain("TROPARION");
   });
 });
-
-/** A small PDF with `pages` pages of text. */
-function pdf(pages: number): string {
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    `<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${pages} >>`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-  ];
-  for (let i = 0; i < pages; i++) {
-    const text = "BT /F1 12 Tf 60 780 Td 18 TL (TROPARION) Tj T* T* (Herr, erbarme dich.) Tj T* T* (Amen.) Tj ET";
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`);
-    objects.push(`<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
-  }
-  let out = "%PDF-1.4\n";
-  const offsets = objects.map((object, i) => {
-    const at = out.length;
-    out += `${i + 1} 0 obj\n${object}\nendobj\n`;
-    return at;
-  });
-  const xref = out.length;
-  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((at) => `${String(at).padStart(10, "0")} 00000 n \n`).join("")}`;
-  return `${out}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-}
 
 describe("many rows", () => {
   run("the newest first, five shown; Discard takes the ticked ones, also those not shown, and says how many", async () => {

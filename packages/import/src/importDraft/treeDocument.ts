@@ -149,6 +149,5 @@ export function treeDocument(root: TreeElement) {
     ) ?? null,
     querySelectorAll: all,
     querySelector: (selector: string) => all(selector)[0] ?? null,
-    getElementsByTagName: (_name: string): TreeElementNode[] => [],
   };
 }

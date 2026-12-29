@@ -98,7 +98,6 @@ const SPEAKER_OPTIONS: DecisionOption[] = [
 
 /** Speaker labels as printed (lower case) → preset id; others go to the model. */
 const SPEAKER_LABEL_LIST: Record<string, string[]> = {
-  // One- or two-letter labels some books use ("P:", "D:", "L:", "Ch:"); only ever matched as "X:" at a line start.
   bishop: ["bischof", "bishop", "архиерей", "епископ", "владыка", "αρχιερευς", "επισκοπος", "episcopul", "arhiereul", "епископ", "архијереј"],
   priest: ["priester", "priest", "pfarrer", "иерей", "священник", "ιερευς", "preotul", "preot", "свештеник", "јереј", "celebrant"],
   deacon: ["diakon", "deacon", "диакон", "διακονος", "diaconul", "diacon", "ђакон", "протодиакон", "protodiakon", "protodeacon"],
@@ -186,7 +185,6 @@ function roleExamples(lang: string): Array<[string, string]> {
   return ROLE_EXAMPLES[lang.toLowerCase().split(/[-_]/)[0] ?? ""] ?? ROLE_EXAMPLES.de!;
 }
 
-
 /** Compact appearance for the model: "bold, 14pt, centered, style Heading 1". */
 export function describeLook(look: SegmentLook): string {
   const parts: string[] = [];
@@ -199,7 +197,7 @@ export function describeLook(look: SegmentLook): string {
   return parts.join(", ");
 }
 
-function oneLine(text: string, max = 240): string {
+export function oneLine(text: string, max = 240): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
@@ -291,12 +289,10 @@ export function firstDraftBatches(draft: ImportDraft, pairOnly?: string): Decisi
   return batches;
 }
 
-/** A text that shows, in the main Variant only (a paired block cannot be cut for one language). */
+/** A text that shows, in the main Variant only. */
 function structureBlocks(draft: ImportDraft, main: string): DraftBlock[] {
   return draft.blocks.filter((b) => draftBlockVisible(draft, b) && b.content[main]);
 }
-
-
 
 /** The preset a printed speaker label names ("Priester" → priest), if known. */
 export function speakerForLabel(label: string): string | undefined {
@@ -602,7 +598,7 @@ function labelAndNoteOps(draft: ImportDraft): ImportOp[] {
 
 /**
  * Speaker names for every Variant that has none yet for `speaker`, in its
- * language ("Priester", "Priest" …). Null when nothing is missing.
+ * language ("Priester", "Priest" …). Empty when nothing is missing.
  */
 export function speakerNameOps(draft: ImportDraft, speaker: string, named?: Record<string, string>): ImportOp[] {
   const ops: ImportOp[] = [];

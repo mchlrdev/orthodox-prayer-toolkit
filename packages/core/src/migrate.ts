@@ -1,3 +1,4 @@
+import { isPlainObject } from "./plainObject.js";
 import {
   CURRENT_FORMAT_VERSION,
   isKindPreset,
@@ -21,10 +22,6 @@ export type MigratePrayerOptions = {
   /** Raw `styles.json` content; its legacy `speaker: "true"` / `true` tokens set `speaker: true`. */
   styles?: unknown;
 };
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** Kinds whose raw style entry carries the legacy token `speaker: "true"` (or boolean `true`). */
 function legacySpeakerKinds(styles: unknown): Set<string> {

@@ -1,6 +1,6 @@
-/** Checkbox, switch, segmented control and tabs. */
+/** Checkbox, switch and segmented control. */
 import { Text, View, type JSX } from "nsh";
-import { Checkbox as BaseCheckbox, Radio, RadioGroup, Switch as BaseSwitch, Tab, Tabs } from "nsh/base";
+import { Checkbox as BaseCheckbox, Radio, RadioGroup, Switch as BaseSwitch } from "nsh/base";
 import { Icon, type IconName } from "./Icon";
 import { RING } from "./Pressable";
 import { COLORS, move } from "./motion";
@@ -152,37 +152,5 @@ export function Segmented<T extends string>(props: {
       </Each>
       </View>
     </RadioGroup>
-  );
-}
-
-/** A tab list; the caller shows the selected tab's content below it. */
-export function TabBar<T extends string>(props: {
-  name: string;
-  value: T;
-  tabs: { value: T; label: string }[];
-  class?: string;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <Tabs
-      accessibilityLabel={props.name}
-      orientation="horizontal"
-      class={`flex-row border-b-2 border-border ${props.class ?? ""}`}
-    >
-      <Each of={props.tabs} key={(t) => t.value}>
-        {(tab) => (
-          <Tab
-            selected={props.value === tab().value}
-            accessibilityLabel={tab().label}
-            onPress={() => props.onChange(tab().value)}
-            class={`cursor-pointer disabled:cursor-default ${RING} -mb-0.5 border-b-2 px-4 py-2 ${props.value === tab().value ? "border-brand" : "border-transparent hover:border-border-strong"}`}
-          >
-            <Text class={`text-sm ${props.value === tab().value ? "text-foreground" : "text-muted-foreground"}`}>
-              {tab().label}
-            </Text>
-          </Tab>
-        )}
-      </Each>
-    </Tabs>
   );
 }

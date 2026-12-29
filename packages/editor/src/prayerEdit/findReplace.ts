@@ -9,7 +9,7 @@ import {
 import type { ActiveVariant } from "../variant";
 import { applyCommittedContent } from "./commitContent";
 import { getTranslation, translationEditorContent, usesLines } from "./translations";
-import { mapOffsetToLine } from "./lines";
+import { asLines, mapOffsetToLine } from "./lines";
 
 export type FindReplaceOptions = {
   matchCase: boolean;
@@ -23,11 +23,6 @@ export type FindMatch = {
   end: number;
   lineMode: boolean;
 };
-
-function asLines(content: InlineContent | InlineContent[]): InlineContent[] {
-  if (typeof content === "string" || isRunArray(content)) return [content];
-  return content;
-}
 
 /** Plain text shown in the editor for one block cell. */
 export function editorPlainText(

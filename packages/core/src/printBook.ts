@@ -98,8 +98,6 @@ export type PrintLayoutGeometry = {
  * print font the same line pitch.
  */
 export const PRINT_TOP_EDGE_EM = 0.67;
-/** Default body line pitch in em (see the text setting "Line height"). */
-export const PRINT_LINE_PITCH = 1.17;
 
 export type PrintBook = {
   source: string;

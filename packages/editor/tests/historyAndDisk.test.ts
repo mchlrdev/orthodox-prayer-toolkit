@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Prayer } from "@orthodox-prayer-toolkit/core";
-import { patchCatalogPrayer, type LibraryCatalog } from "../src/catalog";
+import { patchCatalogPrayer } from "../src/catalog";
 import {
   applyCatalogChunk,
   editDraft,
@@ -17,55 +17,13 @@ import {
 import { prayerFileText } from "../src/session/persistPrayer";
 import { HISTORY_LIMIT, recordEdit } from "../src/session/history";
 import type { PrayerSessionState } from "../src/session/types";
+import { emptyCatalog, samplePrayer, withText } from "./helpers";
 
-function prayerAt(id: string, text: string): Prayer {
-  return {
-    id,
-    type: "prayer",
-    tone: null,
-    variants: [
-      {
-        lang: "de",
-        variant: "standard",
-        title: id,
-        license: "unknown",
-        source: "test",
-      },
-    ],
-    structure: [
-      {
-        id: "b1",
-        kind: "verse",
-        translations: [{ lang: "de", variant: "standard", text }],
-      },
-    ],
-    meta: {},
-  };
-}
-
-function withText(p: Prayer, text: string): Prayer {
-  const next = structuredClone(p);
-  next.structure[0]!.translations[0]!.text = text;
-  return next;
-}
+const prayerAt = (id: string, text: string) => withText(samplePrayer(id, id), text);
 
 function opened(path = "a.json", text = "one"): PrayerSessionState {
   const prayer = prayerAt(path.replace(/\.json$/, ""), text);
-  let catalog: LibraryCatalog = {
-    root: "/lib",
-    entries: [],
-    collisions: [],
-    variants: [],
-    manifest: null,
-    libraryStyles: {},
-    styleErrors: [],
-    libraryStylesRaw: undefined,
-    templates: [],
-    templateErrors: [],
-    templatesRaw: undefined,
-    scanComplete: true,
-  };
-  catalog = patchCatalogPrayer(catalog, path, prayer);
+  const catalog = patchCatalogPrayer(emptyCatalog(), path, prayer);
   const state = { ...emptySessionState(), catalog };
   return putPrayerFromText(state, path, prayerFileText(prayer)).state;
 }

@@ -162,7 +162,7 @@ export function CoverSettingsRows() {
         <View class="pb-1">
           <Each of={sides()} key={(s) => s}>
             {(side) => (
-              <LinkRow label={SIDE_TITLES[side()]} set onPress={() => layoutNow().select({ type: "cover", side: side() }, true)} />
+              <LinkRow label={SIDE_TITLES[side()]} onPress={() => layoutNow().select({ type: "cover", side: side() }, true)} />
             )}
           </Each>
         </View>

@@ -9,8 +9,7 @@ import { createRuntime, type RuntimeOptions } from "./runtime";
 export type * from "./host";
 export { ToolError } from "./tool";
 export { INSTRUCTIONS, LEGACY_VERSIONS, MODERN_VERSION, type HttpRequest, type HttpResponse } from "./protocol";
-export { LOG_SIZE, WAIT_MS, type CallRecord } from "./runtime";
-export { TOOLS } from "./tools";
+export { type CallRecord } from "./runtime";
 
 export function createAgentServer(host: AgentHost, options: RuntimeOptions = {}) {
   const runtime = createRuntime(host, options);

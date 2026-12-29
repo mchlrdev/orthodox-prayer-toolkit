@@ -36,10 +36,7 @@ function normalizeCommittedLines(
   content: InlineContent | InlineContent[] | null,
 ): InlineContent[] {
   if (content === null) return [];
-  if (typeof content === "string") {
-    return plainText(content).length > 0 ? [content] : [];
-  }
-  if (isRunArray(content)) {
+  if (typeof content === "string" || isRunArray(content)) {
     return plainText(content).length > 0 ? [content] : [];
   }
   return (content as InlineContent[]).filter((l) => plainText(l).length > 0);

@@ -5,7 +5,7 @@
  *   sh scripts/locked.sh nsh test tests/import-editor.test.tsx --target macos --headless
  */
 import { describe, expect, open, test, type App } from "nsh/test";
-import { APP, cells, copyLibrary, fill, frames, pressCell, prayerOnDisk, otherLanguage, still } from "./helpers";
+import { APP, cells, copyLibrary, fill, frames, pressCell, prayerOnDisk, otherLanguage, still, recentStorage, submitImport } from "./helpers";
 
 /** A draft of the text file over a copy of the examples, opened as a recent Library. */
 async function draft(extra: Record<string, string> = {}) {
@@ -14,11 +14,7 @@ async function draft(extra: Record<string, string> = {}) {
     width: 1280,
     height: 840,
     colorScheme: "light",
-    storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-      "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-    },
+    storage: recentStorage(dir),
   });
   await app.waitFor(`text:${dir.split("/").at(-1)}`, { timeout: 15_000 });
   await app.press(`text:${dir.split("/").at(-1)}`);
@@ -26,8 +22,7 @@ async function draft(extra: Record<string, string> = {}) {
   await still(app);
   await app.dropFiles("id:pick", [`file://${encodeURI(`${APP}/tests/fixtures/import/text.txt`)}`]);
   await app.waitFor("id:import-text");
-  await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-  await app.press("id:import-submit");
+  await submitImport(app);
   await app.waitFor("id:import-workspace", { timeout: 20_000 });
   await app.waitUntil(() => cells(app).length > 1, { timeout: 10_000 });
   await still(app);
@@ -167,8 +162,7 @@ describe("names per language", () => {
     await app.press("id:import-language");
     await otherLanguage(app);
     await app.type("label:Language code", "en");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitUntil(() => !app.shows("id:import-text"), { timeout: 10_000 });
     await app.wait(600);
 
@@ -405,8 +399,7 @@ describe("the page picture beside the preview", () => {
     await still(app);
     await app.dropFiles("id:pick", [`file://${encodeURI(`${APP}/tests/fixtures/import/page.pdf`)}`]);
     await app.waitFor("id:import-text");
-    await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-    await app.press("id:import-submit");
+    await submitImport(app);
     await app.waitFor("id:import-workspace", { timeout: 20_000 });
     const picture = () => frames(app).find((f) => f.id.startsWith("pdf-picture:"));
     await app.waitUntil(() => picture() !== undefined, { timeout: 20_000 });

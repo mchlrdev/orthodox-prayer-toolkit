@@ -9,7 +9,6 @@ import { isDeepStrictEqual } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import {
   applyImportOps,
-  decisionStep,
   draftBlockPlainText,
   draftBlockSegments,
   draftBlockVisible,

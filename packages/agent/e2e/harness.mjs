@@ -201,9 +201,9 @@ async function cleanUp() {
   }
 }
 
-/** Run `test` against the started app, then stop it and restore everything. */
+/** Run `test` against the started app, then stop it. */
 export async function withApp(test, prepare = () => {}) {
-  // However this process ends, the app goes, the settings return and the lock is free.
+  // However this process ends, the app goes, and the lock is free.
   const abort = (why, code = 1) => {
     console.log(why);
     void cleanUp().finally(() => process.exit(code));

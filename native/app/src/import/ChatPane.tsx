@@ -253,6 +253,13 @@ function ChatButton(props: {
   );
 }
 
+/** What the button that fetches the model says. */
+export function downloadLabel(model: ModelStatus): string {
+  if (model.state === "paused") return "Resume";
+  if (model.state === "error") return "Try again";
+  return model.local ? "Copy from this Mac" : "Download";
+}
+
 /** In place of the input while the model is missing: one button, then progress. */
 function ModelDownloadCard(props: { model: ModelStatus }) {
   const api = () => getImportApi();
@@ -281,7 +288,7 @@ function ModelDownloadCard(props: { model: ModelStatus }) {
             when={state() === "downloading"}
             else={
               <ChatButton tone="primary" testID="download-model" onPress={() => void api().downloadModel()}>
-                {state() === "paused" ? "Resume" : state() === "error" ? "Try again" : props.model.local ? "Copy from this Mac" : "Download"}
+                {downloadLabel(props.model)}
               </ChatButton>
             }
           >

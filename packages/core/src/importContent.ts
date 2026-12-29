@@ -58,11 +58,9 @@ function pushChars(out: Piece[], span: DraftSpan, ctx: ContentContext): void {
     }
     return;
   }
-  for (const ch of span.text) {
-    for (const unit of ch.length > 1 ? ch.split("") : [ch]) {
-      if (unit === "\n" || unit === "\r") out.push({ t: "sep" });
-      else if (!DROPPED.test(unit)) out.push({ t: "ch", ch: unit, note });
-    }
+  for (const unit of span.text.split("")) {
+    if (unit === "\n" || unit === "\r") out.push({ t: "sep" });
+    else if (!DROPPED.test(unit)) out.push({ t: "ch", ch: unit, note });
   }
 }
 

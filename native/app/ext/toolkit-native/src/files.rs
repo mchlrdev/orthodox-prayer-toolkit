@@ -583,6 +583,10 @@ mod tests {
         let dir = folder("system");
         for path in [
             "a.json",
+            "sub/c.json",
+            "node_modules/x.json",
+            ".git/y.json",
+            "n.txt",
             "._a.json",
             ".Trashes/x.json",
             "System Volume Information/x.json",
@@ -605,19 +609,8 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(dir.join(".Trashes"), fs::Permissions::from_mode(0o755)).unwrap();
         }
-        assert_eq!(found, [".orthodox-prayer-toolkit/styles.json", "a.json"]);
+        assert_eq!(found, [".orthodox-prayer-toolkit/styles.json", "a.json", "sub/c.json"]);
         fs::remove_dir_all(&dir).unwrap();
     }
 
-    #[test]
-    fn listing_skips_dependency_folders() {
-        let dir = folder("list");
-        for path in ["b.json", "a.json", "sub/c.json", "node_modules/x.json", ".git/y.json", "n.txt"] {
-            write_atomic(&dir.join(path), b"{}").unwrap();
-        }
-        let mut found = Files::list_json(dir.to_string_lossy().into_owned());
-        found.sort();
-        assert_eq!(found, ["a.json", "b.json", "sub/c.json"]);
-        fs::remove_dir_all(&dir).unwrap();
-    }
 }

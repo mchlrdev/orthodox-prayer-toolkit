@@ -21,7 +21,6 @@ import {
   createImportPrayerBuilder,
   readText,
   validateImportDraft,
-  type ImportDraft,
   type ImportOp,
   type Source,
 } from "../src/index.js";
@@ -339,6 +338,12 @@ describe("Import draft", () => {
     });
     expect(texts(joined)).toEqual([[[{ t: "text", v: "Herr, erbarme dich. " }, { t: "note", v: "Dreimal." }]]]);
     expect(draftBlockHasTypedText(joined.blocks[0]!, "v1")).toBe(true);
+  });
+
+  it("setText keeps a note in place after a character above U+FFFF", () => {
+    const content = [[{ t: "text" as const, v: "Sing 𝄞 " }, { t: "note" as const, v: "twice" }, { t: "text" as const, v: "." }]];
+    const d = run(draft("Herr, erbarme dich."), { op: "setText", block: "b1", variant: "v1", content });
+    expect(texts(d)).toEqual([content]);
   });
 
   it("removing text across a line break joins the lines", () => {

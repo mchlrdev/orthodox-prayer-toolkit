@@ -525,7 +525,6 @@ export function ImportDialog() {
     });
   };
 
-  // Cmd/Ctrl+Enter imports.
   const scanStep = (): ScanStep | null => {
     const now = phase();
     if (now?.phase === "download") {

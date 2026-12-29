@@ -21,19 +21,6 @@ export function sanitizeKindIdInput(raw: string): string {
     .slice(0, KIND_ID_MAX_LENGTH);
 }
 
-const ALLOWED_FIELDS = new Set([
-  "fontSize",
-  "color",
-  "fontWeight",
-  "fontStyle",
-  "initialCap",
-  "indicate",
-  "htmlTag",
-  "textAlign",
-  "dir",
-]);
-
-
 /**
  * Retired style tokens: `sanitizeStyles` drops them silently so an old
  * `styles.json` still parses. `speaker` moved to the prayer's `kinds` entry;
@@ -41,128 +28,41 @@ const ALLOWED_FIELDS = new Set([
  */
 export const LEGACY_STYLE_FIELDS: ReadonlySet<string> = new Set(["speaker"]);
 
-const DANGEROUS = /url\s*\(|expression\s*\(|javascript:|@import|</i;
-
-function isSafeCssLength(value: string): boolean {
+/** The value to store, or null when it is refused. */
+type ReadField = (value: string) => string | null;
+const word = (pattern: RegExp, lower = false): ReadField => (value) => {
   const t = value.trim();
-  if (t === "0") return true;
-  return /^-?\d+(\.\d+)?(px|rem|em|%)$/i.test(t);
-}
+  if (!pattern.test(t)) return null;
+  return lower ? t.toLowerCase() : t;
+};
+const onOff: ReadField = (value) => (value === "true" || value === "false" ? value : null);
 
-function isSafeFontWeight(value: string): boolean {
-  return /^(normal|bold|bolder|lighter|[1-9]00)$/i.test(value.trim());
-}
+const FIELDS = new Map<string, { read: ReadField; expected: string }>([
+  ["fontSize", { read: word(/^(0|-?\d+(\.\d+)?(px|rem|em|%))$/i), expected: "expected a length like 1rem or 16px" }],
+  ["color", { read: normalizeStyleColor, expected: 'expected "base", "accent", or a legacy hex' }],
+  ["fontWeight", { read: word(/^(normal|bold|bolder|lighter|[1-9]00)$/i), expected: "expected normal, bold, or 100–900" }],
+  ["fontStyle", { read: word(/^(normal|italic|oblique)$/i), expected: "expected normal, italic, or oblique" }],
+  ["initialCap", { read: onOff, expected: 'expected "true" or "false"' }],
+  ["indicate", { read: onOff, expected: 'expected "true" or "false"' }],
+  ["htmlTag", {
+    read: (value) => (isAllowedHtmlTag(value.trim()) ? value.trim() : null),
+    expected: "expected an allowlisted HTML tag (h1–h6, p, div, aside, section, blockquote, span)",
+  }],
+  ["textAlign", { read: word(/^(left|center|justify)$/i, true), expected: "expected left, center, or justify" }],
+  ["dir", { read: word(/^(rtl|ltr)$/i, true), expected: "expected rtl or ltr" }],
+]);
 
-function isSafeFontStyle(value: string): boolean {
-  return /^(normal|italic|oblique)$/i.test(value.trim());
-}
-
-function isSafeTextAlign(value: string): boolean {
-  return /^(left|center|justify)$/i.test(value.trim());
-}
-
-function isSafeDir(value: string): boolean {
-  return /^(rtl|ltr)$/i.test(value.trim());
-}
-
-function fieldError(
-  kind: string,
-  field: string,
-  message: string,
-): ValidationError {
-  return { path: `/${kind}/${field}`, message };
-}
-
-function validateField(
-  kind: string,
-  field: string,
-  value: unknown,
-  errors: ValidationError[],
-): string | undefined {
-  if (typeof value !== "string") {
-    errors.push(fieldError(kind, field, "must be a string"));
-    return undefined;
+function validateField(kind: string, field: string, value: unknown, errors: ValidationError[]): string | null {
+  const { read, expected } = FIELDS.get(field)!;
+  let message = expected;
+  if (typeof value !== "string") message = "must be a string";
+  else if (value.length > 64) message = "value too long";
+  else {
+    const safe = read(value);
+    if (safe !== null) return safe;
   }
-  if (value.length > 64) {
-    errors.push(fieldError(kind, field, "value too long"));
-    return undefined;
-  }
-  if (DANGEROUS.test(value)) {
-    errors.push(fieldError(kind, field, "disallowed CSS value"));
-    return undefined;
-  }
-
-  switch (field) {
-    case "fontSize":
-      if (!isSafeCssLength(value)) {
-        errors.push(
-          fieldError(kind, field, "expected a length like 1rem or 16px"),
-        );
-        return undefined;
-      }
-      return value.trim();
-    case "color": {
-      const token = normalizeStyleColor(value);
-      if (token === null) {
-        errors.push(
-          fieldError(kind, field, 'expected "base", "accent", or a legacy hex'),
-        );
-        return undefined;
-      }
-      return token;
-    }
-    case "fontWeight":
-      if (!isSafeFontWeight(value)) {
-        errors.push(
-          fieldError(kind, field, "expected normal, bold, or 100–900"),
-        );
-        return undefined;
-      }
-      return value.trim();
-    case "fontStyle":
-      if (!isSafeFontStyle(value)) {
-        errors.push(
-          fieldError(kind, field, "expected normal, italic, or oblique"),
-        );
-        return undefined;
-      }
-      return value.trim();
-    case "initialCap":
-    case "indicate":
-      if (value !== "true" && value !== "false") {
-        errors.push(fieldError(kind, field, 'expected "true" or "false"'));
-        return undefined;
-      }
-      return value;
-    case "htmlTag":
-      if (!isAllowedHtmlTag(value.trim())) {
-        errors.push(
-          fieldError(
-            kind,
-            field,
-            "expected an allowlisted HTML tag (h1–h6, p, div, aside, section, blockquote, span)",
-          ),
-        );
-        return undefined;
-      }
-      return value.trim();
-    case "textAlign":
-      if (!isSafeTextAlign(value)) {
-        errors.push(
-          fieldError(kind, field, "expected left, center, or justify"),
-        );
-        return undefined;
-      }
-      return value.trim().toLowerCase();
-    case "dir":
-      if (!isSafeDir(value)) {
-        errors.push(fieldError(kind, field, "expected rtl or ltr"));
-        return undefined;
-      }
-      return value.trim().toLowerCase();
-    default:
-      return undefined;
-  }
+  errors.push({ path: `/${kind}/${field}`, message });
+  return null;
 }
 
 /**
@@ -211,7 +111,7 @@ export function sanitizeStyles(data: unknown): {
     if (fields.length === 0 && Object.keys(rawStyle).length > 0) continue;
 
     for (const [field, value] of fields) {
-      if (!ALLOWED_FIELDS.has(field)) {
+      if (!FIELDS.has(field)) {
         errors.push({
           path: `/${kind}/${field}`,
           message: "unknown style field",
@@ -219,7 +119,7 @@ export function sanitizeStyles(data: unknown): {
         continue;
       }
       const safe = validateField(kind, field, value, errors);
-      if (safe === undefined) continue;
+      if (safe === null) continue;
       entry[field] = safe;
     }
 

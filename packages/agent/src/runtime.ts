@@ -25,12 +25,10 @@ export const waitingResult = s.object({
   message: s.string(),
 });
 
-export type RuntimeOptions = { waitMs?: number; now?: () => number; tools?: Tool<unknown>[] };
+export type RuntimeOptions = { waitMs?: number };
 
 export function createRuntime(host: AgentHost, options: RuntimeOptions = {}) {
   const waitMs = options.waitMs ?? WAIT_MS;
-  const now = options.now ?? Date.now;
-  const tools = options.tools ?? TOOLS;
   const grants = new Set<QuestionKind>();
   const snapshots = new Map<string, Prayer>();
   const steps: AgentSteps = new Map();
@@ -47,7 +45,7 @@ export function createRuntime(host: AgentHost, options: RuntimeOptions = {}) {
 
   const logged = () => logListeners.forEach((listener) => listener());
   const note = (tool: string, outcome: CallRecord["outcome"]): CallRecord => {
-    const entry = { at: now(), tool, outcome };
+    const entry = { at: Date.now(), tool, outcome };
     log.unshift(entry);
     if (log.length > LOG_SIZE) log.pop();
     logged();
@@ -184,10 +182,10 @@ export function createRuntime(host: AgentHost, options: RuntimeOptions = {}) {
   }
 
   return {
-    tools,
+    tools: TOOLS,
     /** Null for a tool that does not exist. */
     async call(name: string, args: unknown): Promise<Outcome | null> {
-      const tool = tools.find((t) => t.name === name);
+      const tool = TOOLS.find((t) => t.name === name);
       if (!tool) return null;
       const value = args ?? {};
       const problem = tool.input.check(value, "");

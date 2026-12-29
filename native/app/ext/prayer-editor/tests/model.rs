@@ -1,27 +1,14 @@
 //! What keys, pointer and input method do, without a screen.
 
-use std::sync::{Arc, OnceLock};
 
+mod common;
+
+use common::fonts;
 use prayer_editor::model::{Editor, Mods, Out};
 use prayer_editor::protocol::{
     CellStyle, Geometry, Padding, RowData, Run, RunKind, RunStyle, Setup, Update,
 };
 use prayer_editor::spell::Answer;
-use prayer_typeset::FontStore;
-
-fn fonts() -> Arc<FontStore> {
-    static STORE: OnceLock<Arc<FontStore>> = OnceLock::new();
-    STORE
-        .get_or_init(|| {
-            let mut store = FontStore::new();
-            store.add_dir(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../../../packages/typeset/fonts"
-            ));
-            Arc::new(store)
-        })
-        .clone()
-}
 
 fn text(v: &str) -> Vec<Run> {
     vec![Run {

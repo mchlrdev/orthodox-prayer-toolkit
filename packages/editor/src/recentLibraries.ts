@@ -1,3 +1,5 @@
+import { readStored, writeStored } from "./stored";
+
 const STORAGE_KEY = "orthodox-prayer-toolkit.recent-libraries";
 const MAX_RECENT = 10;
 
@@ -17,38 +19,24 @@ function isRecentLibrary(value: unknown): value is RecentLibrary {
   );
 }
 
-function readStore(): RecentLibrary[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isRecentLibrary).slice(0, MAX_RECENT);
-  } catch {
-    return [];
-  }
+export function loadRecentLibraries(): RecentLibrary[] {
+  const parsed = readStored(STORAGE_KEY);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter(isRecentLibrary).slice(0, MAX_RECENT);
 }
 
 function writeStore(entries: RecentLibrary[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries.slice(0, MAX_RECENT)));
-  } catch {
-    // Quota / private mode — ignore; recents are best-effort UX.
-  }
-}
-
-export function loadRecentLibraries(): RecentLibrary[] {
-  return readStore();
+  writeStored(STORAGE_KEY, entries.slice(0, MAX_RECENT));
 }
 
 /** Move `path` to the front (newest). Returns the updated list. */
 export function pushRecentLibrary(path: string): RecentLibrary[] {
   const normalized = path.trim();
-  if (!normalized) return readStore();
+  if (!normalized) return loadRecentLibraries();
   const now = Date.now();
   const next = [
     { path: normalized, lastOpened: now },
-    ...readStore().filter((e) => e.path !== normalized),
+    ...loadRecentLibraries().filter((e) => e.path !== normalized),
   ].slice(0, MAX_RECENT);
   writeStore(next);
   return next;
@@ -56,7 +44,7 @@ export function pushRecentLibrary(path: string): RecentLibrary[] {
 
 /** Drop a path (e.g. missing folder). Returns the updated list. */
 export function removeRecentLibrary(path: string): RecentLibrary[] {
-  const next = readStore().filter((e) => e.path !== path);
+  const next = loadRecentLibraries().filter((e) => e.path !== path);
   writeStore(next);
   return next;
 }

@@ -73,31 +73,26 @@ const cargo = (...args) => cargoIn(app, ...args);
 const manifest = join(app, ".nsh", "rust", "Cargo.toml");
 const pkg = /^name = "([^"]+)"/m.exec(readFileSync(runner, "utf8"))[1];
 const shipped = new Set();
-for (const target of TARGETS) {
-  const tree = cargo(
-    "tree", "--manifest-path", manifest, "-p", pkg, "--no-default-features", "--features", FEATURES,
-    "--target", target, "-e", "normal,no-proc-macro", "--prefix", "none", "--format", "{p}", "--locked",
-  );
-  for (const line of tree.split("\n")) {
-    const [name, version] = line.split(" ");
-    if (version) shipped.add(`${name} ${version.slice(1)}`);
+/** Adds the crates `run` lists for `manifestPath` on every target. */
+function ship(run, manifestPath, ...args) {
+  for (const target of TARGETS) {
+    const tree = run(
+      "tree", "--manifest-path", manifestPath, ...args,
+      "--target", target, "-e", "normal,no-proc-macro", "--prefix", "none", "--format", "{p}", "--locked",
+    );
+    for (const line of tree.split("\n")) {
+      const [name, version] = line.split(" ");
+      if (version) shipped.add(`${name} ${version.slice(1)}`);
+    }
   }
 }
+ship(cargo, manifest, "-p", pkg, "--no-default-features", "--features", FEATURES);
 // The helper programs of Import are built from a workspace of their own.
 const helperManifest = join(repo, "native", "import", "Cargo.toml");
-for (const target of TARGETS) {
-  const tree = cargoIn(
-    dirname(helperManifest), "tree", "--manifest-path", helperManifest, "-p", "prayer-reader", "-p", "prayer-model",
-    "--target", target, "-e", "normal,no-proc-macro", "--prefix", "none", "--format", "{p}", "--locked",
-  );
-  for (const line of tree.split("\n")) {
-    const [name, version] = line.split(" ");
-    if (version) shipped.add(`${name} ${version.slice(1)}`);
-  }
-}
+const inHelpers = (...args) => cargoIn(dirname(helperManifest), ...args);
+ship(inHelpers, helperManifest, "-p", "prayer-reader", "-p", "prayer-model");
 const packagesOf = (path, run = cargo) => JSON.parse(run("metadata", "--manifest-path", path, "--format-version", "1", "--locked")).packages;
 const metadata = new Map();
-const inHelpers = (...args) => cargoIn(dirname(helperManifest), ...args);
 for (const p of [...packagesOf(manifest), ...packagesOf(helperManifest, inHelpers)]) metadata.set(`${p.name} ${p.version}`, p);
 /** The toolkit's own crates, which the root licence covers. */
 const ours = (crate) => !crate.source && crate.manifest_path.startsWith(repo) && !crate.manifest_path.includes(join("target", "patched"));

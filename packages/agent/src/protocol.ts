@@ -3,6 +3,7 @@
  * 2026-07-28 (every request names its version in `_meta`) and the handshake
  * versions before it (`initialize`), which most clients still speak.
  */
+import { isRecord } from "./schema";
 import type { AgentHost } from "./host";
 import { encodePrompt, PROMPTS, RESOURCES } from "./resources";
 import { waitingResult, type Runtime } from "./runtime";
@@ -48,8 +49,6 @@ class RpcError extends Error {
 
 type Params = Record<string, unknown>;
 type Message = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
-
-const isRecord = (v: unknown): v is Params => typeof v === "object" && v !== null && !Array.isArray(v);
 
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -110,10 +109,7 @@ export function createProtocol(host: AgentHost, runtime: Runtime) {
         };
       }
       case "resources/list":
-        return {
-          result: { resources: RESOURCES.map(({ name, ...rest }) => ({ name, ...rest })) },
-          cached: true,
-        };
+        return { result: { resources: RESOURCES }, cached: true };
       case "resources/templates/list":
         return { result: { resourceTemplates: [] }, cached: true };
       case "resources/read": {

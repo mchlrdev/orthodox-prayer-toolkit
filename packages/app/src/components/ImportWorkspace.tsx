@@ -50,7 +50,6 @@ import {
   markedPieces,
   sample,
   sourceParts,
-  type SourcePart,
   type SegmentInfo,
   segmentsAbove,
 } from "@orthodox-prayer-toolkit/import/importDraft/sourceView";
@@ -99,7 +98,7 @@ function lookAttrs(look: SegmentInfo["look"], bodySize: number | null) {
 }
 
 /** Segment text with its marks (inline runs that look different) drawn in. */
-function MarkedText({ part }: { part: SourcePart }) {
+function MarkedText({ part }: { part: SegmentInfo }) {
   return markedPieces(part.text, part.marks).map((piece, i) =>
     piece.mark ? (
       <span

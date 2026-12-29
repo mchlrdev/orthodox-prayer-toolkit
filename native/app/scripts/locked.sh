@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs a command holding native/app's nsh lock: `nsh test`, `run` and `package`
 # all rewrite .nsh/, so only one of them may run at a time.
-#   sh scripts/locked.sh nsh test tests/basic.test.tsx
+#   sh scripts/locked.sh nsh test tests/import.test.tsx
 lock="$(cd "$(dirname "$0")/.." && pwd)/target/.nsh-lock"
 mkdir -p "$(dirname "$lock")"
 until mkdir "$lock" 2>/dev/null; do

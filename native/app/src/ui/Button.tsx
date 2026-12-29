@@ -1,5 +1,5 @@
 /** Buttons as the app's Mantine theme draws them. */
-import { Text, View, type JSX, type ViewRef } from "nsh";
+import { Text, type ViewRef } from "nsh";
 import { Pressable } from "./Pressable";
 import { Icon, type IconName } from "./Icon";
 import { Tip } from "./Tip";
@@ -113,7 +113,6 @@ export function IconButton(props: {
   class?: string;
   testID?: string;
   onPress?: () => void;
-  children?: JSX.Element;
 }) {
   const tipText = () => (props.tip === true ? props.label : typeof props.tip === "string" ? props.tip : null);
   return (
@@ -133,11 +132,6 @@ export function IconButton(props: {
         size={props.iconSize ?? 16}
         class={props.pressed ? "tint-brand" : (props.tint ?? "tint-muted-foreground")}
       />
-      {props.children}
     </Pressable>
   );
-}
-
-export function Row(props: { children: JSX.Element; class?: string }) {
-  return <View class={`flex-row items-center gap-2 ${props.class ?? ""}`}>{props.children}</View>;
 }

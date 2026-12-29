@@ -1,3 +1,4 @@
+import { readStored, writeStored } from "./stored";
 import {
   isAllowedHtmlTag,
   isAllowedWrapperTag,
@@ -273,93 +274,37 @@ function isPrefs(value: unknown): value is ExportPrefs {
 }
 
 function readStore(): PrefsStore {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return {};
-    }
-    const store: PrefsStore = {};
-    for (const [root, prayers] of Object.entries(
-      parsed as Record<string, unknown>,
-    )) {
-      if (!prayers || typeof prayers !== "object" || Array.isArray(prayers)) {
-        continue;
-      }
-      const byPath: Record<string, ExportPrefs> = {};
-      for (const [path, prefs] of Object.entries(
-        prayers as Record<string, unknown>,
-      )) {
-        if (isPrefs(prefs)) byPath[path] = prefs;
-      }
-      if (Object.keys(byPath).length > 0) store[root] = byPath;
-    }
-    return store;
-  } catch {
+  const parsed = readStored(STORAGE_KEY);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return {};
   }
+  const store: PrefsStore = {};
+  for (const [root, prayers] of Object.entries(
+    parsed as Record<string, unknown>,
+  )) {
+    if (!prayers || typeof prayers !== "object" || Array.isArray(prayers)) {
+      continue;
+    }
+    const byPath: Record<string, ExportPrefs> = {};
+    for (const [path, prefs] of Object.entries(
+      prayers as Record<string, unknown>,
+    )) {
+      if (isPrefs(prefs)) byPath[path] = prefs;
+    }
+    if (Object.keys(byPath).length > 0) store[root] = byPath;
+  }
+  return store;
 }
 
 function writeStore(store: PrefsStore): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-  } catch {
-    // Quota / private mode — ignore; export prefs are best-effort UX.
-  }
-}
-
-function clonePrefs(prefs: ExportPrefs): ExportPrefs {
-  const next: ExportPrefs = {};
-  if (prefs.format !== undefined) next.format = prefs.format;
-  if (prefs.variant !== undefined) next.variant = { ...prefs.variant };
-  if (prefs.includeBlocksWithoutTranslation !== undefined) {
-    next.includeBlocksWithoutTranslation =
-      prefs.includeBlocksWithoutTranslation;
-  }
-  if (prefs.tagMap !== undefined) next.tagMap = { ...prefs.tagMap };
-  if (prefs.wrapperEnabled !== undefined) {
-    next.wrapperEnabled = prefs.wrapperEnabled;
-  }
-  if (prefs.wrapperTag !== undefined) next.wrapperTag = prefs.wrapperTag;
-  if (prefs.wrapperAttributes !== undefined) {
-    next.wrapperAttributes = prefs.wrapperAttributes;
-  }
-  if (prefs.layoutFormat !== undefined) next.layoutFormat = prefs.layoutFormat;
-  if (prefs.layoutPrefixStem !== undefined) {
-    next.layoutPrefixStem = prefs.layoutPrefixStem;
-  }
-  if (prefs.parallelLeft !== undefined) {
-    next.parallelLeft = { ...prefs.parallelLeft };
-  }
-  if (prefs.parallelRight !== undefined) {
-    next.parallelRight = { ...prefs.parallelRight };
-  }
-  if (prefs.parallelGutterColumn !== undefined) {
-    next.parallelGutterColumn = prefs.parallelGutterColumn;
-  }
-  if (prefs.parallelSpeakerGutterColumn !== undefined) {
-    next.parallelSpeakerGutterColumn = prefs.parallelSpeakerGutterColumn;
-  }
-  if (prefs.speakerPlacement !== undefined) {
-    next.speakerPlacement = prefs.speakerPlacement;
-  }
-  if (prefs.speakerParallelPlacement !== undefined) {
-    next.speakerParallelPlacement = prefs.speakerParallelPlacement;
-  }
-  if (prefs.speakerForm !== undefined) next.speakerForm = prefs.speakerForm;
-  if (prefs.speakerSeparator !== undefined) {
-    next.speakerSeparator = prefs.speakerSeparator;
-  }
-  return next;
+  writeStored(STORAGE_KEY, store);
 }
 
 export function loadExportPrefs(
   libraryRoot: string,
   path: string,
 ): ExportPrefs | null {
-  const prefs = readStore()[libraryRoot]?.[path];
-  return prefs ? clonePrefs(prefs) : null;
+  return readStore()[libraryRoot]?.[path] ?? null;
 }
 
 /**
@@ -373,8 +318,7 @@ export function saveExportPrefs(
   patch: ExportPrefsPatch,
 ): void {
   const store = readStore();
-  const existing = store[libraryRoot]?.[path] ?? {};
-  const next: ExportPrefs = clonePrefs(existing);
+  const next: ExportPrefs = store[libraryRoot]?.[path] ?? {};
   if (patch.format !== undefined) next.format = patch.format;
   if (patch.variant !== undefined) next.variant = { ...patch.variant };
   if (patch.includeBlocksWithoutTranslation !== undefined) {

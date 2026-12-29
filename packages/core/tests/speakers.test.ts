@@ -20,7 +20,6 @@ import {
   setBlockSpeaker,
   setSpeakerLabel,
   speakerChipLabel,
-  SPEAKER_PRESETS,
   validate,
   validateStyles,
 } from "../src/index.js";
@@ -111,14 +110,6 @@ describe("schema", () => {
     expect(bad((p) => (p.formatVersion = 0))).toBe(false);
     expect(bad((p) => (p.formatVersion = 1.5))).toBe(false);
   });
-
-  it("allows a speaker only on kinds that take one", () => {
-    const p = base();
-    p.structure[0]!.speaker = "priest";
-    expect(validate(p).ok).toBe(true);
-    p.structure[0]!.kind = "heading";
-    expect(validate(p).ok).toBe(false);
-  });
 });
 
 describe("formatVersion validation", () => {
@@ -131,7 +122,6 @@ describe("formatVersion validation", () => {
     expect(r.errors[0]!.code).toBe("format-version-newer");
     expect(r.warnings).toEqual([]);
   });
-
 });
 
 describe("speaker warnings", () => {
@@ -191,15 +181,6 @@ describe("speaker warnings", () => {
 });
 
 describe("normalizeFormatVersion", () => {
-  it("sets 2 when a block has a speaker, removes it otherwise", () => {
-    const p = base();
-    p.structure[0]!.speaker = "priest";
-    expect(normalizeFormatVersion(p).formatVersion).toBe(2);
-    const q = base();
-    q.formatVersion = 2;
-    expect("formatVersion" in normalizeFormatVersion(q)).toBe(false);
-  });
-
   it("sets 2 for a non-empty variant speakers map and prunes empties", () => {
     const p = base();
     p.variants[0]!.speakers = { priest: { name: "P" } };

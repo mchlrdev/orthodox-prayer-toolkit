@@ -3,7 +3,6 @@
 
 use std::ops::Range;
 
-use unicode_segmentation::UnicodeSegmentation;
 
 use crate::document::{CellState, Document};
 use crate::layout::Line;
@@ -46,12 +45,8 @@ pub enum Movement {
     Right,
     Up,
     Down,
-    WordLeft,
-    WordRight,
     LineStart,
     LineEnd,
-    DocumentStart,
-    DocumentEnd,
 }
 
 /// Where a movement went. `goal_x` is to be passed on to the next Up or Down,
@@ -345,36 +340,6 @@ impl Document {
                 let byte = near(if forward { lines.first() } else { lines.last() }?);
                 moved(self.position(other, column, byte, Affinity::Downstream)?)
             }
-            Movement::WordLeft | Movement::WordRight => {
-                let forward = (movement == Movement::WordRight) != rtl;
-                let text = &found.cell.text.text;
-                let byte = if forward {
-                    text.unicode_word_indices()
-                        .map(|(i, w)| i + w.len())
-                        .find(|end| *end > at)
-                } else {
-                    text.unicode_word_indices()
-                        .map(|(i, _)| i)
-                        .rfind(|start| *start < at)
-                };
-                if let Some(byte) = byte {
-                    return moved(self.position(row, column, byte, Affinity::Downstream)?);
-                }
-                let edge = if forward { text_len } else { 0 };
-                if at != edge {
-                    return moved(self.position(row, column, edge, Affinity::Downstream)?);
-                }
-                let Some(other) = self.neighbour(row, column, forward) else {
-                    return moved(position.clone());
-                };
-                let end = self.rows[other].cells[column].as_ref()?.text.text.len();
-                moved(self.position(
-                    other,
-                    column,
-                    if forward { 0 } else { end },
-                    Affinity::Downstream,
-                )?)
-            }
             Movement::LineStart => {
                 let byte = line.start as usize;
                 moved(self.position(row, column, byte, Affinity::Downstream)?)
@@ -391,17 +356,6 @@ impl Document {
                     Affinity::Downstream
                 };
                 moved(self.position(row, column, byte, affinity)?)
-            }
-            Movement::DocumentStart => {
-                let first = (0..self.rows.len())
-                    .find(|&i| self.rows[i].cells.get(column).is_some_and(Option::is_some))?;
-                moved(self.position(first, column, 0, Affinity::Downstream)?)
-            }
-            Movement::DocumentEnd => {
-                let last = (0..self.rows.len())
-                    .rfind(|&i| self.rows[i].cells.get(column).is_some_and(Option::is_some))?;
-                let end = self.rows[last].cells[column].as_ref()?.text.text.len();
-                moved(self.position(last, column, end, Affinity::Downstream)?)
             }
         }
     }
@@ -481,21 +435,6 @@ impl Document {
     }
 
     /// The word (or the space, or the mark) at a position, for double clicks.
-    pub fn word_at(&mut self, position: &Position) -> Option<(Position, Position)> {
-        let (row, found) = self.find(position)?;
-        let (at, text) = (found.at, &found.cell.text.text);
-        let (start, word) = text
-            .split_word_bound_indices()
-            .take_while(|(i, _)| *i <= at)
-            .last()
-            .unwrap_or((0, ""));
-        let end = start + word.len();
-        Some((
-            self.position(row, position.column, start, Affinity::Downstream)?,
-            self.position(row, position.column, end, Affinity::Upstream)?,
-        ))
-    }
-
     /// Highlight rectangles of the text between two positions of one column on
     /// the endless page, for the lines between `y0` and `y1` only when given.
     pub fn selection_rects(

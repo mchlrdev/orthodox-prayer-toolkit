@@ -5,7 +5,7 @@
  */
 import { expect, type App } from "nsh/test";
 import { readFile } from "fs/promises";
-import { fill, otherLanguage } from "./helpers";
+import { fill, otherLanguage, chooseImport, submitImport } from "./helpers";
 
 const GERMAN = ["Eins (1).", "Zwei (2).", "Drei (3).", "Vier (4).", "Fünf (5).", "Sechs (6).", "Sieben (7)."];
 const greek = (numbers: number[]) => numbers.map((n) => (n ? `Στίχος (${n}).` : "Περισσόν."));
@@ -32,8 +32,7 @@ export async function translate(
     await app.type("id:import-text", text);
     await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
   };
-  await app.press("role:button[Library menu]");
-  await app.press("text:Import…");
+  await chooseImport(app);
   await app.waitFor("id:import-text");
   await add(GERMAN.join("\n\n"));
   await app.press("id:import-submit");
@@ -44,8 +43,7 @@ export async function translate(
   await app.press("id:import-language");
   await otherLanguage(app);
   await app.type("Language code", "el");
-  await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 20_000 });
-  await app.press("id:import-submit");
+  await submitImport(app);
   await app.waitUntil(() => !app.shows("id:import-text"), { timeout: 10_000 });
   await added(app);
 

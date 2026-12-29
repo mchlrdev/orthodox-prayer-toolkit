@@ -22,10 +22,6 @@ export function resolveDir(
   return variantRtl === true ? "rtl" : "ltr";
 }
 
-export function variantIsRtl(rtl: boolean | undefined): boolean {
-  return rtl === true;
-}
-
 export function resolveBlockDir(
   variant: Pick<VariantMeta, "rtl">,
   kind: string,

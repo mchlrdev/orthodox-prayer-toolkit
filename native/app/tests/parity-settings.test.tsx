@@ -184,7 +184,6 @@ describe("export", () => {
       await app.press("id:run-export");
       await app.waitFor("Exported");
       const written = await readdir(out);
-      console.log(format.pick, written);
       expect(written.some((name) => name.endsWith(format.file.split(".").at(-1)!))).toBe(true);
       expect(app.shows("id:run-export")).toBe(false);
     });

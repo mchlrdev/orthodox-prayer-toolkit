@@ -6,7 +6,7 @@
  */
 import { describe, expect, open, test, type App } from "nsh/test";
 import { readFile, writeFile } from "fs/promises";
-import { APP, cells, copyLibrary, fill, frames, pressCell, still } from "./helpers";
+import { APP, cells, copyLibrary, fill, frames, pressCell, still, recentStorage, chooseImport } from "./helpers";
 
 /** "real-model", or "real-model:13" for the first and third case alone. */
 const [input, only] = (process.env.PRAYER_TOOLKIT_REAL_INPUT ?? "").split(":");
@@ -174,8 +174,7 @@ async function until(app: App, check: () => boolean | Promise<boolean>, ms = 8 *
 }
 
 async function pasteImport(app: App, text: string): Promise<void> {
-  await app.press("role:button[Library menu]");
-  await app.press("text:Import…");
+  await chooseImport(app);
   await app.waitFor("id:import-text");
   await app.type("id:import-text", text);
   await app.waitUntil(() => app.enabled("id:import-submit"), { timeout: 30_000 });
@@ -212,11 +211,7 @@ async function openExamples(): Promise<{ app: App; dir: string }> {
   const app = await open("../App.tsx", {
     width: 1280,
     height: 840,
-    storage: {
-      "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: "9999.0.0" }),
-      "orthodox-prayer-toolkit.recent-libraries": JSON.stringify([{ path: dir, lastOpened: 1 }]),
-      "orthodox-prayer-toolkit.trusted-libraries": JSON.stringify([dir]),
-    },
+    storage: recentStorage(dir),
   });
   const name = `text:${dir.split("/").at(-1)}`;
   await app.waitFor(name, { timeout: 15_000 });

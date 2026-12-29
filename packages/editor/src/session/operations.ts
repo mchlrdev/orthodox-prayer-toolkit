@@ -53,7 +53,6 @@ import {
 } from "./history";
 import { writeLibraryStylesFile } from "./libraryFiles";
 import type {
-  LeaveAction,
   PrayerSessionState,
   SessionDraft,
   SessionNotice,
@@ -125,10 +124,6 @@ export function sidebarEntries(state: PrayerSessionState): CatalogEntry[] {
   });
 }
 
-export function resetForLibrary(): PrayerSessionState {
-  return emptySessionState();
-}
-
 /**
  * Whether dropping the draft at `path` would lose something: its own edits, or
  * an unsaved print layout, which is a change of its Prayer. A draft that holds
@@ -138,15 +133,6 @@ function holdsWork(state: PrayerSessionState, path: string, draft: SessionDraft)
   if (draft.dirty) return true;
   const layout = state.catalog ? getLayoutDraft(state.catalog.root, path) : undefined;
   return layout !== undefined && isLayoutDirty(layout);
-}
-
-export function clearSelection(state: PrayerSessionState): PrayerSessionState {
-  const path = state.selectedPath;
-  if (!path) return state;
-  const drafts = { ...state.drafts };
-  const current = drafts[path];
-  if (current && !holdsWork(state, path, current)) delete drafts[path];
-  return { ...state, selectedPath: null, drafts };
 }
 
 export function evictPreviousClean(
@@ -549,16 +535,6 @@ export async function discardDirty(
   }
 }
 
-export function requestLeave(
-  state: PrayerSessionState,
-  action: LeaveAction,
-): SessionOpResult {
-  if (hasUnsaved(state)) {
-    return { state: { ...state, pendingLeave: action }, notices: [] };
-  }
-  return { state: { ...state, pendingLeave: null }, notices: [] };
-}
-
 export function clearPendingLeave(
   state: PrayerSessionState,
 ): PrayerSessionState {
@@ -721,13 +697,7 @@ export async function createPrayerFile(
   } catch (err) {
     return {
       state,
-      notices: [
-        {
-          color: "accent",
-          title: "Create failed",
-          message: plainError(err),
-        },
-      ],
+      notices: [errorNotice("Create failed", err)],
     };
   }
 }
@@ -793,13 +763,7 @@ export async function deletePrayer(
   } catch (err) {
     return {
       state,
-      notices: [
-        {
-          color: "accent",
-          title: "Delete failed",
-          message: plainError(err),
-        },
-      ],
+      notices: [errorNotice("Delete failed", err)],
     };
   }
 }
@@ -930,7 +894,7 @@ const NOT_EXPORTED = "No permission to write there.";
 export async function exportEntry(
   state: PrayerSessionState,
   api: PrayerToolkitApi,
-  entry: CatalogEntry,
+  entry: Pick<CatalogEntry, "path">,
   variant: ActiveVariant,
   format: ExportFormat = "flat-json",
   options: ExportOptions = {},
@@ -968,13 +932,7 @@ export async function exportEntry(
     } catch (err) {
       return {
         state,
-        notices: [
-          {
-            color: "accent",
-            title: "Export failed",
-            message: plainError(err, NOT_EXPORTED),
-          },
-        ],
+        notices: [errorNotice("Export failed", err, NOT_EXPORTED)],
         exportedPath: false,
       };
     }
@@ -998,22 +956,16 @@ export async function exportEntry(
   } catch (err) {
     return {
       state,
-      notices: [
-        {
-          color: "accent",
-          title: "Export failed",
-          message: plainError(err, NOT_EXPORTED),
-        },
-      ],
+      notices: [errorNotice("Export failed", err, NOT_EXPORTED)],
       exportedPath: false,
     };
   }
 }
 
-export function errorNotice(title: string, err: unknown): SessionNotice {
+export function errorNotice(title: string, err: unknown, denied?: string): SessionNotice {
   return {
     color: "accent",
     title,
-    message: plainError(err),
+    message: plainError(err, denied),
   };
 }

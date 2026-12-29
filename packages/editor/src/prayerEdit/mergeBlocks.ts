@@ -4,12 +4,11 @@ import {
   toRuns,
   type InlineContent,
   type Prayer,
-  type TextRun,
   type Translation,
 } from "@orthodox-prayer-toolkit/core";
 import { sameVariant, type ActiveVariant } from "../variant";
 import { applyCommittedContent } from "./commitContent";
-import { inlineToLines } from "./lines";
+import { inlineToLines, linesToInline } from "./lines";
 import { usesLines } from "./translations";
 
 /** Which of the two Blocks the caret was in; its Kind and id survive. */
@@ -22,15 +21,6 @@ export type MergeResult = {
   /** Plain-text caret offset at the seam in the column the user typed in. */
   caret: number;
 };
-
-function linesToInline(lines: InlineContent[]): InlineContent {
-  const runs: TextRun[] = [];
-  lines.forEach((line, i) => {
-    if (i > 0) runs.push({ t: "text", v: "\n" });
-    runs.push(...toRuns(line));
-  });
-  return packInline(runs) ?? "";
-}
 
 /** A translation's content in line form (verse) or inline form (text Kinds). */
 function contentAs(

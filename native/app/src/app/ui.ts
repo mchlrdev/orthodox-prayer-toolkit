@@ -79,7 +79,6 @@ export const focusedBlock = signal<string | null>(null);
 export const scrollAnchor = signal<string | null>(null);
 export const uncommitted = signal(false);
 export const editorApi = signal<EditorHandle | null>(null);
-export const setEditorApi = (handle: EditorHandle | null) => editorApi.set(handle);
 
 /** The custom Kind being edited from a Kind picker. */
 export const editKind = signal<string | null>(null);

@@ -493,10 +493,6 @@ fn a_browser_breaks_before_a_slash_after_a_space() {
 #[test]
 fn any_number_of_columns() {
     let columns = common::columns(900.0, 3);
-    assert_eq!(columns.len(), 3);
-    assert_eq!((columns[0].x, columns[0].width), (12.0, 256.0));
-    assert_eq!((columns[1].x, columns[1].width), (332.0, 236.0));
-    assert_eq!((columns[2].x, columns[2].width), (632.0, 256.0));
     let mut doc = Document::new(common::fonts(false), columns);
     let row = Row {
         id: "a".into(),

@@ -8,13 +8,14 @@ import { layoutNotice, setAsideLayout } from "./persistPrayer";
 import { fileStem, prayerName } from "./names";
 import type { PrayerToolkitApi } from "../host";
 import type { CatalogEntry } from "../catalog";
+import { parseJsonSafe } from "../catalog/build";
 import {
   evictPreviousClean,
   putPrayerFromText,
+  errorNotice,
 } from "./operations";
 import { prayerFileText } from "./persistPrayer";
 import { plainProblem } from "../plainProblem";
-import { plainError } from "./plainError";
 import type { PrayerSessionState, SessionOpResult } from "./types";
 
 export type ImportedPrayerPath =
@@ -25,16 +26,8 @@ function fileBasename(path: string): string {
   return path.replace(/\\/g, "/").split("/").pop() ?? path;
 }
 
-function parseJson(text: string): unknown | null {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return null;
-  }
-}
-
 function prayerIdFromText(content: string): string | null {
-  const data = parseJson(content);
+  const data = parseJsonSafe(content);
   if (typeof data !== "object" || data === null || !("id" in data)) {
     return null;
   }
@@ -84,13 +77,7 @@ export async function exportPrayerFile(
     } catch (err) {
       return {
         state,
-        notices: [
-          {
-            color: "accent",
-            title: "Could not save the copy",
-            message: plainError(err),
-          },
-        ],
+        notices: [errorNotice("Could not save the copy", err)],
         exportedPath: false,
       };
     }
@@ -109,26 +96,14 @@ export async function exportPrayerFile(
   } catch (err) {
     return {
       state,
-      notices: [
-        {
-          color: "accent",
-          title: "Could not save the copy",
-          message: plainError(err, "This folder cannot be written to."),
-        },
-      ],
+      notices: [errorNotice("Could not save the copy", err, "This folder cannot be written to.")],
       exportedPath: false,
     };
   }
 }
 
 function blankTitle(content: string): string | null {
-  let data: unknown;
-  try {
-    data = JSON.parse(content);
-  } catch {
-    return null;
-  }
-  const read = validate(data);
+  const read = validate(parseJsonSafe(content));
   const problem = read.ok ? read.warnings.find((w) => w.code === "title-blank") : undefined;
   return read.ok && problem ? plainProblem(problem, { prayer: read.prayer }) : null;
 }
@@ -146,7 +121,7 @@ export async function importPrayerFile(
   } catch (err) {
     return {
       state,
-      notices: [{ color: "accent", title: "Import failed", message: plainError(err) }],
+      notices: [errorNotice("Import failed", err)],
     };
   }
   if (!picked) return { state, notices: [] };
@@ -221,13 +196,7 @@ export async function importPrayerText(
   } catch (err) {
     return {
       state,
-      notices: [
-        {
-          color: "accent",
-          title: "Import failed",
-          message: plainError(err),
-        },
-      ],
+      notices: [errorNotice("Import failed", err)],
     };
   }
 

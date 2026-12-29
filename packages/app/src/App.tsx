@@ -1307,20 +1307,7 @@ export function App() {
           busy={busy}
           onExport={(payload) =>
             session.exportEntry(
-              {
-                path: selectedPath,
-                id: draft.id,
-                title: null,
-                description: draft.description ?? null,
-                valid: draftErrors.length === 0,
-                errors: draftErrors,
-                filenameMismatch: false,
-                kinds: [],
-                readable: true,
-                needsMigration: false,
-                variants: [],
-                scanned: true,
-              },
+              { path: selectedPath },
               payload.variant,
               payload.format,
               {

@@ -34,7 +34,7 @@ import type { CellRange, ContextRequest, EditorColumn, EditorHandle, EditorMatch
 import { editorProbe, windowShim } from "../platform/globals";
 import { sendCommand } from "../platform/commands";
 import { onSought, pick, prayerFinder, stillHere, type Finder } from "../app/store";
-import { appearance, focusedBlock, scrollAnchor, setEditorApi } from "../app/ui";
+import { appearance, focusedBlock, scrollAnchor, editorApi } from "../app/ui";
 import { takeWantedHit } from "../print/state";
 import { chatBlocks } from "../import/ui";
 import { IconButton } from "../ui/Button";
@@ -546,7 +546,7 @@ export function EditorHost(props: { draft?: ImportEditor }) {
 
   const setHandle = (next: EditorHandle) => {
     handle = next;
-    setEditorApi(next);
+    editorApi.set(next);
     setEditorHandle({
       openSpeakerMenu: () => {
         const block = actions.blockOf(focusedBlock());
@@ -575,7 +575,7 @@ export function EditorHost(props: { draft?: ImportEditor }) {
     windowShim.removeEventListener(FLUSH_EDITS_EVENT, onFlush);
     handle?.flush();
     setEditorHandle(null);
-    setEditorApi(null);
+    editorApi.set(null);
   });
 
   const noteAt = computed(() => {

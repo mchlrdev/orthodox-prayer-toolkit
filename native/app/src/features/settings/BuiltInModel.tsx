@@ -12,7 +12,7 @@ import { createHookStore } from "../../platform/react";
 import { Button } from "../../ui/Button";
 import { ConfirmButton } from "../../ui/ConfirmButton";
 import { Tip } from "../../ui/Tip";
-import { Progress } from "../../import/ChatPane";
+import { Progress , downloadLabel } from "../../import/ChatPane";
 
 export function BuiltInModel() {
   // Mounted only while its pane shows: the status is followed only then.
@@ -32,14 +32,7 @@ export function BuiltInModel() {
     const d = device();
     return d ? [modelDeviceLine(d), modelOtherGpusLine(d)].filter(Boolean).join(". ") : "";
   };
-  const download = () =>
-    status()?.state === "paused"
-      ? "Resume"
-      : status()?.state === "error"
-        ? "Try again"
-        : status()?.local
-          ? "Copy from this Mac"
-          : "Download";
+  const download = () => (status() ? downloadLabel(status()!) : "");
 
   return (
     <View class="gap-2">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { patchCatalogPrayer } from "../src/catalog";
-import { editDraft, putPrayerFromText, selectedDraft } from "../src/session/operations";
+import { editDraft, emptySessionState, putPrayerFromText, selectedDraft } from "../src/session/operations";
 import { saveAllDirty, saveSelected } from "../src/session/savePrayers";
 import { mergeOpResult } from "../src/session/opMerge";
 import { persistPrayer, prayerFileText } from "../src/session/persistPrayer";
@@ -15,18 +15,7 @@ function session(ids: string[], edited: string[] = ids) {
   const toolkit = memoryToolkit(Object.fromEntries(ids.map((id) => [`${id}.json`, onDisk(id)])));
   let catalog = emptyCatalog();
   for (const id of ids) catalog = patchCatalogPrayer(catalog, `${id}.json`, samplePrayer(id, id));
-  let state: PrayerSessionState = {
-    catalog,
-    drafts: {},
-    selectedPath: null,
-    createDraft: null,
-    createVariant: null,
-    createTemplateId: null,
-    pendingLeave: null,
-    pendingDelete: null,
-    pendingKindRename: null,
-    migrationDismissed: false,
-  };
+  let state: PrayerSessionState = { ...emptySessionState(), catalog };
   for (const id of ids) {
     state = putPrayerFromText(state, `${id}.json`, toolkit.files[`${id}.json`]!).state;
     if (edited.includes(id)) state = retitle(state, "mine");

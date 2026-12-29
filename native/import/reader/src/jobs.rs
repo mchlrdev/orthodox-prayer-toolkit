@@ -132,7 +132,6 @@ fn prepare(languages: &[String], packs: &BTreeMap<String, PathBuf>, out: &Path) 
 
 /// Runs a job; `progress` gets 0–1.
 pub fn run(request: &Request, progress: &mut dyn FnMut(f64)) -> Result<Value, String> {
-    let json = |value: &dyn erased::Json| value.to_value();
     match request {
         Request::PdfText { file } => {
             let document = pages_of(load(file, PDF_BYTES)?, PDF_PAGES)?;
@@ -210,14 +209,6 @@ pub fn run(request: &Request, progress: &mut dyn FnMut(f64)) -> Result<Value, St
     }
 }
 
-/// `serde_json::to_value` behind one signature for the differing results.
-mod erased {
-    pub trait Json {
-        fn to_value(&self) -> Result<serde_json::Value, String>;
-    }
-    impl<T: serde::Serialize> Json for T {
-        fn to_value(&self) -> Result<serde_json::Value, String> {
-            serde_json::to_value(self).map_err(|e| e.to_string())
-        }
-    }
+fn json(value: &impl serde::Serialize) -> Result<Value, String> {
+    serde_json::to_value(value).map_err(|e| e.to_string())
 }

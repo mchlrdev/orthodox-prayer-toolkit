@@ -1,5 +1,5 @@
 /** One handler for menu items and shortcuts (App.tsx's `commandRef`). */
-import { keymap } from "nsh";
+import { keymap, untracked } from "nsh";
 import { isAppCommand, type AppCommand, flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { onCommand, sendCommand } from "../platform/commands";
 import { modalCount } from "../ui/Modal";
@@ -8,7 +8,6 @@ import { find, session, type Session } from "./store";
 import { printActive, togglePrintView } from "../print/state";
 import { guardLibrary, draftFinder, importDialogOpen, importing, imports, newPrayer, openImport, saveOpen } from "../import/store";
 import { appSettings, newLibrary, librarySettings, prayerSettings, exportOpen, newTranslationOpen, conflictAsked, editorApi } from "./ui";
-import { untracked } from "nsh";
 
 /** A modal is open: most shortcuts pause (as `[aria-modal]` in the DOM). */
 export function dialogOpen(s: Session = session()): boolean {
@@ -24,6 +23,17 @@ export function dialogOpen(s: Session = session()): boolean {
     s.createDraft !== null ||
     s.pendingDelete !== null ||
     s.pendingLeave !== null
+  );
+}
+
+export function openRecent(path: string): void {
+  guardLibrary(
+    () =>
+      void session()
+        .openRecentLibrary(path)
+        .then((cleared) => {
+          if (cleared) librarySettings.set(false);
+        }),
   );
 }
 
@@ -192,6 +202,5 @@ export function listenCommands(): () => void {
     } else if (command === "close-find") {
       if (f.state.open) f.closeFind();
     } else if (command === "toggle-note" && !draft) editorHandle()?.toggleNote();
-    // "find" and "find-next" (the Edit menu) reach the find hook itself.
   });
 }

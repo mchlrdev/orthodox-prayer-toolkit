@@ -1,54 +1,27 @@
 //! A book from Core's print input (`fixtures/ostergebete.print.json`: title
 //! page, contents, an image, crop marks, padded to eight pages).
 
-use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
 
-use prayer_pdf::{Book, ColorMode, Error, Item, Options, PrintInput, Printed, print_pdf};
-use prayer_typeset::FontStore;
+mod common;
+
+use common::{count, fonts, fixture_text};
+use prayer_pdf::{Book, Error, Item, PrintInput, Printed, print_pdf};
 
 /// A 2 × 2 grey PNG with a wrong checksum over its pixels.
 const DAMAGED_PNG: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADklEQVR4nGNoaGBoaAAABQQBgYTNIqgAAAAASUVORK5CYII=";
 
-fn manifest() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-}
-
-fn fonts() -> Arc<FontStore> {
-    static FONTS: OnceLock<Arc<FontStore>> = OnceLock::new();
-    FONTS
-        .get_or_init(|| {
-            let mut store = FontStore::new();
-            store.add_dir(manifest().join("../../../packages/typeset/fonts"));
-            Arc::new(store)
-        })
-        .clone()
-}
-
 fn input() -> PrintInput {
-    let path = manifest().join("tests/fixtures/ostergebete.print.json");
-    serde_json::from_str(&std::fs::read_to_string(path).expect("fixture")).expect("print input")
+    serde_json::from_str(&fixture_text()).expect("print input")
 }
 
-fn print(input: &PrintInput, color: ColorMode) -> Printed {
-    let options = Options {
-        color,
-        authors: vec!["Test".into()],
-    };
-    print_pdf(input, fonts(), &options).expect("printed")
-}
-
-/// How often `what` stands in the file outside its compressed streams.
-fn count(pdf: &[u8], what: &str) -> usize {
-    pdf.windows(what.len())
-        .filter(|w| *w == what.as_bytes())
-        .count()
+fn print(input: &PrintInput) -> Printed {
+    print_pdf(input, fonts()).expect("printed")
 }
 
 #[test]
 fn a_book_has_its_pages_boxes_and_colours() {
     let input = input();
-    let out = print(&input, ColorMode::Print);
+    let out = print(&input);
     assert!(out.problems.is_empty(), "{:?}", out.problems);
     assert!(out.pdf.starts_with(b"%PDF-"));
     // Title, contents, the Prayer, padded.
@@ -62,9 +35,6 @@ fn a_book_has_its_pages_boxes_and_colours() {
     // The contents entry leads to its Prayer.
     assert!(count(&out.pdf, "/Link") > 0);
     assert!(count(&out.pdf, "Ostergebete") > 0, "title or bookmark");
-
-    let screen = print(&input, ColorMode::Screen);
-    assert_eq!(count(&screen.pdf, "/Separation"), 0);
 }
 
 #[test]
@@ -73,7 +43,7 @@ fn what_cannot_be_set_is_named() {
     let mut with_image = |data: &str| {
         let row = input.rows.iter_mut().find(|r| r.image.is_some());
         row.expect("image row").image.as_mut().expect("image").data = data.into();
-        print(&input, ColorMode::Print)
+        print(&input)
     };
     // Not an image at all, and a PNG whose pixels are damaged.
     for data in ["data:x;base64,AAAA", DAMAGED_PNG] {
@@ -88,7 +58,7 @@ fn what_cannot_be_set_is_named() {
     }
 
     input.columns.clear();
-    assert!(print_pdf(&input, fonts(), &Options::default()).is_err());
+    assert!(print_pdf(&input, fonts()).is_err());
 }
 
 fn book(input: &PrintInput) -> (Book, Result<(), Error>) {
@@ -218,7 +188,7 @@ fn export_keeps_the_pages_and_text_at_the_press() {
     assert_ne!(pages(&mut live), expected);
     std::thread::spawn(move || {
         assert_eq!(pages(&mut snapshot), expected);
-        let pdf = snapshot.pdf(&Options::default()).expect("exported");
+        let pdf = snapshot.pdf().expect("exported");
         assert_eq!(pdf.pages, expected.len());
     })
     .join()

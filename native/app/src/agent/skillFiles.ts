@@ -1,7 +1,8 @@
 /** "Save skill…": the two skills into a folder the user chooses. */
+import { isDirectory } from "../platform/api";
 import { AlertDialog } from "nsh/base";
 import { FileDialog } from "nsh/desktop";
-import { mkdir, stat } from "fs/promises";
+import { mkdir } from "fs/promises";
 import { homedir } from "os";
 import { join } from "path";
 import { AgentFiles } from "agent-server";
@@ -13,20 +14,12 @@ const SKILLS = [
   { folder: "encode-prayer", document: "encode-prayer" },
 ];
 
-async function isFolder(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
 async function write(): Promise<void> {
   const usual = join(homedir(), ".claude", "skills");
   const folder = await FileDialog.openFolder({
     title: "Save the skills (Claude Code reads ~/.claude/skills)",
     buttonLabel: "Save here",
-    directory: (await isFolder(usual)) ? usual : homedir(),
+    directory: (await isDirectory(usual)) ? usual : homedir(),
   });
   if (!folder) return;
   const targets = SKILLS.map((skill) => ({ ...skill, file: join(folder, skill.folder, "SKILL.md") }));

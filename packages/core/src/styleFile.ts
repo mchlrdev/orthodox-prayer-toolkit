@@ -1,11 +1,6 @@
+import { isPlainObject } from "./plainObject.js";
 import type { StyleMap } from "./types.js";
 import { LEGACY_STYLE_FIELDS, sanitizeStyles } from "./validateStyles.js";
-
-export { LEGACY_STYLE_FIELDS };
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** Legacy tokens per kind in a raw `styles.json` object (empty once migrated). */
 export function legacyStyleFields(

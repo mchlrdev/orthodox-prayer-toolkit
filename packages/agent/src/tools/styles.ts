@@ -1,5 +1,5 @@
 /** The Library's Kind styles. */
-import { kindDisplayLabel, isValidKindId, validateStyles, type KindStyle } from "@orthodox-prayer-toolkit/core";
+import { kindDisplayLabel, isValidKindId, validateStyles, type KindStyle, normalizeStyleColor } from "@orthodox-prayer-toolkit/core";
 import { FONT_SIZE_OPTIONS, isBoldWeight } from "@orthodox-prayer-toolkit/editor/kindFontSize";
 import { patchKindStyle } from "@orthodox-prayer-toolkit/editor/prayerEdit/kindLists";
 import * as s from "../schema";
@@ -29,7 +29,7 @@ const stylesRead = defineTool({
 
 const fields = s.object({
   fontSize: s.optional(s.string({ description: 'CSS length, e.g. "1.25rem".' })),
-  color: s.optional(s.string({ description: '"primary", "accent" or a hex colour.' })),
+  color: s.optional(s.string({ description: '"base" (the usual text colour) or "accent".' })),
   fontWeight: s.optional(s.string()),
   fontStyle: s.optional(s.oneOfStrings(["normal", "italic", "oblique"])),
   textAlign: s.optional(s.oneOfStrings(["left", "center", "justify"])),
@@ -46,7 +46,8 @@ function settingName(field: string, value: string): string {
     case "fontSize":
       return `Size ${FONT_SIZE_OPTIONS.find((o) => o.value === value)?.label ?? (value || "default")}`;
     case "color":
-      return `Color ${value === "accent" || value === "#8b2942" ? "Accent" : !value || value === "primary" ? "Default" : value}`;
+      // As it will be stored: an old hex becomes one of the two.
+      return `Color ${normalizeStyleColor(value) === "accent" ? "Accent" : "Default"}`;
     case "fontWeight":
       return onOff("Bold", isBoldWeight(value));
     case "fontStyle":

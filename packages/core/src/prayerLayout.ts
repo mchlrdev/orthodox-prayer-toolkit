@@ -8,6 +8,7 @@
  * Every value is optional; a missing value inherits: from the Kind style
  * (editor) where there is one, else the print default (see `printProps.ts`).
  */
+import { isPlainObject } from "./plainObject.js";
 import {
   KIND_PROPS,
   PAGE_FORMATS,
@@ -108,10 +109,6 @@ export function isLayoutPath(path: string): boolean {
 
 // ── Sanitize ────────────────────────────────────────────────────────────
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 const COLOR_ID = /^[a-z][a-z0-9-]{0,39}$/;
 const LANG_KEY = /^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{1,8})*$/;
 const FONT_NAME_MAX = 120;
@@ -123,7 +120,7 @@ function sanitizeFontName(value: unknown): string | undefined {
 }
 
 function sanitizeColor(raw: unknown): PrintColor | null {
-  if (!isObject(raw)) return null;
+  if (!isPlainObject(raw)) return null;
   const name = typeof raw.name === "string" ? raw.name.trim().slice(0, 60) : "";
   const cmyk = raw.cmyk;
   if (
@@ -154,7 +151,7 @@ const EDITION_NAME_MAX = 60;
 /** The readable part of a layout file's JSON; unknown or invalid values are reported, not kept. */
 export function sanitizeLayoutFile(raw: unknown): LayoutReadResult {
   const problems: PrintProblem[] = [];
-  if (!isObject(raw)) {
+  if (!isPlainObject(raw)) {
     return { file: { ...EMPTY_LAYOUT_FILE }, problems: [{ path: "", message: "Not a layout object" }], newer: false };
   }
   const version = typeof raw.formatVersion === "number" ? raw.formatVersion : LAYOUT_FORMAT_VERSION;
@@ -162,7 +159,7 @@ export function sanitizeLayoutFile(raw: unknown): LayoutReadResult {
   if (Array.isArray(raw.editions)) {
     raw.editions.forEach((entry, i) => {
       const path = `editions.${i}`;
-      if (!isObject(entry) || typeof entry.id !== "string" || !EDITION_ID.test(entry.id) || editions.some((e) => e.id === entry.id)) {
+      if (!isPlainObject(entry) || typeof entry.id !== "string" || !EDITION_ID.test(entry.id) || editions.some((e) => e.id === entry.id)) {
         problems.push({ path, message: "Not an edition" });
         return;
       }
@@ -178,7 +175,7 @@ export function sanitizeLayoutFile(raw: unknown): LayoutReadResult {
 /** The settings of one edition that the app can use; the rest go to `problems`. */
 export function sanitizeLayout(raw: unknown, at = "", problems: PrintProblem[] = []): PrayerLayout {
   const layout: PrayerLayout = {};
-  if (!isObject(raw)) {
+  if (!isPlainObject(raw)) {
     problems.push({ path: at, message: "Not a layout object" });
     return layout;
   }
@@ -189,10 +186,10 @@ export function sanitizeLayout(raw: unknown, at = "", problems: PrintProblem[] =
   const text = sanitizePrintSection(TEXT_PROPS, raw.text, sub("text"), problems);
   if (Object.keys(text).length > 0) layout.text = text;
 
-  if (isObject(raw.languages)) {
+  if (isPlainObject(raw.languages)) {
     const languages: Record<string, LanguagePrint> = {};
     for (const [lang, entry] of Object.entries(raw.languages)) {
-      if (!LANG_KEY.test(lang) || !isObject(entry)) {
+      if (!LANG_KEY.test(lang) || !isPlainObject(entry)) {
         problems.push({ path: sub(`languages.${lang}`), message: "Not a language entry" });
         continue;
       }
@@ -207,7 +204,7 @@ export function sanitizeLayout(raw: unknown, at = "", problems: PrintProblem[] =
     if (Object.keys(languages).length > 0) layout.languages = languages;
   }
 
-  if (isObject(raw.colors)) {
+  if (isPlainObject(raw.colors)) {
     const colors: Record<string, PrintColor> = {};
     for (const [id, entry] of Object.entries(raw.colors)) {
       const color = COLOR_ID.test(id) && id !== "none" ? sanitizeColor(entry) : null;
@@ -217,15 +214,15 @@ export function sanitizeLayout(raw: unknown, at = "", problems: PrintProblem[] =
     if (Object.keys(colors).length > 0) layout.colors = colors;
   }
 
-  if (isObject(raw.kinds)) {
+  if (isPlainObject(raw.kinds)) {
     const kinds: Record<string, KindPrint> = {};
     for (const [kind, entry] of Object.entries(raw.kinds)) {
-      if (!isObject(entry)) {
+      if (!isPlainObject(entry)) {
         problems.push({ path: sub(`kinds.${kind}`), message: "Expected an object" });
         continue;
       }
       const out: KindPrint = sanitizePrintSection(kindPropsFor(kind), entry, sub(`kinds.${kind}`), problems);
-      if (isObject(entry.fonts) && !(kind in PRINT_PSEUDO_KINDS && kind !== "@title")) {
+      if (isPlainObject(entry.fonts) && !(kind in PRINT_PSEUDO_KINDS && kind !== "@title")) {
         const fonts: Record<string, string> = {};
         for (const [lang, name] of Object.entries(entry.fonts)) {
           const font = LANG_KEY.test(lang) ? sanitizeFontName(name) : undefined;
@@ -251,7 +248,7 @@ export function layoutFileText(file: PrayerLayoutFile): string {
   return `${JSON.stringify({ formatVersion: LAYOUT_FORMAT_VERSION, editions: file.editions }, null, 2)}\n`;
 }
 
-const record = (v: unknown): Record<string, unknown> => (isObject(v) ? v : {});
+const record = (v: unknown): Record<string, unknown> => (isPlainObject(v) ? v : {});
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const nothing = (v: unknown) => v === undefined || (Array.isArray(v) ? v.length : Object.keys(record(v)).length) === 0;
 
@@ -264,7 +261,7 @@ function keepUnread(raw: unknown, known: unknown, edited: unknown): unknown {
     const unread = raw.filter((x) => !byId(known, record(x).id) && !byId(edited, record(x).id));
     return [...kept, ...unread];
   }
-  if (!isObject(raw) || (edited !== undefined && !isObject(edited))) return edited;
+  if (!isPlainObject(raw) || (edited !== undefined && !isPlainObject(edited))) return edited;
   const out: Record<string, unknown> = {};
   for (const key of new Set([...Object.keys(raw), ...Object.keys(record(edited))])) {
     const now = record(edited)[key];
@@ -292,7 +289,7 @@ export function layoutWriteText(file: PrayerLayoutFile, previous: string | null)
   } catch {
     // Damaged: there is nothing to keep.
   }
-  if (!isObject(raw)) return empty ? null : layoutFileText(file);
+  if (!isPlainObject(raw)) return empty ? null : layoutFileText(file);
   const out = keepUnread(raw, sanitizeLayoutFile(raw).file, file) as PrayerLayoutFile;
   if (empty && Object.keys(out).length === 2 && isEmptyLayoutFile(out)) return null;
   return `${JSON.stringify({ ...out, formatVersion: LAYOUT_FORMAT_VERSION }, null, 2)}\n`;
@@ -368,7 +365,7 @@ function prune<T extends Record<string, unknown>>(obj: T): T | undefined {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {
     if (v === undefined) continue;
-    if (isObject(v) && !Array.isArray(v)) {
+    if (isPlainObject(v) && !Array.isArray(v)) {
       const inner = prune(v);
       if (inner !== undefined) out[k] = inner;
     } else {
