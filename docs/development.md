@@ -32,7 +32,7 @@ In `native/app`. Every `nsh` command goes through `scripts/locked.sh`: they all 
 | `sh tests/all.sh full` | Before a release, and when screens changed: the pictures too, and the scan test downloads its language pack anew |
 | `sh tests/errors.sh`, `sh tests/shots.sh` | Unwritable Libraries; screenshots |
 | `sh tests/recovery.sh` | Recovery copies, with real crashes (macOS host, headless); `… app` without the crashes, `… crash` only them |
-| `sh scripts/package-macos.sh` | `.app`, dmg, zip and the update files in `target/package` ([RELEASE.md](RELEASE.md)) |
+| `sh scripts/package-macos.sh` | `.app`, dmg and the update files in `target/package` ([RELEASE.md](RELEASE.md)) |
 | `node scripts/gen-notices.mjs` | The third-party licences the app ships with, and `runner.Cargo.lock` (commit both). CI checks them: run it after changing a dependency |
 | `cargo test` | In `native/` and in each `native/app/ext/*` (each is its own workspace) |
 

@@ -107,6 +107,10 @@ fn main() {
             ("DISABLE_CURL", "ON"),
             ("DISABLE_ARCHIVE", "ON"),
             ("DISABLE_TIFF", "ON"),
+            // Its configure step runs a program to ask Leptonica for TIFF, which
+            // a cross build (Intel on Apple silicon) cannot; the answer is no.
+            ("LEPT_TIFF_RESULT", "1"),
+            ("LEPT_TIFF_RESULT__TRYRUN_OUTPUT", ""),
             ("GRAPHICS_DISABLED", "ON"),
             ("INSTALL_CONFIGS", "OFF"),
         ],

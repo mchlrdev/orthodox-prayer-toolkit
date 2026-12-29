@@ -1,0 +1,72 @@
+// Builds the Windows or Linux release on that system into target/package: the
+// update archive with Import's helpers in it, and on Windows the installer.
+// package-macos.sh is the macOS counterpart; the release workflow signs one
+// latest.json over all of them (update-manifest.mjs).
+//   node scripts/package-desktop.mjs
+// Windows needs Inno Setup 6 (ISCC.exe on PATH, ISCC, or its default folder).
+import { execFileSync } from "node:child_process";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const app = dirname(dirname(fileURLToPath(import.meta.url)));
+const NAME = "Orthodox Prayer Toolkit";
+const SLUG = "Orthodox-Prayer-Toolkit-Native";
+const windows = process.platform === "win32";
+if (!windows && process.platform !== "linux") throw new Error("For Windows and Linux; macOS: sh scripts/package-macos.sh");
+if (process.arch !== "x64") throw new Error("Only x64 is released for this system.");
+
+const { version } = JSON.parse(readFileSync(join(app, "../../package.json"), "utf8"));
+const out = join(app, "target", "package");
+const build = join(app, "target", "package-build");
+rmSync(build, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+const env = { ...process.env, CARGO_TARGET_DIR: join(app, "target"), CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "4" };
+const run = (file, args, more = {}) => execFileSync(file, args, { cwd: app, env, stdio: "inherit", ...more });
+
+const helpers = join(app, "..", "target-import", "package");
+run("cargo", ["build", "--release", "--manifest-path", "../import/Cargo.toml", "-p", "prayer-reader", "-p", "prayer-model"], {
+  env: { ...env, CARGO_TARGET_DIR: helpers, CARGO_INCREMENTAL: "0" },
+});
+
+run("node", ["scripts/prepare-nsh.mjs"]);
+const pack = () =>
+  run("nsh", ["package", "--target", windows ? "windows" : "linux", "--app-version", version, "-o", build]);
+pack();
+// The licences come from what was just built; a changed file goes into a second build.
+try {
+  run("node", ["scripts/gen-notices.mjs", "--check"]);
+} catch {
+  console.warn("package-desktop: the licence notices are those of the macOS build (gen-notices.mjs).");
+}
+
+const folder = join(build, NAME);
+for (const helper of ["prayer-reader", "prayer-model"]) {
+  const file = windows ? `${helper}.exe` : helper;
+  copyFileSync(join(helpers, "release", file), join(folder, file));
+  if (!windows) chmodSync(join(folder, file), 0o755);
+}
+
+const stem = `${SLUG}-${version}-${windows ? "windows" : "linux"}-x86_64`;
+if (windows) {
+  // Not the folder the Electron app installs into (Programs\Orthodox Prayer
+  // Toolkit): the two must not mix, and either uninstaller takes its folder.
+  const script = join(build, `${NAME}.iss`);
+  const source = readFileSync(script, "utf8");
+  const moved = source.replace(/^DefaultDirName=.*$/m, `DefaultDirName={autopf}\\${NAME} Native`);
+  if (moved === source) throw new Error("The installer script has no DefaultDirName line.");
+  writeFileSync(script, moved);
+  const found = [
+    process.env.ISCC,
+    join(process.env["ProgramFiles(x86)"] ?? "", "Inno Setup 6", "ISCC.exe"),
+    join(process.env.ProgramFiles ?? "", "Inno Setup 6", "ISCC.exe"),
+  ].find((path) => path && existsSync(path));
+  run(found ?? "ISCC.exe", [script]);
+  copyFileSync(join(build, `${NAME}-setup.exe`), join(out, `${stem}-setup.exe`));
+  // Windows' own tar writes zip files; the one of Git Bash does not.
+  run(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), ["-a", "-cf", join(out, `${stem}.zip`), "-C", build, NAME]);
+} else {
+  run("tar", ["-czf", join(out, `${stem}.tar.gz`), "-C", build, NAME]);
+}
+console.log(`package-desktop: ${stem} in ${out}`);

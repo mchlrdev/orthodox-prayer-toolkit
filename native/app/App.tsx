@@ -2,6 +2,7 @@ import "./src/platform/install";
 import { colorScheme, ErrorBoundary, mount, setColorScheme, signal, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { hydrateLocalStorage } from "./src/platform/localStorage";
+import { takeOverOldSettings } from "./src/platform/takeover";
 import { Crash } from "./src/features/Crash";
 import { Shell } from "./src/features/Shell";
 import { startStores } from "./src/app/store";
@@ -69,7 +70,8 @@ mount(Root);
 
 void hydrateLocalStorage()
   .catch((error: unknown) => console.error("Could not load the settings", error))
-  .then(() => {
+  .then(takeOverOldSettings)
+  .then((takenOver) => {
     setColorScheme(appearance().colorScheme);
     startStores();
     startImportStore();
@@ -80,4 +82,5 @@ void hydrateLocalStorage()
     startAgentAccess();
     ready.set(true);
     startUpdates();
+    takenOver?.();
   });

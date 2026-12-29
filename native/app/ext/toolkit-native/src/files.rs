@@ -288,6 +288,28 @@ impl Files {
         fs::canonicalize(path).ok().map(|p| p.to_string_lossy().into_owned())
     }
 
+    /// The Electron app's data folder, for the takeover of its settings; `app`
+    /// is this app's (`process.dataDir`). Null on a test's data folder, unless
+    /// `PRAYER_TOOLKIT_OLD_DATA` names one.
+    pub fn old_app_dir(app: String) -> Option<String> {
+        if let Some(dir) = prayer_env::var("PRAYER_TOOLKIT_OLD_DATA") {
+            return Some(PathBuf::from(dir).to_string_lossy().into_owned());
+        }
+        if app.is_empty() || prayer_env::var("PRAYER_TOOLKIT_DATA").is_some() {
+            return None;
+        }
+        let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+        let base = if cfg!(target_os = "macos") {
+            let support = var("HOME")?.join("Library/Application Support");
+            Path::new(&app).starts_with(&support).then_some(support)?
+        } else if cfg!(windows) {
+            var("APPDATA")?
+        } else {
+            var("XDG_CONFIG_HOME").or_else(|| Some(var("HOME")?.join(".config")))?
+        };
+        Some(base.join("Orthodox Prayer Toolkit").to_string_lossy().into_owned())
+    }
+
     /// Replaces a file's text atomically, creating missing folders.
     pub fn write_text(path: String, content: String) -> Result<(), String> {
         write_atomic(Path::new(&path), content.as_bytes()).map_err(|e| e.to_string())

@@ -1,7 +1,9 @@
 #!/bin/sh
-# Builds the macOS release into target/package: the .app, a dmg and a zip,
-# named as the Electron releases are, and what installed apps update from: the
-# update archive, latest.json and its signature (scripts/update-manifest.mjs).
+# Builds the macOS release into target/package: the .app, a dmg, the update
+# archive, and latest.json with its signature (scripts/update-manifest.mjs).
+# The files are named apart from the Electron ones: one release holds both.
+# SKIP_MANIFEST=1 leaves the manifest to the release workflow, which signs one
+# for all platforms.
 #   sh scripts/package-macos.sh [arm64|x64]   (default: this Mac's processor)
 # Signed ad hoc by default. SIGN="Developer ID Application: …" signs for other
 # Macs, and with NOTARY_PROFILE (a notarytool keychain profile) notarizes too.
@@ -10,7 +12,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 NAME="Orthodox Prayer Toolkit"
-SLUG="Orthodox-Prayer-Toolkit"
+SLUG="Orthodox-Prayer-Toolkit-Native"
 MIN_FREE_GB=6
 
 free_gb=$(df -Pk . | awk 'NR == 2 { print int($4 / 1048576) }')
@@ -42,13 +44,12 @@ export CFLAGS="${CFLAGS:-}$c_flags" CXXFLAGS="${CXXFLAGS:-}$c_flags"
 out="$PWD/target/package"
 app="$out/$NAME.app"
 dmg="$out/$SLUG-$version-$arch.dmg"
-zip="$out/$SLUG-$version-$arch.zip"
 # updates: what `nsh package` calls its archive for installed apps.
 cpu=$([ "$arch" = arm64 ] && echo aarch64 || echo x86_64)
 archive="$out/$SLUG-$version-macos-$cpu.tar.gz"
 
 mkdir -p "$out"
-rm -rf "$app" "$dmg" "$zip" "$archive"
+rm -rf "$app" "$dmg" "$archive"
 
 # Import's helper programs (native/import): built for the app's oldest macOS
 # (nsh.json), in a target of their own, which the flags above do not make the
@@ -63,6 +64,8 @@ MACOSX_DEPLOYMENT_TARGET=14.0 CARGO_TARGET_DIR="$helpers" CARGO_INCREMENTAL=0 \
 built="$helpers/${cross:+$cross/}release"
 pack() {
   sh scripts/locked.sh nsh package --target macos --arch "$target" --app-version "$version" --sign "${SIGN:--}" -o "$out"
+  # nsh's own update archive has no helpers and must not be released; ours is $archive.
+  rm -f "$out/Orthodox-Prayer-Toolkit-$version-macos-$cpu.tar.gz"
 }
 pack
 # The licences come from what was just built; a changed file goes into a second build.
@@ -95,6 +98,7 @@ fi
 COPYFILE_DISABLE=1 tar -czf "$archive" -C "$out" "$NAME.app"
 
 if [ -n "${NOTARY_PROFILE:-}" ]; then
+  zip="$out/notarize.zip"
   ditto -c -k --keepParent "$app" "$zip"
   xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" --wait
   xcrun stapler staple "$app"
@@ -103,8 +107,6 @@ if [ -n "${NOTARY_PROFILE:-}" ]; then
   COPYFILE_DISABLE=1 tar -czf "$archive" -C "$out" "$NAME.app"
 fi
 
-ditto -c -k --keepParent "$app" "$zip"
-
 stage=$(mktemp -d "$out/dmg.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 ditto "$app" "$stage/$NAME.app"
@@ -112,8 +114,8 @@ ln -s /Applications "$stage/Applications"
 hdiutil create -quiet -volname "$NAME" -srcfolder "$stage" -format UDZO "$dmg"
 
 # updates: the signed manifest, with every archive of this version in the folder.
-node scripts/update-manifest.mjs "$version" "$out"
+[ -n "${SKIP_MANIFEST:-}" ] || node scripts/update-manifest.mjs "$version" "$out"
 
 echo
 echo "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist") $version ($arch)"
-du -sh "$app" "$dmg" "$zip" "$archive" "$out/latest.json" "$out/latest.json.sig" | awk -F '\t' '{ n = split($2, p, "/"); printf "%6s  %s\n", $1, p[n] }'
+du -sh "$app" "$dmg" "$archive" $(ls "$out"/latest.json* 2>/dev/null) | awk -F '\t' '{ n = split($2, p, "/"); printf "%6s  %s\n", $1, p[n] }'

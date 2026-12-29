@@ -15,6 +15,7 @@ export const RELEASE_NOTES: ReleaseNotesEntry[] = [
     // Next tag. Add bullets here before pushing user-visible UI/export work.
     version: "0.4.3",
     items: [
+      "A completely new app: the old one offers to install it, and your settings and recent libraries come along",
       "Deleted prayers go to the Trash, and removing a language can be undone",
       "Import also takes prayer files (Data (JSON)) from elsewhere; they are copied into the library",
       "“Add translation” sits next to the columns, with a list of languages to pick from",

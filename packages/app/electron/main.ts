@@ -52,6 +52,7 @@ import { createTypesetProcess } from "./typesetProcess";
 import { nativeEditContextMenu } from "./nativeContextMenu";
 import { createTrustedRoots, type TrustedRoots } from "./trustedRoots";
 import { startMacUpdateInstall } from "./macUpdateInstall";
+import { setupNativeMove } from "./nativeMove/electron";
 import {
   resolveUpdateCheck,
 } from "./updateCheck";
@@ -901,7 +902,9 @@ function registerIpc(): void {
   });
 
   ipcMain.on("app:confirm-install", () => {
-    if (pendingUpdateVersion) installAndRestart();
+    const run = whenSavedRun;
+    whenSavedRun = null;
+    run?.();
   });
 
   ipcMain.handle("app:install-update", () => {
@@ -1045,17 +1048,28 @@ function allowWindowsToClose(): void {
   }
 }
 
+/** What runs once the renderer has dealt with unsaved prayers. */
+let whenSavedRun: (() => void) | null = null;
+
 /** Unsaved prayers first: the renderer asks Save all / Discard / Cancel. */
-function requestInstallAndRestart(): void {
+function whenSaved(run: () => void): void {
   const dirty = BrowserWindow.getAllWindows().find(
     (win) => !win.isDestroyed() && dirtyWindows.has(win),
   );
   if (dirty) {
+    whenSavedRun = run;
     dirty.webContents.send("app:install-requested");
     return;
   }
-  installAndRestart();
+  run();
 }
+
+function requestInstallAndRestart(): void {
+  whenSaved(installAndRestart);
+}
+
+/** Packaged builds only: a development run is not replaced by a release. */
+let nativeMove: ReturnType<typeof setupNativeMove> | null = null;
 
 /** Close guards are removed only once the install really starts. */
 function installAndRestart(): void {
@@ -1257,6 +1271,10 @@ function buildAppMenu(): void {
                 label: "Check for Updates…",
                 click: () => onCheckForUpdatesMenu(),
               },
+              {
+                label: "Get the New App…",
+                click: () => nativeMove?.fromMenu(),
+              },
               { type: "separator" as const },
               { role: "services" as const },
               { type: "separator" as const },
@@ -1399,6 +1417,10 @@ function buildAppMenu(): void {
                 label: "Check for Updates…",
                 click: () => onCheckForUpdatesMenu(),
               },
+              {
+                label: "Get the New App…",
+                click: () => nativeMove?.fromMenu(),
+              },
               { type: "separator" as const },
             ]
           : []),
@@ -1425,7 +1447,11 @@ app.whenReady().then(() => {
 
   registerIpc();
   buildAppMenu();
-  createWindow();
+  const win = createWindow();
+  if (app.isPackaged) {
+    nativeMove = setupNativeMove({ whenSaved, allowClose: allowWindowsToClose });
+    nativeMove.start(win);
+  }
   setupAutoUpdater();
 
   // Don't auto-open DevTools on launch — on macOS that can race with window

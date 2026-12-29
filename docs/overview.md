@@ -66,8 +66,8 @@ Not in this repo’s stack: WordPress, Convex, or a shipped production prayer co
 | Mode | Command | Notes |
 |------|---------|--------|
 | Native app | `sh scripts/locked.sh nsh run` in `native/app` | macOS first; `PRAYER_TOOLKIT_LIBRARY` opens a Library in dev |
-| Packaged native app | `sh scripts/package-macos.sh` | Updates itself from GitHub Releases |
-| Electron (legacy) | `pnpm dev:electron` | Releases through `pnpm release` |
+| Packaged native app | `sh scripts/package-macos.sh` (Windows, Linux: `node scripts/package-desktop.mjs`) | Releases through `pnpm release`; updates itself from GitHub Releases |
+| Electron (legacy) | `pnpm dev:electron` | Last releases; moves installs to the native app |
 | Browser preview (legacy) | `pnpm dev` | Vite FS bridge for the examples library |
 
 ## Related projects

@@ -12,11 +12,12 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-# Build per OS without publishing (avoids GitHub Release create races),
-# then one job uploads all installers + latest*.yml to the tag release.
+# Every job only builds; `publish` signs one update manifest over all native
+# archives and creates the release in one go. One release holds the native app
+# and the last Electron app, which moves old installs over (docs/RELEASE.md).
 
 jobs:
-  build:
+  electron:
     strategy:
       fail-fast: false
       matrix:
@@ -103,14 +104,14 @@ jobs:
         working-directory: packages/app
         run: node scripts/smoke-typeset.mjs release
 
-      # Publish job has no checkout — hyphenate here while the repo is present.
+      # Publish job hyphenates nothing: do it here.
       - name: Hyphenate artifact names for electron-updater
         run: node packages/app/scripts/sanitize-release-artifacts.mjs packages/app/release
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dist-${{ matrix.artifact }}
+          name: dist-electron-${{ matrix.artifact }}
           path: |
             packages/app/release/*.dmg
             packages/app/release/*.zip
@@ -120,14 +121,153 @@ jobs:
             packages/app/release/latest*.yml
           if-no-files-found: error
 
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # Publish whatever platforms succeeded (partial matrix OK).
-    if: always() && needs.build.result != 'cancelled'
+  native-mac:
+    runs-on: macos-15
+    timeout-minutes: 90
 
     steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.15.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # No scripts: the app needs the packages' sources, not Electron.
+      - name: Install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      # v1.0.0. The nsh version is the one native/app/scripts/prepare-nsh.mjs patches.
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c
+        with:
+          version: v0.11.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            native/app -> target
+            native/import -> ../target-import/package
+
+      # Ad-hoc signed. The manifest is signed once, in `publish`.
+      - name: Package both processors
+        working-directory: native/app
+        env:
+          SKIP_MANIFEST: "1"
+        run: |
+          sh scripts/package-macos.sh arm64
+          sh scripts/package-macos.sh x64
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-native-mac
+          path: |
+            native/app/target/package/*.dmg
+            native/app/target/package/*.tar.gz
+          if-no-files-found: error
+
+  # Windows and Linux may fail without holding the release back: the manifest
+  # then has no entry for them and their Electron apps are offered nothing.
+  native-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: win
+          - os: ubuntu-24.04
+            artifact: linux
+
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System packages
+        if: matrix.artifact == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev cmake pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libfontconfig-dev libfreetype-dev libxkbcommon-dev libwayland-dev
+
+      - name: Inno Setup
+        if: matrix.artifact == 'win'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.15.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - uses: dtolnay/rust-toolchain@1.99.0
+
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c
+        with:
+          version: v0.11.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            native/app -> target
+            native/import -> ../target-import/package
+
+      - name: Package
+        working-directory: native/app
+        run: node scripts/package-desktop.mjs
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-native-${{ matrix.artifact }}
+          path: |
+            native/app/target/package/*.zip
+            native/app/target/package/*.tar.gz
+            native/app/target/package/*-setup.exe
+          if-no-files-found: error
+
+  publish:
+    needs: [electron, native-mac, native-desktop]
+    # The old app for all platforms and both Mac apps are required.
+    if: ${{ !cancelled() && needs.electron.result == 'success' && needs.native-mac.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.15.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c
+        with:
+          version: v0.11.0
+
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -135,18 +275,32 @@ jobs:
           pattern: dist-*
           merge-multiple: true
 
-      - name: List files
-        run: find dist -type f | sort
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: ${{ github.ref_name }}
-          draft: false
-          prerelease: false
-          fail_on_unmatched_files: false
-          files: |
-            dist/**
+      - name: Sign the update manifest
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NATIVE_UPDATE_KEY: ${{ secrets.NATIVE_UPDATE_KEY }}
+        run: |
+          set -eu
+          version="${GITHUB_REF_NAME#v}"
+          test "$version" = "$(node -p "require('./package.json').version")"
+          test -n "$NATIVE_UPDATE_KEY" || { echo "The NATIVE_UPDATE_KEY secret is not set." >&2; exit 1; }
+          key="$RUNNER_TEMP/update.key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$NATIVE_UPDATE_KEY" > "$key")
+          UPDATE_KEY="$key" node native/app/scripts/update-manifest.mjs "$version" dist
+
+      - name: Check what is about to be published
+        run: |
+          find dist -type f | sort
+          node scripts/check-release.mjs dist "${GITHUB_REF_NAME#v}"
+
+      # A draft until every file is there: installed apps read the latest
+      # release and must never see half of one. Safe to run again.
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes ""
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

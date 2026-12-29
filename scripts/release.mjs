@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * One-shot release: SemVer bump → commit → tag → push (CI + Release Actions).
+ * One-shot release: SemVer bump → commit → tag → push. The tag starts the
+ * Release workflow, which builds and publishes everything (docs/RELEASE.md).
  *
  * Usage: pnpm release
  *        pnpm release -- patch
@@ -15,6 +16,8 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const notesPath = resolve(root, "packages/editor/src/releaseNotes.ts");
 const packagePath = resolve(root, "package.json");
+const nshPath = resolve(root, "native/app/nsh.json");
+const KEY_SECRET = "NATIVE_UPDATE_KEY";
 
 function git(cmd) {
   return execSync(`git ${cmd}`, { encoding: "utf8" }).trim();
@@ -135,8 +138,27 @@ function syncNotesVersion() {
   execSync(`git add -- "${notesPath}"`);
 }
 
+/** The native app's own version file, which bumpp does not know. */
+function syncNativeVersion() {
+  const src = readFileSync(nshPath, "utf8");
+  const next = src.replace(/("version":\s*")[^"]+(")/, `$1${readPackageVersion()}$2`);
+  if (next !== src) writeFileSync(nshPath, next);
+}
+
+/** Without the signing secret the workflow cannot publish. Skipped where `gh` cannot tell. */
+function assertSigningSecret() {
+  const listed = spawnSync("gh", ["secret", "list", "--json", "name", "--jq", ".[].name"], { cwd: root, encoding: "utf8" });
+  if (listed.status !== 0) {
+    console.warn(`Could not ask GitHub for the ${KEY_SECRET} secret; continuing.`);
+  } else if (!listed.stdout.split("\n").includes(KEY_SECRET)) {
+    console.error(`The repository has no ${KEY_SECRET} secret; the release could not be signed.`);
+    process.exit(1);
+  }
+}
+
 if (process.argv[2] === "--sync-notes") {
   syncNotesVersion();
+  syncNativeVersion();
   process.exit(0);
 }
 
@@ -158,6 +180,7 @@ if (status) {
 }
 
 assertNotesMatchCurrentVersion();
+assertSigningSecret();
 
 // bumpp without --all runs `git commit <bumped package.json files>`; a pathspec
 // commit ignores everything else in the index, so the notes file staged by

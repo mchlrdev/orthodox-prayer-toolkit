@@ -37,11 +37,14 @@ Downstream sites, print tools, or Affinity workflows can consume flat JSON, HTML
 Prebuilt apps for **macOS**, **Windows**, and **Linux** are on
 [GitHub Releases](https://github.com/mchlrdev/orthodox-prayer-toolkit/releases):
 
-| Platform | Artifact |
+| Platform | Artifact (`…-Native-…` is the new app) |
 |----------|----------|
-| macOS | `.dmg` (install) · `.zip` (auto-update) |
-| Windows | NSIS `.exe` |
-| Linux | `.AppImage` |
+| macOS 14+ | `…-Native-<version>-arm64.dmg` (Apple silicon) · `-x64.dmg` (Intel) |
+| Windows | `…-Native-<version>-windows-x86_64-setup.exe` |
+| Linux | `…-Native-<version>-linux-x86_64.tar.gz` |
+
+The files without `Native` are the old Electron app, which offers the move to
+the new one.
 
 Installed builds check for updates automatically (and via **Check for Updates…**).
 
