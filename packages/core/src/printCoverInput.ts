@@ -1,10 +1,10 @@
 /**
  * The cover of an edition resolved for the native kernel (`prayer-pdf`
- * `cover.rs`): what `coverDefs` is for the Typst print. Lengths are in pt,
+ * `cover.rs`). Lengths are in pt,
  * image widths a share of the room inside the margin.
  */
 import { plainLook } from "./printLook.js";
-import { PRINT_TOP_EDGE_EM } from "./printBook.js";
+import { PRINT_TOP_EDGE_EM } from "./printLook.js";
 import { coverSubtitleColor, resolveCover, type CoverImage, type CoverSettings } from "./printCover.js";
 import { dataUrlPixelSize, isVectorImage } from "./printInserts.js";
 import type { PrintColor, PrayerLayout, ResolvedPrint } from "./prayerLayout.js";
@@ -92,7 +92,7 @@ export function printCoverInput(layout: PrayerLayout | undefined, print: Resolve
       margin: c.margin * MM,
       background: c.background !== "none" && c.background in print.colors ? c.background : null,
       title: titleText(c.title, c.titleSize),
-      // As the Typst print: a paragraph and half an em below the title.
+      // A paragraph and half an em below the title.
       subtitle: c.subtitle ? titleText(c.subtitle, c.titleSize * 0.5, subtitleColor) : null,
       subtitleGap: sheet
         ? c.titleSize * SHEET_SPACING_EM + SHEET_TEXT_SIZE * 0.5

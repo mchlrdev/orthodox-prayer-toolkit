@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   addEdition,
   addInsert,
-  buildPrintBook,
   colorIdFor,
   copyLayoutStyle,
   dataUrlPixelSize,
@@ -10,14 +9,12 @@ import {
   DEFAULT_KIND_STYLES,
   encodeBase64,
   imagePixelSize,
-  insertImagePath,
   insertsInOrder,
   isEmptyLayout,
   isEmptyLayoutFile,
   layoutEdition,
   layoutFileText,
   moveInsert,
-  printInsertBoxes,
   putEdition,
   removeEdition,
   renameEdition,
@@ -200,49 +197,6 @@ describe("layout edits", () => {
   });
 });
 
-describe("buildPrintBook with a layout", () => {
-  const prayer: Prayer = {
-    id: "p1",
-    type: "prayer",
-    variants: [{ lang: "de", variant: "standard", title: "Gebet", license: "x", source: "x" }],
-    structure: [
-      { id: "b1", kind: "heading", translations: [{ lang: "de", variant: "standard", text: "Anfang" }] },
-      { id: "b2", kind: "verse", translations: [{ lang: "de", variant: "standard", text: "Amen" }] },
-    ],
-  };
-  const columns = [{ lang: "de", variant: "standard" }];
-
-  it("writes one style per Kind and the page settings", () => {
-    let layout = setLayoutValue(empty, "page", "format", "A6");
-    layout = setKindValue(layout, "heading", "breakBefore", "right");
-    layout = setKindValue(layout, "heading", "caps", "small");
-    layout = setKindValue(layout, "verse", "initial", false);
-    const { source, geometry, kinds } = buildPrintBook({ prayers: [prayer], columns, styles: DEFAULT_KIND_STYLES, layout });
-    expect(source).toContain("width: 105mm, height: 148mm");
-    expect(source).toMatch(/#let opt-k\d = \(size: 11\.8pt.*caps: "small".*brk: "right"\) \/\/ heading/);
-    expect(source).not.toContain("opt-initial(\"A\")");
-    expect(geometry.pageWidth).toBeCloseTo((105 * 72) / 25.4);
-    expect(kinds.verse!.linePitch).toBeCloseTo(10.5 * 1.17);
-  });
-
-  it("splits two columns by the first column's share", () => {
-    const two: Prayer = {
-      ...prayer,
-      variants: [...prayer.variants, { lang: "en", variant: "standard", title: "Prayer", license: "x", source: "x" }],
-    };
-    const layout = setLayoutValue(empty, "page", "columnSplit", 60);
-    const { geometry, source } = buildPrintBook({
-      prayers: [two],
-      columns: [...columns, { lang: "en", variant: "standard" }],
-      styles: DEFAULT_KIND_STYLES,
-      layout,
-    });
-    const [a, b] = geometry.columns;
-    expect(a!.width / (a!.width + b!.width)).toBeCloseTo(0.6);
-    expect(source).toContain("columns: (60fr, 40fr)");
-  });
-});
-
 /** A 1×1 PNG. */
 const PNG_1PX =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -303,46 +257,5 @@ describe("inserts", () => {
     const svg = new TextEncoder().encode('<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"/>');
     expect(sniffImageMime(svg)).toBe("image/svg+xml");
     expect(sniffImageMime(new TextEncoder().encode("<html>"))).toBeNull();
-    expect(insertImagePath(PNG_1PX)).toMatch(/^img\/[0-9a-f]{16}\.png$/);
-  });
-
-  it("are set between the Blocks with markers, and their images become files", () => {
-    const prayer: Prayer = {
-      id: "p1",
-      type: "prayer",
-      variants: [{ lang: "de", variant: "standard", title: "Gebet", license: "x", source: "x" }],
-      structure: blocks.map((id) => ({ id, kind: "verse", translations: [{ lang: "de", variant: "standard", text: id }] })),
-    };
-    const layout: PrayerLayout = {
-      inserts: [
-        { id: "i1", type: "image", after: "b1", data: PNG_1PX, width: 50 },
-        { id: "i2", type: "pageBreak", after: "b2", to: "right" },
-        { id: "i3", type: "blankPage", after: "gone" },
-      ],
-    };
-    const book = buildPrintBook({ prayers: [prayer], columns: [{ lang: "de", variant: "standard" }], styles: DEFAULT_KIND_STYLES, layout });
-    const path = insertImagePath(PNG_1PX)!;
-    expect(book.files).toEqual({ [path]: PNG_1PX });
-    expect(book.orphans).toEqual(["i3"]);
-    const at = (s: string) => book.source.indexOf(s);
-    expect(at(`#opt-image("i1", "/${path}", width: 50%, col: none`)).toBeGreaterThan(at('"b1"'));
-    expect(at('#metadata("i|s|" + "i2")#opt-break-right()')).toBeGreaterThan(at('"b2"'));
-    expect(at('#opt-blank-page("i3")')).toBeGreaterThan(at('"b3"'));
-
-    const g = book.geometry;
-    const boxes = printInsertBoxes(
-      [
-        { value: "i|s|i1", page: 0, x: 0, y: 100, },
-        { value: "i|e|i1", page: 0, x: 0, y: 160 },
-        { value: "i|s|i2", page: 0, x: 0, y: 200 },
-        { value: "i|p|i3", page: 3, x: 0, y: 0 },
-      ],
-      g,
-    );
-    expect(boxes.map((b) => [b.id, b.shape, b.page, Math.round(b.h)])).toEqual([
-      ["i1", "block", 0, 60],
-      ["i2", "break", 0, 0],
-      ["i3", "page", 3, Math.round(g.pageHeight)],
-    ]);
   });
 });

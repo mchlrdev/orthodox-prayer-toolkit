@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildPrintBook,
-  buildPrintCover,
   printCellStyle,
   printColumnBoxes,
   printDocumentInput,
@@ -49,7 +47,7 @@ const png = `data:image/png;base64,${Buffer.from([
 ]).toString("base64")}`;
 
 describe("print style", () => {
-  it("resolves a Kind as the Typst print sets it", () => {
+  it("resolves a Kind as it is printed", () => {
     const print = resolvePrint(undefined, DEFAULT_KIND_STYLES);
     const verse = printCellStyle(meta("cu", "t"), "verse", { print, styles: DEFAULT_KIND_STYLES, fallbackFont: "Source Serif 4" });
     expect(verse).toMatchObject({
@@ -80,14 +78,20 @@ describe("print style", () => {
     expect(cu!.spans[0]!.breaks!.length).toBeGreaterThan(0);
   });
 
-  it("matches the columns of the Typst print", () => {
-    const layout = { page: { columnSplit: 45, columnGap: 4 } };
-    const book = buildPrintBook({ prayers: [prayer], ...options, layout });
-    const boxes = printColumnBoxes(resolvePrint(layout, DEFAULT_KIND_STYLES), 2);
-    book.geometry.columns.forEach((column, i) => {
-      expect(boxes[i]!.x).toBeCloseTo(column.offset);
-      expect(boxes[i]!.width).toBeCloseTo(column.width);
-    });
+  it("splits two columns by the first column's share", () => {
+    const layout = { page: { columnSplit: 60, columnGap: 4 } };
+    const [a, b] = printColumnBoxes(resolvePrint(layout, DEFAULT_KIND_STYLES), 2);
+    expect(a!.width / (a!.width + b!.width)).toBeCloseTo(0.6);
+    expect(b!.x).toBeCloseTo(a!.width + (4 * 72) / 25.4);
+  });
+
+  it("carries the page settings, the contents' title and the spot colour", () => {
+    const layout = { page: { contents: true, contentsTitle: "Inhalt", padTo: "8" as const } };
+    const doc = printDocumentInput(prayer, { ...options, layout });
+    expect(doc.settings).toMatchObject({ contents: true, contentsTitle: "Inhalt", padTo: "8" });
+    expect(printDocumentInput(prayer, options).settings.contentsTitle).toBe("Contents");
+    expect(doc.colors.accent).toMatchObject({ name: "Rubric Red", spot: true });
+    expect(doc.colors.base?.cmyk).toEqual([0, 0, 0, 100]);
   });
 
   it("turns inserts into boxes and page breaks", () => {
@@ -169,9 +173,6 @@ describe("the cover in the print input", () => {
     expect(subtitle({})).toBe("base");
     expect(subtitle({ background: "accent" })).toBe("paper");
     expect(subtitle({ background: "accent", titleColor: "base" })).toBe("base");
-    const layout = { cover: { mode: "separate" as const, subtitle: "Auswahl", background: "accent" } };
-    const typst = buildPrintCover({ prayers: [prayer], ...options, layout, pages: 8 }).source;
-    expect(typst).toContain('fill: cmyk(0%, 0%, 0%, 0%), hyphenate: false, "Auswahl"');
   });
 
   it("names a picture it cannot set, and leaves a vector picture's size to the kernel", () => {

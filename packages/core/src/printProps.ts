@@ -6,7 +6,7 @@
  * usually from the Kind style or another print setting: "inherit"). Core reads
  * the tables to sanitize layout files and resolve values; the app builds the
  * print settings pane from them. A new property is one entry here plus its use
- * in `printBook.ts`.
+ * in `printStyle.ts`.
  */
 import type { KindStyle } from "./types.js";
 

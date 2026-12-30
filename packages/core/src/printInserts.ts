@@ -304,35 +304,6 @@ export function dataUrlBytes(data: string): number {
   return Math.floor(((data.length - comma - 1) * 3) / 4);
 }
 
-/** Two 32-bit FNV-1a hashes of a string, as 16 hex digits. */
-function hashText(text: string): string {
-  let a = 0x811c9dc5;
-  let b = 0x01000193 ^ text.length;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    a = Math.imul(a ^ c, 0x01000193);
-    b = Math.imul(b ^ c, 0x5bd1e995);
-  }
-  return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
-}
-
-const pathCache = new Map<string, string>();
-
-/**
- * The engine's file path for an image (`img/<hash>.<ext>`): the same image
- * has the same path, so the engine keeps what it has already read.
- */
-export function insertImagePath(data: string): string | null {
-  const known = pathCache.get(data);
-  if (known) return known;
-  const mime = insertImageMime(data);
-  if (!mime) return null;
-  const path = `img/${hashText(data)}.${INSERT_IMAGE_TYPES[mime]}`;
-  if (pathCache.size > 64) pathCache.clear();
-  pathCache.set(data, path);
-  return path;
-}
-
 // ── Sanitize ────────────────────────────────────────────────────────────
 
 const INSERT_ID = /^[A-Za-z0-9_-]{1,40}$/;

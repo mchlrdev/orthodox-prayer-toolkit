@@ -2,8 +2,7 @@
  * Resolved print input of the native typesetting kernel
  * (`native/crates/prayer-typeset`, PDF by `prayer-pdf`): what `editorCellStyle`
  * is for the editor. It turns a Prayer layout and the Kind styles into pages,
- * columns, rows and looks, so a page set from it matches the Typst print
- * (`printBook.ts`). The text rules (initial, notes, speaker label) are the
+ * columns, rows and looks. The text rules (initial, notes, speaker label) are the
  * kernel's; hyphenation points for languages it has no patterns for come from
  * here. Lengths are in pt, colours are ids of the layout's palette.
  */
@@ -13,15 +12,16 @@ import { resolveBlockDir, type TextDir } from "./resolveDir.js";
 import { toRuns, type InlineContent } from "./textRuns.js";
 import { resolvePrint, type PrayerLayout, type PrintColor, type ResolvedPrint } from "./prayerLayout.js";
 import { dataUrlPixelSize, isVectorImage, placeInserts, resolveInsert, type InsertSettings, type PrintInsert } from "./printInserts.js";
-import { PRINT_TOP_EDGE_EM, type PrintColumn } from "./printBook.js";
 import { printCoverInput, type PrintCoverInput } from "./printCoverInput.js";
-import { plainLook } from "./printLook.js";
+import { plainLook, PRINT_TOP_EDGE_EM } from "./printLook.js";
 import type { PageSettings } from "./printProps.js";
 import type { TypesetAlign, TypesetCaps, TypesetLineBox } from "./typesetInput.js";
-import type { Block, Prayer, StyleMap, VariantMeta } from "./types.js";
+import type { Block, Prayer, StyleMap, VariantMeta, VariantRef } from "./types.js";
+
+export type PrintColumn = VariantRef;
 
 const MM = 72 / 25.4;
-/** Typst's defaults, which the print keeps. */
+/** Fewest lines a break leaves at the foot and head of a page. */
 const WIDOWS = 2;
 const ORPHANS = 2;
 
@@ -101,7 +101,7 @@ export type PrintRowInput = PrintRowStyle & {
   heading?: 1 | 2 | 3;
 };
 
-/** What a book has around its rows, sized from the body text as the Typst print does. */
+/** What a book has around its rows, sized from the body text. */
 export type PrintFurniture = {
   /** Running head in the top margin, at the outside. */
   head: PrintCellStyle;

@@ -244,7 +244,7 @@ odd one being that Block itself.
 `book.rs`) is shared by the native print view and the PDF, so the screen and the
 file cannot differ: the body is one `Document` with pages, and title, running
 head, page number and contents are small documents of their own (`block.rs`),
-placed where `printBook.ts` has them. `Book::page(i)` gives what stands on a
+placed by `book.rs`. `Book::page(i)` gives what stands on a
 page; `Book::pdf` writes it (`pdf.rs`).
 
 ```rust

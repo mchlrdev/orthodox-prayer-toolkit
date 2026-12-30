@@ -1,7 +1,7 @@
 //! The book of one Prayer: title page, contents, the rows on their pages, blank
 //! pages up to a multiple, and around them running head and page numbers. This
 //! module says what stands where, page by page; the PDF writer and the screen
-//! both draw that. The places match the Typst print (`printBook.ts`).
+//! both draw that.
 //!
 //! Points are pt from the top left corner of the trimmed page.
 

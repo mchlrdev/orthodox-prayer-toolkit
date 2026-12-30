@@ -392,14 +392,6 @@ export type {
 } from "./libraryMemory.js";
 
 export {
-  buildPrintBook,
-  buildPrintCover,
-  printAnchorKey,
-  parsePrintAnchorKey,
-  PRINT_TOP_EDGE_EM,
-  typstLangArgs,
-} from "./printBook.js";
-export {
   DEFAULT_PRINT_COLORS,
   DEFAULT_PRINT_FONT,
   DEFAULT_PRINT_FONTS,
@@ -480,7 +472,6 @@ export {
   decodeDataUrl,
   encodeBase64,
   insertImageMime,
-  insertImagePath,
   insertPropsFor,
   insertsInOrder,
   isPrintImageData,
@@ -495,23 +486,6 @@ export {
   updateInsert,
 } from "./printInserts.js";
 export type { InsertSettings, PlacedInserts, PrintInsert, PrintInsertType } from "./printInserts.js";
-export {
-  printBlockBefore,
-  printCells,
-  printInsertBoxes,
-  printTextLeft,
-  printSpreads,
-  printLinesBefore,
-  printLineAt,
-} from "./printLayout.js";
-export type {
-  PrintAnchor,
-  PrintCell,
-  PrintCellRect,
-  PrintInsertBox,
-  PrintLineMetrics,
-  PrintPageLines,
-} from "./printLayout.js";
 export { hyphenateText, hasHyphenationPatterns, hyphenationBreaks, SOFT_HYPHEN } from "./hyphenate.js";
 export {
   editorCellStyle,
@@ -527,6 +501,7 @@ export {
 export type {
   PrintCellInput,
   PrintCellStyle,
+  PrintColumn,
   PrintColumnBox,
   PrintDocumentInput,
   PrintDocumentOptions,
@@ -551,21 +526,10 @@ export type {
   TypesetLineBox,
   TypesetRun,
 } from "./typesetInput.js";
-export type {
-  PrintBook,
-  PrintBookOptions,
-  PrintColumn,
-  PrintKindMetrics,
-  PrintLayoutGeometry,
-  PrintAnchorKey,
-  PrintCoverSheet,
-} from "./printBook.js";
 export {
   COVER_PROPS,
-  CROP_MARK,
   SPINE_TEXT_MIN_MM,
   bookLeaves,
-  cropSlugMm,
   resolveCover,
   sanitizeCover,
   spineWidthMm,

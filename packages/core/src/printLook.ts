@@ -1,6 +1,12 @@
 /** The plain look of the print's own texts (running head, folio, cover). */
 import type { PrintCellStyle, PrintRunStyle } from "./printStyle.js";
-import { PRINT_TOP_EDGE_EM } from "./printBook.js";
+
+/**
+ * Line top edge in em: the first baseline of a cell lies this far below its
+ * top. A fixed edge gives every print font the same line pitch (cap heights
+ * differ: Source Serif 4 0.67em, Ponomar 0.70em).
+ */
+export const PRINT_TOP_EDGE_EM = 0.67;
 
 export type PlainLook = {
   lang: string;
