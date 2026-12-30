@@ -17,14 +17,17 @@ if [ "$1" != crash ]; then
   cp -R ../../examples "$T/linked/examples"
   ln -s "$T/linked" "$T/alias"
   # One after the other: an app of one file would take over what another one leaves.
+  # All of them run even when one fails, so `all.sh failed` can repeat single tests.
+  failed=0
   for f in recovery recovery-cases; do
-    PRAYER_TOOLKIT_DATA="$T/data" PRAYER_TOOLKIT_REAL_INPUT=recovery sh scripts/locked.sh nsh test "tests/$f.test.tsx"
+    PRAYER_TOOLKIT_DATA="$T/data" PRAYER_TOOLKIT_REAL_INPUT=recovery sh scripts/locked.sh nsh test "tests/$f.test.tsx" || failed=1
   done
-  PRAYER_TOOLKIT_DATA="$T/data" PRAYER_TOOLKIT_REAL_INPUT=recovery-matrix sh scripts/locked.sh nsh test tests/recovery-matrix.test.tsx
+  PRAYER_TOOLKIT_DATA="$T/data" PRAYER_TOOLKIT_REAL_INPUT=recovery-matrix sh scripts/locked.sh nsh test tests/recovery-matrix.test.tsx || failed=1
   # The question among the other dialogs.
-  PRAYER_TOOLKIT_DATA="$T/data" PRAYER_TOOLKIT_REAL_INPUT=recovery sh scripts/locked.sh nsh test tests/dialogs.test.tsx --filter "restore:"
+  PRAYER_TOOLKIT_DATA="$T/data" PRAYER_TOOLKIT_REAL_INPUT=recovery sh scripts/locked.sh nsh test tests/dialogs.test.tsx --filter "restore:" || failed=1
   printf x > "$T/blocked"
-  PRAYER_TOOLKIT_DATA="$T/blocked" PRAYER_TOOLKIT_REAL_INPUT=recovery-blocked sh scripts/locked.sh nsh test tests/recovery.test.tsx
+  PRAYER_TOOLKIT_DATA="$T/blocked" PRAYER_TOOLKIT_REAL_INPUT=recovery-blocked sh scripts/locked.sh nsh test tests/recovery.test.tsx || failed=1
+  [ $failed -eq 0 ] || exit 1
 fi
 [ "$1" = app ] && exit 0
 

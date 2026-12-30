@@ -50,9 +50,9 @@ if [ "$*" = failed ]; then
   [ -f "$L/summary" ] || { echo "No earlier run to repeat."; exit 2; }
   PARTS=$(grep ' FAILED ' "$L/summary" | cut -d' ' -f1 | grep -v '^prepare$' | tr '\n' ' ')
   [ -n "$PARTS" ] || { echo "Nothing failed in the last run."; exit 0; }
-  # Parts that are one `nsh test`: a part of several commands stops at its first
-  # failure, so what came after it has not run and the part is repeated whole.
-  for part in headless errors model mac input motion; do
+  # Parts whose `nsh test` commands have all run even when one failed. In any
+  # other part something may not have run yet, so it is repeated whole.
+  for part in headless errors recovery model mac input motion; do
     case " $PARTS " in *" $part "*) ;; *) continue ;; esac
     lines=$(grep '^✗ ' "$L/$part.log")
     # A failure that names no test (a file that did not load): the whole part.
