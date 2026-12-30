@@ -4,28 +4,39 @@ import { cells, onDisk, openExamples, openPrayer, prayerOnDisk, fill } from "./h
 const ID = "tropar-prokopios";
 const styles = async (dir: string) => JSON.parse((await onDisk(dir, ".orthodox-prayer-toolkit/styles.json"))!);
 
-async function openKinds() {
-  const { app, dir } = await openExamples(open);
-  await openPrayer(app, ID);
-  await app.press("role:button[Prayer settings]");
-  await app.press("text:Kinds");
-  return { app, dir };
-}
-
-async function addKind(app: Awaited<ReturnType<typeof openKinds>>["app"], id: string) {
+/** Library settings → Kind styles, where a new Kind is made. */
+async function addKind(app: Awaited<ReturnType<typeof open>>, id: string) {
+  await app.press("role:button[Kind styles]");
   await app.press("text:Add kind");
   await fill(app, "id:new-kind", id);
   await app.submit("id:new-kind");
-  await app.wait(200);
+  await app.waitFor(`id:style:${id}`);
+  await app.press("role:button[Close]");
+}
+
+/** Gives the first Block a Kind from the floating bar. */
+async function give(app: Awaited<ReturnType<typeof open>>, kind: string) {
+  await app.hover(`id:${cells(app)[0]!.id}`);
+  await app.waitFor("id:kind-trigger");
+  await app.press("id:kind-trigger");
+  await app.press(`role:button[${kind}]`);
+}
+
+async function withKind() {
+  const { app, dir } = await openExamples(open);
+  await openPrayer(app, ID);
+  await addKind(app, "antwort");
+  return { app, dir };
 }
 
 describe("kinds", () => {
-  test("add: declared in this Prayer only and saved with it", async () => {
-    const { app, dir } = await openKinds();
-    await addKind(app, "antwort");
-    expect(app.shows("id:kind:antwort")).toBe(true);
-    expect(Object.keys(await styles(dir))).not.toContain("antwort");
-    await app.press("role:button[Close]");
+  test("add: in the Library's list, declared in a Prayer once a Block takes it", async () => {
+    const { app, dir } = await withKind();
+    expect(Object.keys(await styles(dir))).toContain("antwort");
+    expect(JSON.stringify((await prayerOnDisk(dir, ID)).kinds ?? [])).not.toContain("antwort");
+    await give(app, "antwort");
+    // The bar says so at once.
+    await app.waitFor("role:button[Kind of block 1: antwort]");
     await app.press("id:save");
     await app.waitFor("Saved");
     expect(JSON.stringify((await prayerOnDisk(dir, ID)).kinds)).toContain("antwort");
@@ -43,16 +54,23 @@ describe("kinds", () => {
   });
 
   test("rename and delete a custom kind", async () => {
-    const { app, dir } = await openKinds();
-    await addKind(app, "antwort");
-    await fill(app, "label:Name", "erwiderung");
-    await app.submit("label:Name");
+    const { app } = await withKind();
+    await give(app, "antwort");
+    const edit = async (name: string) => {
+      await app.hover(`id:${cells(app)[0]!.id}`);
+      await app.press("id:kind-trigger");
+      await app.press(`role:button[Edit kind ${name}]`);
+    };
+    await edit("antwort");
+    await fill(app, "id:kind-name", "erwiderung");
+    await app.press("role:button[Done]");
     await app.waitFor("Kind renamed");
-    expect(app.shows("id:kind:erwiderung")).toBe(true);
-    expect(app.shows("id:kind:antwort")).toBe(false);
-    await app.press("text:Delete");
+    await edit("erwiderung");
+    await app.press("id:delete-kind");
+    await app.wait(400);
+    await app.press("id:delete-kind");
     await app.wait(300);
-    expect(app.shows("id:kind:erwiderung")).toBe(false);
+    expect(app.shows("role:button[Kind of block 1: erwiderung]")).toBe(false);
   });
 
   test("block chrome: the picker changes the Kind and its pencil opens Edit kind", async () => {

@@ -171,7 +171,7 @@ export function Sidebar() {
     const active = () => selectedPath() === entry().path;
     const dirty = () => unsavedSet().has(entry().path);
     const menuOpen = signal(false);
-    const second = () => (sharedTitles().has(rowTitle(entry())) ? fileStem(entry().path) : (entry().description ?? ""));
+    const second = () => entry().description ?? "";
     return (
       <RightClick
         // The seam under the row is its own: the pointer holds on to it there.
@@ -205,6 +205,7 @@ export function Sidebar() {
                 <If when={second()}>
                   <Text class="mt-px line-clamp-1 text-[11px] leading-[17px] text-muted-foreground">{second()}</Text>
                 </If>
+                <Text class="line-clamp-1 text-[10px] leading-[14px] text-muted-foreground opacity-70">{entry().path}</Text>
               </View>
               <If when={!entry().valid}>
                 <View

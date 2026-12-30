@@ -79,7 +79,10 @@ export type ContextRequest = CellPosition & {
   y: number;
   /** On the cell's text (Cut, Copy and Paste apply). */
   inText: boolean;
-  /** The marked word clicked on, now selected, and up to five proposals for it. */
+  /** What the click points at: the marked word, else the place itself. */
+  textStart?: number | null;
+  textEnd?: number | null;
+  /** The marked word clicked on, and up to five proposals for it. */
   misspelled?: string | null;
   suggestions?: string[];
 };

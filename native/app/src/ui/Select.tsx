@@ -5,7 +5,11 @@ import { FieldFrame } from "./Field";
 import { Icon } from "./Icon";
 import { fitsAbove } from "./Menu";
 
-export type Option = { value: string; label: string };
+/** `font`: the family its label is shown in (a font picker's own names). */
+export type Option = { value: string; label: string; font?: string };
+
+const family = (font: string | undefined) =>
+  font ? { fontFamily: `'${font.replace(/'/g, "")}'` } : undefined;
 
 export function Select(props: {
   label?: string;
@@ -59,7 +63,12 @@ export function Select(props: {
         clearButtonAccessibilityLabel={`Clear ${name()}`}
         renderItem={(entry: SelectEntry) => (
           <View class="flex-row items-center justify-between gap-3">
-            <Text class="text-sm text-popover-foreground">{entry.title}</Text>
+            <Text
+              class="text-sm text-popover-foreground"
+              style={family(props.options.find((o) => o.value === entry.value)?.font)}
+            >
+              {entry.title}
+            </Text>
             <If when={entry.value === props.value}>
               <Icon name="check" size={14} class="tint-muted-foreground" />
             </If>
@@ -71,6 +80,7 @@ export function Select(props: {
           >
             <Text
               class={`line-clamp-1 min-w-0 flex-1 ${xs() ? "text-xs" : "text-sm"} ${current() ? "text-foreground" : "text-muted-foreground"}`}
+              style={family(current()?.font)}
             >
               {current()?.label ?? props.placeholder ?? ""}
             </Text>

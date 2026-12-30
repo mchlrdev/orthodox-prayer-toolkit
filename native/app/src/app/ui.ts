@@ -10,7 +10,7 @@ import {
 import { persisted } from "./store";
 import type { EditorHandle } from "../editor/types";
 
-export type PrayerPane = "prayer" | "languages" | "speakers" | "kinds";
+export type PrayerPane = "prayer" | "languages" | "speakers";
 export type LibraryPane = "library" | "styles" | "templates" | "memory";
 
 /** Save met a conflict: the banner's first button takes the focus. */

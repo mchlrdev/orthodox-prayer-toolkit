@@ -51,6 +51,12 @@ export type KindPrint = Partial<KindPrintSettings> & {
   fonts?: Record<string, string>;
 };
 
+/**
+ * One Block set differently from its Kind. It holds only what differs; `on`
+ * false keeps the values for later without printing them.
+ */
+export type BlockPrint = KindPrint & { on: boolean };
+
 /** One edition's settings. */
 export type PrayerLayout = {
   page?: Partial<PageSettings>;
@@ -60,6 +66,8 @@ export type PrayerLayout = {
   colors?: Record<string, PrintColor>;
   /** By Kind id, plus the pseudo Kinds `@title`, `@speaker`, `@note`. */
   kinds?: Record<string, KindPrint>;
+  /** Single Blocks set differently from their Kind, by Block id. */
+  blocks?: Record<string, BlockPrint>;
   /** Page breaks, blank pages and images between the Blocks (see `printInserts.ts`). */
   inserts?: PrintInsert[];
   /** Front, back and spine (see `printCover.ts`). */
@@ -172,6 +180,16 @@ export function sanitizeLayoutFile(raw: unknown): LayoutReadResult {
   return { file: { formatVersion: LAYOUT_FORMAT_VERSION, editions }, problems, newer: version > LAYOUT_FORMAT_VERSION };
 }
 
+function sanitizeKindFonts(raw: unknown): Record<string, string> | undefined {
+  if (!isPlainObject(raw)) return undefined;
+  const fonts: Record<string, string> = {};
+  for (const [lang, name] of Object.entries(raw)) {
+    const font = LANG_KEY.test(lang) ? sanitizeFontName(name) : undefined;
+    if (font) fonts[lang] = font;
+  }
+  return Object.keys(fonts).length > 0 ? fonts : undefined;
+}
+
 /** The settings of one edition that the app can use; the rest go to `problems`. */
 export function sanitizeLayout(raw: unknown, at = "", problems: PrintProblem[] = []): PrayerLayout {
   const layout: PrayerLayout = {};
@@ -222,17 +240,27 @@ export function sanitizeLayout(raw: unknown, at = "", problems: PrintProblem[] =
         continue;
       }
       const out: KindPrint = sanitizePrintSection(kindPropsFor(kind), entry, sub(`kinds.${kind}`), problems);
-      if (isPlainObject(entry.fonts) && !(kind in PRINT_PSEUDO_KINDS && kind !== "@title")) {
-        const fonts: Record<string, string> = {};
-        for (const [lang, name] of Object.entries(entry.fonts)) {
-          const font = LANG_KEY.test(lang) ? sanitizeFontName(name) : undefined;
-          if (font) fonts[lang] = font;
-        }
-        if (Object.keys(fonts).length > 0) out.fonts = fonts;
-      }
+      const fonts = kind in PRINT_PSEUDO_KINDS && kind !== "@title" ? undefined : sanitizeKindFonts(entry.fonts);
+      if (fonts) out.fonts = fonts;
       if (Object.keys(out).length > 0) kinds[kind] = out;
     }
     if (Object.keys(kinds).length > 0) layout.kinds = kinds;
+  }
+
+  if (isPlainObject(raw.blocks)) {
+    const blocks: Record<string, BlockPrint> = {};
+    for (const [id, entry] of Object.entries(raw.blocks)) {
+      if (!isPlainObject(entry)) {
+        problems.push({ path: sub(`blocks.${id}`), message: "Expected an object" });
+        continue;
+      }
+      const { on, fonts, ...values } = entry;
+      const out: BlockPrint = { ...sanitizePrintSection(KIND_PROPS, values, sub(`blocks.${id}`), problems), on: on === true };
+      const named = sanitizeKindFonts(fonts);
+      if (named) out.fonts = named;
+      blocks[id] = out;
+    }
+    if (Object.keys(blocks).length > 0) layout.blocks = blocks;
   }
 
   const inserts = sanitizeInserts(raw.inserts, sub("inserts"), problems);
@@ -408,6 +436,54 @@ export function resetKind(layout: PrayerLayout, kind: string): PrayerLayout {
   return prune({ ...layout, kinds }) ?? {};
 }
 
+// ── Block overrides ─────────────────────────────────────────────────────
+
+function putBlock(layout: PrayerLayout, blockId: string, entry: BlockPrint | null): PrayerLayout {
+  const blocks = { ...(layout.blocks ?? {}) };
+  if (entry) blocks[blockId] = entry;
+  else delete blocks[blockId];
+  return prune({ ...layout, blocks }) ?? {};
+}
+
+/** Switch a Block's override on or off; off keeps its values (none: it goes). */
+export function setBlockOverride(layout: PrayerLayout, blockId: string, on: boolean): PrayerLayout {
+  const entry = layout.blocks?.[blockId];
+  const values = Object.keys(entry ?? {}).some((key) => key !== "on");
+  return putBlock(layout, blockId, on || values ? { ...entry, on } : null);
+}
+
+/** Set (or with `undefined` follow the Kind again) one value of a Block's override. */
+export function setBlockValue(layout: PrayerLayout, blockId: string, key: string, value: unknown): PrayerLayout {
+  return putBlock(layout, blockId, { on: true, ...layout.blocks?.[blockId], [key]: value } as BlockPrint);
+}
+
+export function setBlockFont(layout: PrayerLayout, blockId: string, lang: string, font: string | undefined): PrayerLayout {
+  return setBlockValue(layout, blockId, "fonts", { ...(layout.blocks?.[blockId]?.fonts ?? {}), [lang]: font });
+}
+
+/** Back to the Kind's style, the override still on. */
+export function resetBlockOverride(layout: PrayerLayout, blockId: string): PrayerLayout {
+  return putBlock(layout, blockId, { on: true });
+}
+
+export function removeBlockOverride(layout: PrayerLayout, blockId: string): PrayerLayout {
+  return putBlock(layout, blockId, null);
+}
+
+/**
+ * The layout as one Block sees it: its override (while on) laid over its Kind.
+ * The same layout when the Block has none.
+ */
+export function layoutForBlock(layout: PrayerLayout, blockId: string, kind: string): PrayerLayout {
+  const entry = layout.blocks?.[blockId];
+  if (!entry?.on) return layout;
+  const { on: _, fonts, ...values } = entry;
+  const own = layout.kinds?.[kind] ?? {};
+  const merged: KindPrint = { ...own, ...values };
+  if (fonts) merged.fonts = { ...own.fonts, ...fonts };
+  return { ...layout, kinds: { ...layout.kinds, [kind]: merged } };
+}
+
 export function setLanguagePrint(layout: PrayerLayout, lang: string, patch: Partial<LanguagePrint>): PrayerLayout {
   const languages = { ...(layout.languages ?? {}) };
   languages[lang] = { ...(languages[lang] ?? {}), ...patch };
@@ -424,6 +500,9 @@ export function setLayoutColor(layout: PrayerLayout, id: string, color: PrintCol
   if (!color && !(id in DEFAULT_PRINT_COLORS)) {
     for (const [kind, entry] of Object.entries(layout.kinds ?? {})) {
       if (entry.color === id) next = setKindValue(next, kind, "color", undefined);
+    }
+    for (const [blockId, entry] of Object.entries(layout.blocks ?? {})) {
+      if (entry.color === id) next = setBlockValue(next, blockId, "color", undefined);
     }
   }
   return prune(next as Record<string, unknown>) ?? {};
@@ -466,8 +545,8 @@ function freeId(name: string, taken: Iterable<string>, fallback: string): string
 
 /**
  * The style of `from` (page, text, languages, colours, Kinds, the cover's
- * look) for another Prayer: not its inserts, which follow that Prayer's
- * Blocks, nor the cover's texts and images, which belong to that Prayer. A
+ * look) for another Prayer: not its inserts and Block overrides, which follow
+ * that Prayer's Blocks, nor the cover's texts and images, which belong to that Prayer. A
  * copy, not a link: later changes to either stay apart.
  */
 export function copyLayoutStyle(from: PrayerLayout): PrayerLayout {
@@ -487,7 +566,7 @@ export function copyLayoutStyle(from: PrayerLayout): PrayerLayout {
  */
 export function restyleLayout(own: PrayerLayout, style: PrayerLayout): PrayerLayout {
   const { title, subtitle, backText, frontImage, backImage } = own.cover ?? {};
-  const next: PrayerLayout = { ...style, inserts: own.inserts, cover: { ...(style.cover ?? {}), title, subtitle, backText, frontImage, backImage } };
+  const next: PrayerLayout = { ...style, blocks: own.blocks, inserts: own.inserts, cover: { ...(style.cover ?? {}), title, subtitle, backText, frontImage, backImage } };
   return prune(next) ?? {};
 }
 
@@ -566,7 +645,7 @@ export function resolvePrint(layout: PrayerLayout | undefined, styles: StyleMap)
 export function layoutFonts(layout: PrayerLayout | undefined): string[] {
   const out = new Set<string>();
   for (const entry of Object.values(layout?.languages ?? {})) if (entry.font) out.add(entry.font);
-  for (const entry of Object.values(layout?.kinds ?? {})) {
+  for (const entry of [...Object.values(layout?.kinds ?? {}), ...Object.values(layout?.blocks ?? {})]) {
     for (const font of Object.values(entry.fonts ?? {})) out.add(font);
   }
   return [...out];

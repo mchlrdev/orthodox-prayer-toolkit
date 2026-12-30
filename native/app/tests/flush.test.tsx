@@ -4,7 +4,7 @@
  * Each case types and takes the way at once, without leaving the field.
  */
 import { describe, expect, open, test, type App } from "nsh/test";
-import { ASSISTANT_ON, copyLibrary, onDisk, openExamples, openPrayer, prayerOnDisk, chooseImport, submitImport } from "./helpers";
+import { ASSISTANT_ON, cells, copyLibrary, onDisk, openExamples, openPrayer, prayerOnDisk, chooseImport, submitImport } from "./helpers";
 
 type Open = (entry: string, options: object) => Promise<App>;
 const withUpdate: Open = (_entry, options) => open("./dialogs-entry.tsx", options);
@@ -70,13 +70,23 @@ const FIELDS: Field[] = [
   },
   {
     name: "a Kind's new name",
+    // A Kind is made in the Library, taken by a Block, and renamed from the bar's picker.
     type: async (app) => {
-      await settings(app, "Kinds");
+      await openPrayer(app, PRAYER);
+      await library(app, "styles");
       await app.press("text:Add kind");
       await app.type("id:new-kind", "antwort");
       await app.submit("id:new-kind");
-      await app.wait(200);
-      await app.type("label:Name", "x");
+      await app.wait(500);
+      await app.press("role:button[Close]");
+      const pick = async (entry: string) => {
+        await app.hover(`id:${cells(app)[0]!.id}`);
+        await app.press("id:kind-trigger");
+        await app.press(`role:button[${entry}]`);
+      };
+      await pick("antwort");
+      await pick("Edit kind antwort");
+      await app.type("id:kind-name", "x");
     },
     written: async (dir) => (await onDisk(dir, `${PRAYER}.json`))!.includes('"antwortx"'),
   },

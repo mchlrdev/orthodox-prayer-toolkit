@@ -9,7 +9,7 @@ export {
   parseLibraryTemplates,
   scanLibraryCatalog,
 } from "./scan";
-export { readPrayerText,} from "./build";
+export { readPrayerText, retitled } from "./build";
 export {
   entriesUsingKind,
   mergeCatalogs,

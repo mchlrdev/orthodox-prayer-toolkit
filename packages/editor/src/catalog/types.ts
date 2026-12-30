@@ -3,6 +3,7 @@ import type {
   IndexedVariant,
   KindTemplate,
   LibraryManifest,
+  Prayer,
   StyleMap,
   ValidationError,
 } from "@orthodox-prayer-toolkit/core";
@@ -11,6 +12,8 @@ export type CatalogEntry = {
   path: string;
   id: string | null;
   title: string | null;
+  /** The title of each variant, so another default language renames the lists at once. */
+  titles?: Prayer["variants"];
   description: string | null;
   valid: boolean;
   errors: ValidationError[];

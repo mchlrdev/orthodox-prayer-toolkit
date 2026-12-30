@@ -1,7 +1,7 @@
 /** Error paths, busy state, outline scrollspy and what stays stored. */
 import { describe, expect, open, test } from "nsh/test";
 import { mkdir, readFile, readdir } from "fs/promises";
-import { APP, ASSISTANT_ON, EXAMPLES, fill, frames, onDisk, openExamples, openPrayer, recentStorage } from "./helpers";
+import { APP, ASSISTANT_ON, EXAMPLES, cells, fill, frames, onDisk, openExamples, openPrayer, recentStorage } from "./helpers";
 
 const ID = "ostergebete";
 const SMALL = "tropar-prokopios";
@@ -99,12 +99,12 @@ describe("what cannot be written", () => {
   locked("a kind rename that cannot be written says so", async () => {
     const { app, dir } = await openLocked("rename");
     await openPrayer(app, "eigene-art");
-    await app.press("role:button[Prayer settings]");
-    await app.press("text:Kinds");
-    await app.press("id:kind:refrain");
+    await app.hover(`id:${cells(app)[0]!.id}`);
+    await app.press("id:kind-trigger");
+    await app.press("role:button[Edit kind refrain]");
     const before = await onDisk(dir, "eigene-art.json");
-    await fill(app, "label:Name", "kehrvers");
-    await app.submit("label:Name");
+    await fill(app, "id:kind-name", "kehrvers");
+    await app.press("role:button[Done]");
     await app.wait(800);
     expect(app.shows("Kind rename failed") || app.shows("Kind partly renamed") || app.shows("Kind renamed")).toBe(true);
     expect(await onDisk(dir, "eigene-art.json")).toBe(before);

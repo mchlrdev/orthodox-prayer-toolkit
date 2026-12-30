@@ -194,15 +194,14 @@ describe("validation and saving", () => {
 });
 
 describe("columns and languages", () => {
-  test("the first column is the primary one: its title heads the Prayer", async () => {
+  test("the title is in the Library's default language, whatever column comes first", async () => {
     const { app } = await openExamples(open);
     await openPrayer(app, ID);
-    const english = (await read(ID)).variants.find((v: { lang: string }) => v.lang === "en").title;
-    expect(app.shows(english)).toBe(false);
+    const title = app.texts("id:title").join("");
     await app.press("id:chip:de::standard");
     await app.press("text:en / standard >> nth=0");
     await app.wait(100);
-    expect(app.shows(english)).toBe(true);
+    expect(app.texts("id:title").join("")).toBe(title);
   });
 
   test("the Library's default variant leads columns and export", async () => {
@@ -279,18 +278,11 @@ describe("columns and languages", () => {
 });
 
 describe("kinds", () => {
-  test("Prayer settings → Kinds has name and speakers only; the style is in the Library's kind styles", async () => {
+  test("Prayer settings has no Kinds: their styles are the Library's", async () => {
     const { app } = await openExamples(open);
     await openPrayer(app, ID);
     await app.press("role:button[Prayer settings]");
-    await app.press("text:Kinds");
-    await app.press("id:kind:verse");
-    expect(app.shows("Style in the whole Library")).toBe(false);
-    for (const label of ["Size", "Color", "Align", "Bold", "Italic", "Colored first letter", "Show dot"]) {
-      expect(app.shows(label)).toBe(false);
-    }
-    expect(app.shows("Renaming applies to every prayer and template in the library")).toBe(false);
-    expect(app.shows("role:button[Delete]")).toBe(false);
+    expect(app.shows("id:nav:kinds")).toBe(false);
     await app.press("role:button[Close]");
     await app.press("role:button[Kind styles]");
     await app.press("id:style:verse");

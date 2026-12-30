@@ -1208,7 +1208,10 @@ pub fn PrayerSurface(props: PrayerSurfaceProps, cx: Scope<SurfaceEvent>) -> impl
                 let page = (e.page_position.x.0, e.page_position.y.0);
                 menu.typing.leaving.set(false);
                 let hit = act(&menu, |ed| ed.context(x, y - header));
-                if let Some((cell, in_text, misspelled)) = hit {
+                if let Some((cell, in_text, pointed)) = hit {
+                    let text_start = pointed.as_ref().map(|p| p.start);
+                    let text_end = pointed.as_ref().map(|p| p.end);
+                    let misspelled = pointed.and_then(|p| p.word);
                     let suggestions = misspelled
                         .as_deref()
                         .map(|w| menu.typing.guesses(cell.column, w));
@@ -1226,6 +1229,8 @@ pub fn PrayerSurface(props: PrayerSurfaceProps, cx: Scope<SurfaceEvent>) -> impl
                         x: page.0,
                         y: page.1,
                         in_text,
+                        text_start,
+                        text_end,
                         misspelled,
                         suggestions: suggestions.unwrap_or_default(),
                     };

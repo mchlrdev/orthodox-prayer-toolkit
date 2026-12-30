@@ -149,7 +149,7 @@ for (const theme of ["light", "dark"] as const) {
   picture(`${theme}: prayer settings`, async () => {
     const app = await inPrayer(theme);
     await app.press("role:button[Prayer settings]");
-    for (const pane of ["prayer", "languages", "speakers", "kinds"]) {
+    for (const pane of ["prayer", "languages", "speakers"]) {
       await app.press(`id:nav:${pane}`);
       await shot(app, theme, `16-prayer-settings-${pane}`, "text:Settings >> nth=0");
     }
@@ -520,9 +520,10 @@ for (const theme of ["light", "dark"] as const) {
     for (const block of prayer.structure) if (block.speaker === "people") block.kind = "refrain";
     const { app } = await onCopy(theme, { [`${ID}.json`]: JSON.stringify(prayer) });
     await openPrayer(app);
-    await app.press("role:button[Prayer settings]");
-    await app.press("text:Kinds");
-    await app.press("text:refrain");
+    const block = frames(app).filter((f) => f.id.startsWith("cell:"));
+    await app.hover(`id:${block[0]!.id}`);
+    await app.press("id:kind-trigger");
+    await app.press("role:button[Edit kind refrain]");
     await app.wait(300);
     await app.press("role:switch[Speakers]");
     await app.wait(600);
@@ -590,11 +591,13 @@ for (const theme of ["light", "dark"] as const) {
     await shot(app, theme, "r13-file-name-taken", null);
     await app.clear("label:File name");
     await app.type("label:File name", "eigene-art");
-    await app.press("id:nav:kinds");
-    await app.press("id:kind:refrain");
-    await app.clear("label:Name");
-    await app.type("label:Name", "chant");
-    await app.submit("label:Name");
+    await app.press("role:button[Close]");
+    await app.hover(`id:${cellOfRow(app, 0).id}`);
+    await app.press("id:kind-trigger");
+    await app.press("role:button[Edit kind refrain]");
+    await app.clear("id:kind-name");
+    await app.type("id:kind-name", "chant");
+    await app.press("role:button[Done]");
     await app.waitFor("Cannot rename kind");
     await shot(app, theme, "r13-kind-rename-refused", null);
   });

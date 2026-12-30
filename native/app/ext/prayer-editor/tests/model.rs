@@ -385,38 +385,31 @@ fn the_word_being_typed_is_not_marked_until_the_caret_moves() {
 }
 
 #[test]
-fn a_right_click_on_a_marked_word_selects_it_and_names_it() {
+fn a_right_click_on_a_marked_word_names_it_and_selects_nothing() {
     let mut e = sample();
     e.focus_cell("a", "de::a", 0, 0);
     spell(&mut e, "Gott");
     let area = e.rects("a", 0, 9..13)[0];
-    let (_, in_text, word) = e.context(area.x + 2.0, area.y + area.height / 2.0).unwrap();
+    let (_, in_text, pointed) = e.context(area.x + 2.0, area.y + area.height / 2.0).unwrap();
     assert!(in_text);
-    assert_eq!(word.as_deref(), Some("Gott"));
-    assert_eq!(e.selection_text(), "Gott");
+    let pointed = pointed.expect("the word");
+    assert_eq!(pointed.word.as_deref(), Some("Gott"));
+    assert_eq!((pointed.start, pointed.end), (9, 13));
+    assert!(e.active.as_ref().expect("a cell").selection().is_empty());
 }
 
 #[test]
-fn a_right_click_puts_the_caret_under_the_pointer_without_selecting_the_word() {
+fn a_right_click_names_the_place_and_moves_no_caret() {
     let mut e = sample();
     e.focus_cell("a", "de::a", 0, 0);
     let area = e.rects("a", 0, 9..13)[0];
-    let (_, in_text, word) = e.context(area.x + 2.0, area.y + area.height / 2.0).unwrap();
+    let (_, in_text, pointed) = e.context(area.x + 2.0, area.y + area.height / 2.0).unwrap();
     assert!(in_text);
-    assert_eq!(word, None);
-    let a = e.active.as_ref().expect("a cell");
-    assert!(a.selection().is_empty(), "the word is not selected");
-    assert!((9..=13).contains(&a.head), "the caret is under the pointer: {}", a.head);
-}
-
-#[test]
-fn a_right_click_inside_a_selection_keeps_it() {
-    let mut e = sample();
-    e.focus_cell("a", "de::a", 0, 5);
-    let area = e.rects("a", 0, 0..5)[0];
-    let (_, _, word) = e.context(area.x + 1.0, area.y + area.height / 2.0).unwrap();
-    assert_eq!(word, None);
-    assert_eq!(e.selection_text(), "Heili");
+    let pointed = pointed.expect("a place");
+    assert_eq!(pointed.word, None);
+    assert_eq!(pointed.start, pointed.end);
+    assert!((9..=13).contains(&pointed.start), "under the pointer: {}", pointed.start);
+    assert_eq!(e.active.as_ref().expect("a cell").head, 0, "the caret stays");
 }
 
 #[test]

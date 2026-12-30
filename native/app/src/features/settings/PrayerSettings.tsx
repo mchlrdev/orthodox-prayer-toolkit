@@ -6,7 +6,6 @@ import { PrayerBasics } from "../forms/PrayerBasics";
 import { ExtraFields } from "./ExtraFields";
 import { Languages } from "./Languages";
 import { Speakers } from "./Speakers";
-import { Kinds } from "./Kinds";
 
 export function PrayerSettings() {
   const prayer = pick((s) => (s.createDraft ? null : s.draft));
@@ -25,7 +24,6 @@ export function PrayerSettings() {
         { id: "prayer", label: "Prayer", icon: "file-text" },
         { id: "languages", label: "Languages", icon: "language" },
         { id: "speakers", label: "Speakers", icon: "microphone" },
-        { id: "kinds", label: "Kinds", icon: "palette" },
       ]}
       pane={prayerPane()}
       onPane={(pane) => prayerPane.set(pane)}
@@ -52,9 +50,6 @@ export function PrayerSettings() {
             </If>
             <If when={pane === "speakers"}>
               <Speakers prayer={prayer()!} />
-            </If>
-            <If when={pane === "kinds"}>
-              <Kinds prayer={prayer()!} />
             </If>
           </If>
         </View>

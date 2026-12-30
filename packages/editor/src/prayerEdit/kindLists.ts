@@ -1,8 +1,11 @@
 import {
+  declareKinds,
   isKindPreset,
+  pickerKinds,
   type KindDef,
   type KindStyle,
   type KindTemplate,
+  type Prayer,
 } from "@orthodox-prayer-toolkit/core";
 
 /**
@@ -18,6 +21,22 @@ export function kindAddChoices(
   return [...new Set(libraryKinds)]
     .filter((k) => !isKindPreset(k) && !taken.has(k))
     .sort((a, b) => a.localeCompare(b));
+}
+
+/** Kinds a Block can be given: the prayer's, then the Library's other ones. */
+export function offeredKinds(prayer: Pick<Prayer, "kinds">, libraryKinds: Iterable<string>): string[] {
+  return [...pickerKinds(prayer), ...kindAddChoices(libraryKinds, prayer.kinds ?? [])];
+}
+
+/**
+ * The prayer with `kind` declared, so a Block can take it. A Kind template
+ * that has it says whether it allows speakers. Same prayer for a preset or a
+ * declared kind.
+ */
+export function declareOffered(prayer: Prayer, kind: string, templates: readonly KindTemplate[]): Prayer {
+  if (isKindPreset(kind) || prayer.kinds?.some((k) => k.id === kind)) return prayer;
+  const known = templates.flatMap((t) => t.kinds).find((k) => k.id === kind);
+  return declareKinds(prayer, [known ?? { id: kind }]);
 }
 
 /** Kinds "Apply template" would add to a prayer (template order). */

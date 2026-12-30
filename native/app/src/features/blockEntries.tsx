@@ -4,7 +4,6 @@ import {
   editorSpeakerInset,
   kindDisplayLabel,
   listSpeakers,
-  pickerKinds,
   resolveSpeakerLabel,
   speakerChipLabel,
   type Block,
@@ -36,9 +35,9 @@ const chipLead = (text: string | null, slot: number) => () => (
   </View>
 );
 
-export function kindEntries(prayer: Prayer, current: string, pick: (kind: string) => void, more?: () => void): MenuEntry[] {
+export function kindEntries(kinds: readonly string[], current: string, pick: (kind: string) => void, more?: () => void): MenuEntry[] {
   return [
-    ...pickerKinds(prayer).map((kind): MenuEntry => ({
+    ...kinds.map((kind): MenuEntry => ({
       label: kindDisplayLabel(kind),
       checked: kind === current,
       onSelect: () => pick(kind),

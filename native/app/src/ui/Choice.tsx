@@ -111,6 +111,8 @@ export function Segmented<T extends string>(props: {
   name: string;
   value: T;
   options: { value: T; label: string; icon?: IconName }[];
+  /** Icons alone: `label` stays each segment's accessible name. */
+  iconsOnly?: boolean;
   size?: "xs" | "sm";
   class?: string;
   onChange: (value: T) => void;
@@ -144,12 +146,14 @@ export function Segmented<T extends string>(props: {
                 class={props.value === option().value ? "tint-primary-foreground" : "tint-muted-foreground"}
               />
             </If>
-            <Text
-              class={`font-medium ${props.size === "xs" ? "text-xs" : "text-sm"} ${props.value === option().value ? "text-primary-foreground" : "text-[#495057] dark:text-foreground"}`}
-              style={move("colors", "moderate")}
-            >
-              {option().label}
-            </Text>
+            <If when={!props.iconsOnly}>
+              <Text
+                class={`font-medium ${props.size === "xs" ? "text-xs" : "text-sm"} ${props.value === option().value ? "text-primary-foreground" : "text-[#495057] dark:text-foreground"}`}
+                style={move("colors", "moderate")}
+              >
+                {option().label}
+              </Text>
+            </If>
           </Radio>
         )}
       </Each>

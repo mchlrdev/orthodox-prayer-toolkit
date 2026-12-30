@@ -94,7 +94,11 @@ pub struct ContextJs {
     pub y: f32,
     /// On the cell's text (Cut, Copy and Paste apply).
     pub in_text: bool,
-    /// The marked word under the pointer, now selected.
+    /// What the click points at (nothing is selected by it): the marked word,
+    /// else the place itself. UTF-16 offsets in the cell.
+    pub text_start: Option<u32>,
+    pub text_end: Option<u32>,
+    /// The marked word under the pointer.
     pub misspelled: Option<String>,
     pub suggestions: Vec<String>,
 }

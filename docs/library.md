@@ -106,10 +106,9 @@ Named sets of custom kinds, used as **stamps** when creating a prayer:
 |--------|--------|
 | New prayer with a template | The template's `kinds` are copied into the prayer. "No template" = presets only |
 | Edit / delete a template | Never touches existing prayers (no link back) |
-| Apply template to an existing prayer | Additive: kinds the prayer lacks are appended in template order; existing entries stay unchanged. Undoable session-draft edit |
 | Kind rename | Also renames the kind in every template; refused while `templates.json` has errors |
 
-Templates are managed in Library settings → Kind templates (create from a label, the id derived with Core `templateIdFromLabel`; rename label; delete, edit the kind list incl. speaker flag and order; add a kind the library already knows or a new id). While `templates.json` has errors the list is read-only and the problems are shown; valid templates can still be picked for new prayers. "Apply template" is in Prayer settings → Kinds. Validate / sanitize via Core `validateTemplates` / `sanitizeTemplates`.
+Templates are managed in Library settings → Kind templates (create from a label, the id derived with Core `templateIdFromLabel`; rename label; delete, edit the kind list incl. speaker flag and order; add a kind the library already knows or a new id). While `templates.json` has errors the list is read-only and the problems are shown; valid templates can still be picked for new prayers. A Block's Kind picker offers the Library's Kinds, those of templates included; picking one declares it in the Prayer. Validate / sanitize via Core `validateTemplates` / `sanitizeTemplates`.
 
 ## Library memory (`memory.json`)
 

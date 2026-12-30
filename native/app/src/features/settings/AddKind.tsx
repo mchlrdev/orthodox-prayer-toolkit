@@ -14,6 +14,8 @@ export function AddKind(props: {
   listed: readonly KindDef[];
   libraryKinds: readonly string[];
   disabled?: boolean;
+  /** Speakers are said per Prayer: the Library's list does not ask. */
+  noSpeaker?: boolean;
   onAdd: (def: KindDef) => void;
 }) {
   const glide = createGlide();
@@ -87,7 +89,9 @@ export function AddKind(props: {
             </Each>
           </View>
         </If>
-        <Checkbox label="Speakers" checked={speaker()} onChange={(on) => speaker.set(on)} />
+        <If when={!props.noSpeaker}>
+          <Checkbox label="Speakers" checked={speaker()} onChange={(on) => speaker.set(on)} />
+        </If>
         <View class="flex-row gap-2">
           <Button size="xs" variant="filled" disabled={Boolean(issue())} onPress={commit}>
             Add kind

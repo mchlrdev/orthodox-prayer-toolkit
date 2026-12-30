@@ -25,9 +25,10 @@ export function AccordionItem(props: {
     <View
       testID="card"
       ref={(node) => (card = node)}
-      class="overflow-hidden rounded-lg border border-transparent bg-[#f8f9fa] dark:bg-hover"
+      class="rounded-lg border border-transparent bg-[#f8f9fa] dark:bg-hover"
     >
-      <View class="flex-row items-center rounded-lg hover:bg-hover">
+      {/* The hover fill reaches past the card on both sides; the text stays in line with the rows below. */}
+      <View class="-mx-2 flex-row items-center rounded-lg hover:bg-hover">
         <Pressable
           testID={props.testID}
           accessibilityLabel={props.name}

@@ -184,6 +184,15 @@ impl Active {
     }
 }
 
+/// What a right click points at: the marked word, else the place itself. The
+/// offsets are UTF-16, in the cell as the app has it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pointed {
+    pub start: u32,
+    pub end: u32,
+    pub word: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Grain {
     Char,
@@ -1961,7 +1970,7 @@ impl Editor {
 
     /// A right click: the column it hit, and whether it was on the text.
     /// The third value is the marked word under the pointer, which is then the selection.
-    pub fn context(&mut self, x: f32, y: f32) -> Option<(CellRef, bool, Option<String>)> {
+    pub fn context(&mut self, x: f32, y: f32) -> Option<(CellRef, bool, Option<Pointed>)> {
         let (row, ..) = self.row_at(y).filter(|_| self.in_row_box(x))?;
         let column = self.column_at(x);
         let view = self.doc.cell_view(&row, column)?;
@@ -1976,39 +1985,38 @@ impl Editor {
         if !in_text {
             return Some((cell, false, None));
         }
-        let misspelled = self.context_in(&row, column, At { page: 0, x, y });
-        Some((cell, true, misspelled))
+        let pointed = self.context_in(&row, column, At { page: 0, x, y });
+        Some((cell, true, pointed))
     }
 
-    /// A right click on a cell's text: the caret goes under the pointer (a
-    /// selection clicked into stays). Returns the marked word clicked on, which
-    /// is then the selection.
-    pub fn context_in(&mut self, row: &str, column: usize, pointer: At) -> Option<String> {
+    /// A right click on a cell's text. It moves no caret and selects nothing:
+    /// it only says what is under the pointer, for the menu to act on.
+    pub fn context_in(&mut self, row: &str, column: usize, pointer: At) -> Option<Pointed> {
         let At { page, x, y } = pointer;
         let mark = self.marks(row, column).into_iter().find(|m| {
             self.rects_on(page, row, column, m.clone())
                 .iter()
                 .any(|r| inside(*r, x, y))
         });
-        if let Some(mark) = mark
-            && self.activate(row, column, mark.start, mark.end)
-        {
-            self.out.push(Out::Grab);
-            self.select(mark.start, mark.end, Affinity::Upstream);
-            return Some(self.selection_text());
-        }
-        let (at, affinity) = self.offset_in(row, column, pointer)?;
-        let selected = self
-            .active
-            .as_ref()
-            .filter(|a| self.focused && a.row == row && a.column == column)
-            .map(Active::selection)
-            .is_some_and(|s| !s.is_empty() && s.start <= at && at <= s.end);
-        if !selected && self.activate(row, column, at, at) {
-            self.out.push(Out::Grab);
-            self.select(at, at, affinity);
-        }
-        None
+        let range = match &mark {
+            Some(mark) => mark.clone(),
+            None => {
+                let (at, _) = self.offset_in(row, column, pointer)?;
+                at..at
+            }
+        };
+        let text = self.doc.cell_text(row, column)?;
+        let word = mark.and_then(|m| text.get(m)).map(str::to_owned);
+        let (start, end) = match self.active.as_ref() {
+            Some(a) if a.row == row && a.column == column => {
+                normalized_offsets(a, range.start, range.end)
+            }
+            _ => (
+                utf16_offset(text, range.start) as u32,
+                utf16_offset(text, range.end) as u32,
+            ),
+        };
+        Some(Pointed { start, end, word })
     }
 
     // ----- spelling --------------------------------------------------------

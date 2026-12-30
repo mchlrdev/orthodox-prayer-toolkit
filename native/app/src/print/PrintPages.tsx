@@ -36,7 +36,7 @@ export type PagePick = {
   x: number;
   y: number;
   height: number;
-} & Pick<ContextRequest, "inText" | "misspelled" | "suggestions">;
+} & Pick<ContextRequest, "inText" | "textStart" | "textEnd" | "misspelled" | "suggestions">;
 
 /**
  * `spine`: the width of the cover sheet's spine, mm; null without a sheet.

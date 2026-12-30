@@ -1,6 +1,6 @@
 /** The Library's small things: a File name that is taken, a refused Kind rename, the filter, a crash. */
 import { describe, expect, open, test } from "nsh/test";
-import { EXAMPLES, copyLibrary, fill, openExamples, openPrayer, prayerOnDisk } from "./helpers";
+import { EXAMPLES, cells, copyLibrary, fill, openExamples, openPrayer, prayerOnDisk } from "./helpers";
 import { readFile } from "fs/promises";
 
 const ID = "ostergebete";
@@ -18,19 +18,19 @@ describe("Prayer settings", () => {
     await app.waitUntil(() => !app.shows(`“${ID}” is already in the Library.`));
   });
 
-  test("a refused Kind rename keeps the Kind's card open", async () => {
+  test("a refused Kind rename keeps the dialog open with the Kind's name", async () => {
     const small = JSON.parse(await readFile(`${EXAMPLES}/${OTHER}.json`, "utf8"));
     for (const block of small.structure) block.kind = "refrain";
     const own = JSON.stringify({ ...small, id: "eigene-art", formatVersion: 3, kinds: [{ id: "refrain" }] });
     const { app } = await openExamples(open, {}, { "eigene-art.json": own, "cut.json": "{" });
     await openPrayer(app, "eigene-art");
-    await app.press("role:button[Prayer settings]");
-    await app.press("id:nav:kinds");
-    await app.press("id:kind:refrain");
-    await fill(app, "label:Name", "chant");
-    await app.submit("label:Name");
+    await app.hover(`id:${cells(app)[0]!.id}`);
+    await app.press("id:kind-trigger");
+    await app.press("role:button[Edit kind refrain]");
+    await fill(app, "id:kind-name", "chant");
+    await app.press("role:button[Done]");
     await app.waitFor("Cannot rename kind");
-    expect(app.value("label:Name")).toBe("refrain");
+    expect(app.value("id:kind-name")).toBe("refrain");
   });
 });
 

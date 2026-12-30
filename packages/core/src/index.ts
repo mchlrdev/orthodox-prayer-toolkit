@@ -422,9 +422,15 @@ export {
   layoutFonts,
   layoutPathFor,
   renameLayoutKind,
+  layoutForBlock,
+  removeBlockOverride,
+  resetBlockOverride,
   resetKind,
   resolvePrint,
   sanitizeLayout,
+  setBlockFont,
+  setBlockOverride,
+  setBlockValue,
   setKindFont,
   setKindValue,
   setLanguagePrint,
@@ -432,6 +438,7 @@ export {
   setLayoutValue,
 } from "./prayerLayout.js";
 export type {
+  BlockPrint,
   KindPrint,
   LanguagePrint,
   LayoutEdition,

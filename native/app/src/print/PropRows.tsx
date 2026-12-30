@@ -51,7 +51,7 @@ export function Section(props: { title: string; children: JSX.Element }) {
         accessibilityLabel={props.title}
         accessibilityState={{ expanded: open() }}
         onPress={() => toggleSection(props.title)}
-        class="h-8 flex-row items-center justify-between rounded-md hover:bg-hover"
+        class="-mx-2 h-8 flex-row items-center justify-between rounded-md px-2 hover:bg-hover"
       >
         <Text class="text-xs font-semibold text-muted-foreground">{props.title}</Text>
         <Icon name={open() ? "chevron-down" : "chevron-right"} size={12} />

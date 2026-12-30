@@ -20,6 +20,7 @@ import {
   patchCatalogText,
   readPrayerText,
   removeCatalogPath,
+  retitled,
   type CatalogEntry,
   type LibraryCatalog,
 } from "../catalog";
@@ -795,7 +796,9 @@ export async function patchLibraryManifest(
     if (!(await api.replaceText(root, "manifest.json", text, `${JSON.stringify(manifest, null, 2)}\n`))) {
       return failed("manifest.json was changed outside the app. Try again.");
     }
-    return { state: { ...state, catalog: { ...state.catalog, manifest } }, notices: [] };
+    const preferred = manifest.defaultVariant ?? null;
+    const entries = state.catalog.entries.map((entry) => retitled(entry, preferred));
+    return { state: { ...state, catalog: { ...state.catalog, manifest, entries } }, notices: [] };
   } catch (err) {
     return failed(plainError(err));
   }

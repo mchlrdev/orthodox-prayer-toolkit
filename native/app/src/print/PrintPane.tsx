@@ -8,6 +8,7 @@
 import { allOfKind, kindLabel } from "./names";
 import { computed, effect, Scroll, signal, Text, untracked, View, type ScrollRef, type ViewRef } from "nsh";
 import { PrintTypefaces } from "prayer-editor";
+import { Files } from "toolkit-native";
 import {
   addEdition,
   colorIdFor,
@@ -23,14 +24,20 @@ import {
   LANGUAGE_SCALE_MAX,
   LANGUAGE_SCALE_MIN,
   PAGE_PROPS,
+  layoutForBlock,
   pickerKinds,
   PRINT_PSEUDO_KINDS,
+  removeBlockOverride,
   removeEdition,
   renameEdition,
+  resetBlockOverride,
   resetKind,
   resolvePrint,
   restyleLayout,
   sanitizeLayoutFile,
+  setBlockFont,
+  setBlockOverride,
+  setBlockValue,
   setKindFont,
   setKindValue,
   setLanguagePrint,
@@ -54,18 +61,14 @@ import { Menu, Popover, type MenuEntry } from "../ui/Menu";
 import { Tip } from "../ui/Tip";
 import { ConfirmDialog } from "../ui/Modal";
 import { Thumb } from "../ui/Choice";
-import { createGlide } from "../ui/GlideHover";
-import { LinkRow, ListField, NumberField, PaneRow, SmallSwitch, Subject, Swatch, TextInputField, Title } from "./paneFields";
+import { ListField, NumberField, PaneRow, SmallSwitch, Subject, Swatch, TextInputField, Title } from "./paneFields";
 import { InsertSelection } from "./InsertSelection";
 import { CoverRows, CoverSelection, CoverSettingsRows } from "./CoverFields";
 import { openSection, PropRows, Section, sectionView } from "./PropRows";
-import { layoutNow, layoutState, paneTarget } from "./state";
+import { pickedBlock, layoutNow, layoutState, paneTarget } from "./state";
 import { Pressable } from "../ui/Pressable";
 import { onFlushEdits } from "../app/flush";
 import { onPeek, typed } from "../recovery/waiting";
-
-/** The highlight of the rows under "Text". */
-const textRows = createGlide();
 
 /** A part of a section ("Margins", "Languages"). */
 const SubHeading = (props: { children: string }) => (
@@ -77,6 +80,8 @@ function FontRow(props: {
   value: string | undefined;
   inherited: string;
   families: string[];
+  /** The family the UI can draw the name in. */
+  uiFamily: (family: string) => string;
   onChange: (font: string | undefined) => void;
 }) {
   return (
@@ -86,7 +91,8 @@ function FontRow(props: {
         searchable
         value={props.value ?? null}
         placeholder={props.inherited}
-        options={props.families.map((f) => ({ value: f, label: f }))}
+        // Each name in its own font.
+        options={props.families.map((f) => ({ value: f, label: f, font: props.uiFamily(f) }))}
         onChange={(v) => props.onChange(v)}
       />
     </PaneRow>
@@ -113,6 +119,10 @@ export function PrintPane() {
       if (untracked(root) === at) families.set(list);
     });
   });
+  // Bundled and Library fonts are registered for the UI under a "Print " alias.
+  const systemFonts = signal<Set<string>>(new Set());
+  void Files.fontFamilies().then((list) => systemFonts.set(new Set(list)));
+  const uiFamily = (family: string) => (systemFonts().has(family) ? family : `Print ${family}`);
 
   const tab = signal<"selection" | "book">("book");
   // Something picked with the pointer shows; undo does not switch the pane.
@@ -137,15 +147,14 @@ export function PrintPane() {
     const at = selection();
     return at?.type === "kind" ? at.kind : null;
   };
-  /** Every Kind of the Prayer, then the Title, Speaker and Note looks. */
+  /** The Title, Speaker and Note looks first, then every Kind of the Prayer. */
   const kindChoices = computed(() => {
     const p = prayer();
-    const ids = [
-      ...pickerKinds({ kinds: p?.kinds }),
-      ...(p ? indexKinds([p]) : []),
-      ...Object.keys(PRINT_PSEUDO_KINDS),
-    ];
-    return [...new Set(ids)];
+    const extras = Object.keys(PRINT_PSEUDO_KINDS);
+    const kinds = [...pickerKinds({ kinds: p?.kinds }), ...(p ? indexKinds([p]) : [])].filter(
+      (id) => !extras.includes(id),
+    );
+    return [...extras, ...new Set(kinds)];
   });
 
   const outlineCount = () => {
@@ -170,8 +179,21 @@ export function PrintPane() {
   // ---- Selection: a Kind ----
   function KindSelection() {
     const id = () => kind()!;
-    const own = () => layout().kinds?.[id()];
-    const values = () => print().kind(id()) as unknown as Record<string, PrintValue>;
+    // The Block picked on the pages, while it is of the Kind shown here.
+    const block = () => {
+      const picked = pickedBlock();
+      return prayer()?.structure.find((b) => b.id === picked && b.kind === id())?.id ?? null;
+    };
+    const entry = () => (block() ? layout().blocks?.[block()!] : undefined);
+    const overriding = () => entry()?.on === true;
+    // While a Block has its own, the fields set that and leave the Kind alone.
+    const own = () => (overriding() ? entry() : layout().kinds?.[id()]);
+    const shownPrint = computed(() =>
+      overriding()
+        ? resolvePrint(layoutForBlock(layout(), block()!, id()), { ...DEFAULT_KIND_STYLES, ...styles() })
+        : print(),
+    );
+    const values = () => shownPrint().kind(id()) as unknown as Record<string, PrintValue>;
     const defs = computed(() => kindPropsFor(id()) as unknown as PrintPropDef<never, never>[], {
       equals: (a, b) => a.map((d) => d.key).join() === b.map((d) => d.key).join(),
     });
@@ -179,12 +201,40 @@ export function PrintPane() {
     const languages = computed(() => [...new Set(columns().map((c) => c.lang))], {
       equals: (a, b) => a.join() === b.join(),
     });
+    const changed = () => (overriding() ? Object.keys(entry()!).some((k) => k !== "on") : Boolean(own()));
+    const reset = () => {
+      const at = overriding() ? block() : null;
+      update((l) => (at ? resetBlockOverride(l, at) : resetKind(l, id())));
+    };
     return (
       <View>
-        <Subject title={<Title>{allOfKind(id())}</Title>}>
-          <If when={own()}>
-            <Button size="compact" variant="subtle" icon="arrow-back-up" onPress={() => update((l) => resetKind(l, id()))}>
-              Reset
+        <If when={block()}>
+          <View
+            testID="block-override"
+            class={`mb-2 flex-row items-center gap-2 rounded-lg border px-2.5 py-1.5 ${overriding() ? "border-brand bg-hover" : "border-border"}`}
+          >
+            <Text class="min-w-0 flex-1 text-[13px] font-medium text-foreground">Override this block</Text>
+            <If when={entry()}>
+              <IconButton
+                icon="trash"
+                iconSize={13}
+                size={20}
+                label="Delete override"
+                tip
+                onPress={() => update((l) => removeBlockOverride(l, block()!))}
+              />
+            </If>
+            <SmallSwitch
+              label="Override this block"
+              checked={overriding()}
+              onChange={(on) => update((l) => setBlockOverride(l, block()!, on))}
+            />
+          </View>
+        </If>
+        <Subject title={<Title>{overriding() ? "This block only" : allOfKind(id())}</Title>}>
+          <If when={changed()}>
+            <Button size="compact" variant="subtle" icon="arrow-back-up" onPress={reset}>
+              {overriding() ? "Reset to kind style" : "Reset"}
             </Button>
           </If>
         </Subject>
@@ -195,9 +245,13 @@ export function PrintPane() {
                 <FontRow
                   label={languages().length > 1 ? `${lang()} font` : "Font"}
                   value={own()?.fonts?.[lang()]}
-                  inherited={print().language(lang()).font}
+                  inherited={overriding() ? print().kindFont(id(), lang()) : print().language(lang()).font}
                   families={families()}
-                  onChange={(font) => update((l) => setKindFont(l, id(), lang(), font))}
+                  uiFamily={uiFamily}
+                  onChange={(font) => {
+                    const at = overriding() ? block() : null;
+                    update((l) => (at ? setBlockFont(l, at, lang(), font) : setKindFont(l, id(), lang(), font)));
+                  }}
                 />
               )}
             </Each>
@@ -208,7 +262,10 @@ export function PrintPane() {
           values={values()}
           own={own() as Record<string, unknown> | undefined}
           colors={print().colors}
-          onChange={(key, value) => update((l) => setKindValue(l, id(), key, value))}
+          onChange={(key, value) => {
+            const at = overriding() ? block() : null;
+            update((l) => (at ? setBlockValue(l, at, key, value) : setKindValue(l, id(), key, value)));
+          }}
         />
       </View>
     );
@@ -443,9 +500,9 @@ export function PrintPane() {
   function BookTab() {
     return (
       <View>
-        <Section title="Edition">
+        <View class="pb-2">
           <EditionSubject />
-        </Section>
+        </View>
         <Section title="Page">
           <PropRows
             flat
@@ -499,6 +556,7 @@ export function PrintPane() {
                     value={own()?.font}
                     inherited={resolvePrint(EMPTY_LAYOUT, {}).language(lang()).font}
                     families={families()}
+                    uiFamily={uiFamily}
                     onChange={(font) => update((l) => setLanguagePrint(l, lang(), { font }))}
                   />
                   <PaneRow
@@ -520,15 +578,6 @@ export function PrintPane() {
               );
             }}
           </Each>
-          <View>
-            {Object.keys(PRINT_PSEUDO_KINDS).map((id) => (
-              <LinkRow
-                glide={textRows}
-                label={kindLabel(id)}
-                onPress={() => layoutNow().select({ type: "kind", kind: id }, true)}
-              />
-            ))}
-          </View>
         </Section>
         <Section title="Colors">
           <Each of={Object.keys(print().colors)} key={(id) => id}>
@@ -612,7 +661,12 @@ export function PrintPane() {
             testID="selection-kind"
             value={kind()}
             placeholder="Choose a Kind"
-            options={kindChoices().map((id) => ({ value: id, label: kindLabel(id) }))}
+            groupDivider
+            options={kindChoices().map((id) => ({
+              value: id,
+              label: kindLabel(id),
+              group: id in PRINT_PSEUDO_KINDS ? undefined : "kinds",
+            }))}
             onChange={(id) => layoutNow().select({ type: "kind", kind: id }, true)}
           />
         </View>
@@ -669,7 +723,7 @@ export function PrintPane() {
         </View>
       </View>
       {/* Room on the right for the scrollbar, so it does not cover the fields. */}
-      <Scroll class="min-h-0 flex-1" contentClass="pb-4 pl-0.5 pr-3" ref={(node) => (scroll = node)}>
+      <Scroll class="min-h-0 flex-1" contentClass="pb-4 pl-2 pr-3" ref={(node) => (scroll = node)}>
         <View ref={(node) => (content = node)}>
           <If when={shown() === "selection"} else={<BookTab />}>
             <SelectionTab />

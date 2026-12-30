@@ -112,7 +112,6 @@ describe("pages and settings", () => {
     const { app } = await openPages();
     const pane = frames(app).filter((f) => f.id.startsWith("section:")).map((f) => f.id.slice("section:".length));
     expect(pane).toEqual([
-      "Edition",
       "Page",
       "Text",
       "Colors",
@@ -143,16 +142,27 @@ describe("pages and settings", () => {
     expect(paneText(app)).toContain("Speaker");
   });
 
-  test("the Book tab links to the Prayer title, speaker and note settings", async () => {
+  test("the Book tab has no shortcut rows; the Selection dropdown lists them first", async () => {
     const { app } = await openPages();
-    for (const name of ["Prayer title", "Speaker", "Note"]) {
-      await app.press("id:print-tab:book");
-      await app.press(`role:button[${name}]`);
-      await app.wait(300);
-      // A Kind's settings stand under its name (speaker and note keep the cell's size).
-      expect(app.shows("label:Weight")).toBe(true);
-      expect(paneText(app)).toContain(name);
-    }
+    // No shortcuts under Book: the looks are chosen in Selection's dropdown.
+    expect(paneText(app)).not.toContain("Prayer title");
+    expect(paneText(app)).not.toContain("Speaker");
+    await app.press("id:print-tab:selection");
+    await app.wait(200);
+    await app.press("text:Choose a Kind");
+    await app.wait(200);
+    const texts = app.texts();
+    const at = (name: string) => texts.indexOf(name);
+    // Title, Speaker and Note first, then the Kinds.
+    expect(at("Prayer title")).toBeGreaterThan(-1);
+    expect(at("Speaker")).toBeGreaterThan(at("Prayer title"));
+    expect(at("Note")).toBeGreaterThan(at("Speaker"));
+    expect(at("Heading")).toBeGreaterThan(at("Note"));
+    await app.press("text:Speaker");
+    await app.wait(300);
+    // A Kind's settings stand under its name (speaker and note keep the cell's size).
+    expect(paneText(app)).toContain("Speaker");
+    expect(app.shows("label:Weight")).toBe(true);
   });
 
   test("of three languages shown the first two are printed", async () => {

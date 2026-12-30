@@ -8,7 +8,6 @@ import {
   COLUMN_WIDTH_STEP,
   VARIANT_FONT_SIZE_MAX,
   VARIANT_FONT_SIZE_MIN,
-  variantSamples,
   type VariantFont,
   type VariantFonts,
 } from "@orthodox-prayer-toolkit/editor/languageFontPrefs";
@@ -27,7 +26,6 @@ import { Button } from "../../ui/Button";
 import { Segmented } from "../../ui/Choice";
 import { Select } from "../../ui/Select";
 import { SettingsHub } from "../../ui/SettingsHub";
-import { pick } from "../../app/store";
 import { appearance, appSettings } from "../../app/ui";
 import { libraryVariants } from "../../import/ui";
 import { LanguageFields } from "../forms/LanguageFields";
@@ -125,9 +123,7 @@ function Appearance() {
 function Fonts() {
   const families = signal<string[]>([]);
   void Files.fontFamilies().then((list) => families.set(list));
-  const prayer = pick((s) => s.draft);
   const variants = libraryVariants();
-  const samples = computed(() => variantSamples(prayer()));
   const fonts = () => appearance().variantFonts;
   const detected = computed(() => new Set(variants().map(variantKey)));
   const others = computed(() =>
@@ -145,7 +141,6 @@ function Fonts() {
     const variant = () => parseVariantKey(row.id)!;
     const label = () => variantLabel(variant());
     const font = () => fonts()[row.id] ?? UNCHANGED;
-    const sample = () => samples().get(row.id);
     const update = (next: VariantFont) => {
       // Only what differs is stored; a Variant entered ahead of time stays.
       const changed = Boolean(next.family) || next.size !== UNCHANGED.size;
@@ -154,7 +149,8 @@ function Fonts() {
     const options = () => {
       const current = font().family;
       const list = current && !families().includes(current) ? [current, ...families()] : families();
-      return list.map((family) => ({ value: family, label: family }));
+      // Each name in its own font.
+      return list.map((family) => ({ value: family, label: family, font: family }));
     };
     return (
       <View testID={`font-row:${row.id}`} class="gap-1.5 rounded-lg bg-hover px-2.5 py-2">
@@ -199,17 +195,6 @@ function Fonts() {
           />
           <Text class="w-10 text-right text-xs text-muted-foreground">{`${font().size}%`}</Text>
         </View>
-        <If when={sample()}>
-          <Text
-            class="line-clamp-2 font-serif leading-[1.4] text-foreground"
-            style={{
-              fontSize: appearance().editorFontSize * (font().size / 100),
-              ...(font().family ? { fontFamily: `'${font().family!.replace(/'/g, "")}', serif` } : {}),
-            }}
-          >
-            {sample()!}
-          </Text>
-        </If>
       </View>
     );
   }

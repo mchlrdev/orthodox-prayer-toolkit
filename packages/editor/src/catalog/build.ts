@@ -96,6 +96,7 @@ export function entryFromPrayer(
     path,
     id: prayer.id,
     title: resolveDisplayTitle(prayer, preferred),
+    titles: prayer.variants,
     description: prayer.description ?? null,
     valid: true,
     errors: [],
@@ -106,6 +107,13 @@ export function entryFromPrayer(
     variants: indexVariants([prayer]),
     scanned: true,
   };
+}
+
+/** The entry as named for another default language; the same object when nothing changes. */
+export function retitled(entry: CatalogEntry, preferred: PreferredVariant | null): CatalogEntry {
+  if (!entry.titles?.length) return entry;
+  const title = resolveDisplayTitle({ id: entry.id ?? "", variants: entry.titles }, preferred);
+  return title === entry.title ? entry : { ...entry, title };
 }
 
 export function entryFromText(

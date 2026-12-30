@@ -194,6 +194,16 @@ function StylesPaneView() {
           </AccordionItem>
         )}
       </Each>
+      {/* A new Kind is one with a style: every Prayer of the Library is offered it. */}
+      <AddKind
+        noSpeaker
+        listed={libraryKinds().map((id) => ({ id }))}
+        libraryKinds={[]}
+        onAdd={(def) => {
+          void session().patchKindStyle(def.id, {});
+          open.set(def.id);
+        }}
+      />
     </View>
   );
 }

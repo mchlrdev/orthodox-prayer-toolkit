@@ -203,34 +203,48 @@ export function Swatch(props: { color: PrintColor | undefined }) {
 export function ListField(props: {
   label: string;
   value: string | null;
-  options: { value: string; label: string; color?: PrintColor }[];
+  options: { value: string; label: string; color?: PrintColor; font?: string; group?: string }[];
   placeholder?: string;
   searchable?: boolean;
   testID?: string;
+  /** A line between groups, above each group's first row. */
+  groupDivider?: boolean;
   onChange: (value: string) => void;
 }) {
   const current = () => props.options.find((o) => o.value === props.value);
+  const fontOf = (value: string | null) => props.options.find((o) => o.value === value)?.font;
+  const shown = () => props.value ?? props.placeholder ?? null;
   return (
     <BaseSelect
       testID={props.testID}
-      items={props.options.map((o) => ({ value: o.value, title: o.label }))}
+      items={props.options.map((o) => ({ value: o.value, title: o.label, group: o.group }))}
       value={props.value}
       searchable={props.searchable}
       searchPlaceholder="Search…"
       searchAccessibilityLabel={`Search ${props.label}`}
       accessibilityLabel={props.label}
+      // The pane is at the window's right edge: a wider list grows to the left.
+      align="end"
       offset={4}
       cover={false}
       onChange={({ value }) => value !== null && props.onChange(value)}
       popupClass="max-h-72 rounded-lg border border-border bg-popover p-1 shadow-md"
       itemClass="cursor-pointer rounded-md px-2.5 py-1 text-xs text-popover-foreground hover:bg-row-hover focus:bg-row-hover"
       searchClass="mb-1 h-7 rounded-md border border-input bg-field px-2 text-xs text-foreground"
+      renderGroup={() =>
+        props.groupDivider ? <View class="mx-1 my-1 h-px bg-border" /> : <View class="h-0" />
+      }
       renderItem={(entry: SelectEntry) => (
         <View class="flex-row items-center gap-1.5">
           <If when={props.options.find((o) => o.value === entry.value)?.color}>
             <Swatch color={props.options.find((o) => o.value === entry.value)?.color} />
           </If>
-          <Text class="text-xs text-popover-foreground">{entry.title}</Text>
+          <Text
+            class="text-xs text-popover-foreground"
+            style={fontOf(entry.value) ? { fontFamily: `'${fontOf(entry.value)!.replace(/'/g, "")}'` } : undefined}
+          >
+            {entry.title}
+          </Text>
           <View class="flex-1" />
           <If when={entry.value === props.value}>
             <Icon name="check" size={12} />
@@ -242,7 +256,10 @@ export function ListField(props: {
           <If when={current()?.color}>
             <Swatch color={current()?.color} />
           </If>
-          <Text class={`line-clamp-1 min-w-0 flex-1 text-xs text-foreground`}>
+          <Text
+            class={`line-clamp-1 min-w-0 flex-1 text-xs text-foreground`}
+            style={fontOf(shown()) ? { fontFamily: `'${fontOf(shown())!.replace(/'/g, "")}'` } : undefined}
+          >
             {current()?.label ?? props.value ?? props.placeholder ?? ""}
           </Text>
           <Icon name="selector" size={12} />

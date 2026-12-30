@@ -45,9 +45,12 @@ export function Workspace() {
   const open = pickFind((f) => f.state.open);
   const libraryOpen = pick((s) => Boolean(s.library));
 
+  // Named in the Library's default language, as in the sidebar.
+  const preferred = pick((s) => s.library?.manifest?.defaultVariant ?? null);
+  const file = pick((s) => s.selectedPath);
   const title = () => {
     const p = prayer();
-    return p ? resolveDisplayTitle(p, visible()[0] ?? null) : "";
+    return p ? resolveDisplayTitle(p, preferred()) : "";
   };
   const located = computed(() => {
     const p = prayer();
@@ -129,19 +132,25 @@ export function Workspace() {
             <Segmented
               name="View"
               size="xs"
-              class="w-[108px] shrink-0"
+              iconsOnly
+              class="w-[64px] shrink-0"
               value={printActive() ? "pages" : "text"}
               onChange={(v) => {
                 if ((v === "pages") !== printActive()) togglePrintView();
               }}
               options={[
-                { value: "text", label: "Text" },
-                { value: "pages", label: "Pages" },
+                { value: "text", label: "Text", icon: "file-text" },
+                { value: "pages", label: "Pages", icon: "columns-2" },
               ]}
             />
-            <Text role="header" testID="title" class="line-clamp-1 shrink text-[15px] font-semibold leading-[18px] text-foreground">
-              {title()}
-            </Text>
+            <View class="min-w-0 shrink">
+              <Text role="header" testID="title" class="line-clamp-1 text-[15px] font-semibold leading-[18px] text-foreground">
+                {title()}
+              </Text>
+              <Text testID="file-name" class="line-clamp-1 text-[10px] leading-[13px] text-muted-foreground">
+                {file() ?? ""}
+              </Text>
+            </View>
             <If when={dirty()}>
               <Badge>Unsaved</Badge>
             </If>

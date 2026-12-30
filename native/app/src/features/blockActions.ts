@@ -37,13 +37,15 @@ import {
   type Block,
   type InlineContent,
   type Prayer,
+  pickerKinds,
 } from "@orthodox-prayer-toolkit/core";
+import { declareOffered, offeredKinds } from "@orthodox-prayer-toolkit/editor/prayerEdit/kindLists";
 import type { PrayerSurfaceHandle } from "../editor/wiring";
 import type { CellPosition, CellRange, ContextRequest, EditorContent } from "../editor/types";
 import { editorProbe } from "../platform/globals";
 import { shortcut } from "../platform/shortcut";
 import { pick, session } from "../app/store";
-import { prayerPane, prayerSettings, uncommitted } from "../app/ui";
+import { libraryPane, librarySettings, prayerPane, prayerSettings, uncommitted } from "../app/ui";
 import type { MenuEntry } from "../ui/Menu";
 import { kindEntries, speakerEntries, type SpeakerScope } from "./blockEntries";
 import type { EditorEdits } from "@orthodox-prayer-toolkit/editor/prayerEdit/editorEdits";
@@ -53,7 +55,7 @@ export const SPEAKER_SHORTCUT = "Mod+Shift+P";
 /** The last Kind added or split, offered by the add button. */
 export const lastAddedKind = signal("verse");
 
-/** An open right-click menu: the Block, and the caret the click left. */
+/** An open right-click menu: the Block, and the text it acts on. */
 export type ContextMenuAt = {
   blockId: string;
   inText: boolean;
@@ -67,12 +69,19 @@ export type ContextMenuAt = {
 
 export function contextAtOf(at: ContextRequest, range: CellRange | null, overNote = false): Omit<ContextMenuAt, "x" | "y"> {
   // A selection in another cell of the same Block is not this menu's.
-  const own = range && range.blockId === at.blockId && range.column === at.column ? range : null;
+  const selected = range && range.blockId === at.blockId && range.column === at.column ? range : null;
+  // A right click moves no caret: a selection it lands in is the menu's, else the place (or marked word) it points at.
+  const { textStart: start, textEnd: end } = at;
+  const inside = selected && selected.start !== selected.end && start != null && selected.start <= start && start <= selected.end;
+  const own =
+    start == null || end == null || (inside && !at.misspelled)
+      ? selected
+      : { blockId: at.blockId, column: at.column, start, end };
   return {
     blockId: at.blockId,
     inText: at.inText,
     range: own,
-    overNote: own !== null && overNote,
+    overNote: own !== null && own === selected && overNote,
     spelling: at.misspelled ? { word: at.misspelled, suggestions: at.suggestions ?? [] } : null,
   };
 }
@@ -260,10 +269,17 @@ export function blockActions(options: {
     else change(setBlockSpeaker(p, blockId, id));
   };
 
+  const libraryKinds = pick((s) => s.libraryKinds);
+  const templates = pick((s) => s.templates);
+  // An Import draft keeps to its own list; it has its own "More kinds…" over it.
+  const kindsOffered = () => (own ? pickerKinds(prayer()!) : offeredKinds(prayer()!, libraryKinds()));
+  /** The draft, with a Kind picked from the Library declared in it. */
+  const declared = (kind: string) => declareOffered(draft(), kind, templates());
+
   const changeKind = (blockId: string, kind: string) => {
     handle().flush();
     if (edits) return edits.setKind(blockId, kind);
-    const p = draft();
+    const p = declared(kind);
     change(setBlockKind(p, indexOf(p, blockId), kind));
   };
 
@@ -292,7 +308,7 @@ export function blockActions(options: {
   /** A new Block at the end, or behind the Block `below`. */
   const addBlock = (kind: string, below?: string) => {
     handle().flush();
-    const p = draft();
+    const p = declared(kind);
     const id = createBlockId(p.structure.length);
     let added = addBlockToPrayer(p, kind, id);
     if (below !== undefined) {
@@ -340,12 +356,12 @@ export function blockActions(options: {
       handle().flush();
       return own.more.kinds(blockId, group);
     }
-    prayerPane.set("kinds");
-    prayerSettings.set(true);
+    libraryPane.set("styles");
+    librarySettings.set(true);
   };
 
   const kindMenu = (blockId: string, current: string) =>
-    kindEntries(prayer()!, current, (kind) => changeKind(blockId, kind), () => openKinds(blockId));
+    kindEntries(kindsOffered(), current, (kind) => changeKind(blockId, kind), () => openKinds(blockId));
   const speakerChoices = (block: Block) =>
     speakerEntries(prayer()!, visible()[0], block, (id) => selectSpeaker(block.id, id), () => openSpeakers(block.id));
   const speakerScope = (block: Block): SpeakerScope | null => {
@@ -456,6 +472,7 @@ export function blockActions(options: {
     addBlock,
     focusSoon,
     openKinds,
+    kindsOffered,
     kindMenu,
     speakerChoices,
     speakerScope,

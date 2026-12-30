@@ -333,7 +333,11 @@ impl Pages {
         {
             let (row, column) = (pick.block_id.clone(), pick.column as usize);
             pick.in_text = true;
-            pick.misspelled = act(self, |e| e.context_in(&row, column, pointer));
+            if let Some(pointed) = act(self, |e| e.context_in(&row, column, pointer)) {
+                pick.text_start = Some(pointed.start);
+                pick.text_end = Some(pointed.end);
+                pick.misspelled = pointed.word;
+            }
             if let Some(word) = &pick.misspelled {
                 pick.suggestions = self.typing.guesses(column, word);
             }

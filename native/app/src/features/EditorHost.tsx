@@ -20,7 +20,6 @@ import {
   kindDisplayLabel,
   locateValidationErrors,
   type ValidationError,
-  pickerKinds,
   resolveSpeakerLabel,
   speakerChipLabel,
   type Block,
@@ -336,7 +335,9 @@ export function EditorHost(props: { draft?: ImportEditor }) {
   const inView = (y: number, above: number) => y + TOP - above > -30;
   const chromeBlock = computed(() => {
     const rect = shownRect();
-    return rect && inView(rect.y, CHROME_LIFT) ? actions.blockOf(shownId()) : null;
+    // Read from the Prayer itself: a new Kind or speaker shows in the bar at once.
+    if (!rect || !inView(rect.y, CHROME_LIFT)) return null;
+    return prayer()?.structure.find((b) => b.id === shownId()) ?? null;
   });
 
   const chromeShown = computed(() => chromeBlock() !== null);
@@ -415,7 +416,7 @@ export function EditorHost(props: { draft?: ImportEditor }) {
           about={`block ${index() + 1}`}
           class={chip}
           value={block().kind}
-          options={pickerKinds(prayer()!)}
+          options={actions.kindsOffered()}
           onPick={(kind) => actions.changeKind(block().id, kind)}
           onMore={(group) => actions.openKinds(block().id, group)}
           scope={own?.edits.kindGroup?.(block().id) ?? null}
@@ -532,7 +533,7 @@ export function EditorHost(props: { draft?: ImportEditor }) {
   }
 
   function AddBlock(): JSX.Element {
-    const kinds = () => pickerKinds(prayer()!);
+    const kinds = () => actions.kindsOffered();
     const next = () => (kinds().includes(lastAddedKind()) ? lastAddedKind() : "verse");
     return (
       <View class="mt-3 flex-row self-start overflow-hidden rounded-[9px] border border-border-strong bg-popover">

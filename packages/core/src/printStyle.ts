@@ -10,7 +10,7 @@ import { hyphenationBreaks } from "./hyphenate.js";
 import { resolveSpeakerLabel } from "./speakers.js";
 import { resolveBlockDir, type TextDir } from "./resolveDir.js";
 import { toRuns, type InlineContent } from "./textRuns.js";
-import { resolvePrint, type PrayerLayout, type PrintColor, type ResolvedPrint } from "./prayerLayout.js";
+import { layoutForBlock, resolvePrint, type PrayerLayout, type PrintColor, type ResolvedPrint } from "./prayerLayout.js";
 import { dataUrlPixelSize, isVectorImage, placeInserts, resolveInsert, type InsertSettings, type PrintInsert } from "./printInserts.js";
 import { printCoverInput, type PrintCoverInput } from "./printCoverInput.js";
 import { plainLook, PRINT_TOP_EDGE_EM } from "./printLook.js";
@@ -306,17 +306,23 @@ export function printDocumentInput(prayer: Prayer, options: PrintDocumentOptions
     pending = "none";
   };
 
-  /** The looks of one Kind per column and its row rules, resolved once. */
-  const kinds = new Map<string, { row: PrintRowStyle; looks: (PrintCellStyle | null)[]; key: string }>();
+  /** The looks of one Kind per column and its row rules. */
+  const looksOf = (kind: string, print: ResolvedPrint) => {
+    const row = printRowStyle(kind, print);
+    const looks = metas.map((meta) => (meta ? printCellStyle(meta, kind, { print, styles, fallbackFont }) : null));
+    return { row, looks, key: options.cache ? JSON.stringify([row, looks, shown.map(({ lang, variant }) => [lang, variant])]) : "" };
+  };
+  // Resolved once per Kind; a Block with its own override has its own.
+  const kinds = new Map<string, ReturnType<typeof looksOf>>();
   const kindOf = (kind: string) => {
     let known = kinds.get(kind);
-    if (!known) {
-      const row = printRowStyle(kind, print);
-      const looks = metas.map((meta) => (meta ? printCellStyle(meta, kind, { print, styles, fallbackFont }) : null));
-      kinds.set(kind, (known = { row, looks, key: options.cache ? JSON.stringify([row, looks, shown.map(({ lang, variant }) => [lang, variant])]) : "" }));
-    }
+    if (!known) kinds.set(kind, (known = looksOf(kind, print)));
     return known;
   };
+  const lookOf = (block: Block) =>
+    layout?.blocks?.[block.id]?.on
+      ? looksOf(block.kind, resolvePrint(layoutForBlock(layout, block.id, block.kind), styles))
+      : kindOf(block.kind);
 
   const cell = (look: PrintCellStyle, lines: InlineContent[], speaker?: string): PrintCellInput => ({
     look,
@@ -325,7 +331,7 @@ export function printDocumentInput(prayer: Prayer, options: PrintDocumentOptions
   });
 
   const blockRow = (block: Block): PrintRowInput => {
-    const kind = kindOf(block.kind);
+    const kind = lookOf(block);
     const known = options.cache?.get(block.id);
     if (known && known.block === block && known.variants === prayer.variants && known.kind === kind.key) return known.row;
     const row: PrintRowInput = {

@@ -51,7 +51,10 @@ pub struct PickJs {
     pub height: f32,
     /// A right click on text that takes the caret: Cut, Copy and Paste apply.
     pub in_text: bool,
-    /// The marked word under it, now selected, and proposals for it.
+    /// What the click points at: the marked word, else the place itself.
+    pub text_start: Option<u32>,
+    pub text_end: Option<u32>,
+    /// The marked word under it, and proposals for it.
     pub misspelled: Option<String>,
     pub suggestions: Vec<String>,
 }
