@@ -11,8 +11,8 @@
 //   node scripts/gen-notices.mjs --check   fail when it is out of date
 //   … --platform windows|linux|macos       not that of this system
 //
-// The crates are those of nsh's runner (.nsh/rust), which exists after one
-// `nsh package`: package-macos.sh checks the file and packages again when it changed.
+// The crates are those of nsh's runner, which exists after one `nsh package`:
+// package-macos.sh checks the file and packages again when it changed.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -29,12 +29,16 @@ const PLATFORMS = {
 const asked = process.argv.indexOf("--platform");
 const platform = asked > 0 ? process.argv[asked + 1] : { darwin: "macos", win32: "windows" }[process.platform] ?? "linux";
 const TARGETS = PLATFORMS[platform];
-const runner = join(app, ".nsh", "rust", `${platform}-app`, "Cargo.toml");
+// `nsh package` writes its runner into .nsh/rust-describe. A fresh checkout (CI)
+// has nothing in .nsh/rust, which `nsh test` and `nsh run` fill.
+const workspace = ["rust-describe", "rust"]
+  .map((name) => join(app, ".nsh", name))
+  .find((dir) => existsSync(join(dir, `${platform}-app`, "Cargo.toml")));
 /** What `nsh package` builds the runner with, for this app. */
 const FEATURES = "js,updater,svg";
 
-if (!existsSync(runner)) {
-  console.error("gen-notices: no .nsh/rust yet. Package the app once.");
+if (!workspace) {
+  console.error("gen-notices: no runner in .nsh yet. Package the app once.");
   process.exit(1);
 }
 
@@ -70,7 +74,8 @@ function licenceFiles(dir, depth = 0) {
 // From the folder of the workspace: native/app's .cargo patches an nsh crate there.
 const cargoIn = (cwd, ...args) => execFileSync("cargo", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 const cargo = (...args) => cargoIn(app, ...args);
-const manifest = join(app, ".nsh", "rust", "Cargo.toml");
+const runner = join(workspace, `${platform}-app`, "Cargo.toml");
+const manifest = join(workspace, "Cargo.toml");
 const pkg = /^name = "([^"]+)"/m.exec(readFileSync(runner, "utf8"))[1];
 const shipped = new Set();
 /** Adds the crates `run` lists for `manifestPath` on every target. */
@@ -214,6 +219,6 @@ if (process.argv.includes("--check")) {
 } else {
   writeFileSync(out, content);
   // The versions just listed, for checkouts that have none yet (prepare-nsh.mjs).
-  if (platform === "macos") copyFileSync(join(app, ".nsh", "rust", "Cargo.lock"), join(app, "runner.Cargo.lock"));
+  if (platform === "macos") copyFileSync(join(workspace, "Cargo.lock"), join(app, "runner.Cargo.lock"));
   console.log(`gen-notices: ${crates.length} crates, ${npmRows.length} packages, ${texts.size} texts, ${(content.length / 1024).toFixed(0)} KB`);
 }

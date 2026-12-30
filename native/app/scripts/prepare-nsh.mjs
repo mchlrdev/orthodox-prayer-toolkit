@@ -29,8 +29,10 @@ if (!nsh.split(/\s+/).includes(VERSION)) {
 // nsh resolves its runner's crates anew where .nsh has no lock (a fresh checkout, CI). They
 // start from the committed one instead: the versions the licence notices list
 // (gen-notices.mjs writes both).
-const runnerLock = join(app, ".nsh", "rust", "Cargo.lock");
-if (!existsSync(runnerLock)) {
+// `nsh test` and `nsh run` build in .nsh/rust, `nsh package` in .nsh/rust-describe.
+for (const workspace of ["rust", "rust-describe"]) {
+  const runnerLock = join(app, ".nsh", workspace, "Cargo.lock");
+  if (existsSync(runnerLock)) continue;
   mkdirSync(dirname(runnerLock), { recursive: true });
   cpSync(join(app, "runner.Cargo.lock"), runnerLock);
 }
