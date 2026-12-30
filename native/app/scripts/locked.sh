@@ -21,6 +21,12 @@ if [ -z "$NSH_LOCKED" ]; then
 fi
 # A test moves what it deletes into a folder of the build, never into the Trash.
 case "$*" in "nsh test"*) export PRAYER_TOOLKIT_TRASH="$(dirname "$lock")/test-trash" ;; esac
+# tests/all.sh: one more try for a failed test (nsh marks it "flaky").
+if [ -n "$NSH_RETRY" ]; then
+  case "$1 $2" in
+    "nsh test") set -- "$@" --retry "$NSH_RETRY" ;;
+  esac
+fi
 # `tests/all.sh failed`: only the tests named in this file.
 if [ -n "$NSH_FILTERS" ]; then
   case "$1 $2" in

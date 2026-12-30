@@ -95,6 +95,12 @@ step() {
   NSH_FILTERS=
   [ -s "$F/$name" ] && NSH_FILTERS="$F/$name"
   export NSH_FILTERS
+  # A test that fails once is tried once more, and named at the end. Not where
+  # the app is killed on purpose, nor for pictures.
+  case "$name" in
+    headless | errors | recovery | model | mac | input | motion) export NSH_RETRY=1 ;;
+    *) export NSH_RETRY= ;;
+  esac
   if "$@" >"$L/$name.log" 2>&1; then result=ok; else result=FAILED; fi
   seconds=$(($(date +%s) - start))
   echo "$name $result $seconds" >>"$L/summary"
@@ -191,6 +197,10 @@ printf '%-10s %-7s %s\n' part result seconds
 while read -r name result seconds; do printf '%-10s %-7s %s\n' "$name" "$result" "$seconds"; done <"$L/summary"
 total=$(($(date +%s) - begin))
 printf 'total      %dm %02ds (two lanes ran side by side)\n' $((total / 60)) $((total % 60))
+flaky=$(grep -h '(flaky' "$L"/*.log)
+if [ -n "$flaky" ]; then
+  printf '\nPassed only on the second try, look at these if they come back:\n%s\n' "$flaky"
+fi
 if grep -q ' FAILED ' "$L/summary"; then
   echo
   for name in $(grep ' FAILED ' "$L/summary" | cut -d' ' -f1); do

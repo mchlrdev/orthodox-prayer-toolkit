@@ -48,6 +48,8 @@ What keeps them apart: each test has a Library and settings of its own; only the
 `nsh test` itself runs headless test files side by side, but takes one file at a time with `--target macos`, and the tests of a file always run one after another.
 
 After a red run, `sh tests/all.sh failed` repeats the parts that failed, and in the parts that are one `nsh test` only the failed tests. It is not a full check: run everything once more before a release.
+
+In `all.sh`, a failed test is tried once more. One that passes then is listed at the end of the run as flaky; fix it if it comes back.
 | `node scripts/gen-notices.mjs` | The third-party licences the app ships with, and `runner.Cargo.lock` (commit both). CI checks them: run it after changing a dependency |
 | `cargo test` | In `native/` and in each `native/app/ext/*` (each is its own workspace) |
 
