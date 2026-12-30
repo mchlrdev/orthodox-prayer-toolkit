@@ -53,6 +53,8 @@ function abandoned() {
 }
 
 async function lock() {
+  // tests/all.sh holds it for its whole run.
+  if (process.env.NSH_LOCKED) return;
   mkdirSync(join(APP, "target"), { recursive: true });
   for (;;) {
     try {

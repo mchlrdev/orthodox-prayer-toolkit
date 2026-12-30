@@ -8,21 +8,25 @@
 # Parts, in the order they run:
 #   check     nsh check (types of the app, its Rust extensions)
 #   repo      pnpm test, pnpm typecheck                       alone
-#   rust      cargo test and clippy of every crate (-j 2)     beside the headless parts
-#   headless  the app's tests that need no real input or time
-#   errors    Libraries that cannot be written to
-#   recovery  restore of recovery copies, headless
-#   model     import with a stand-in model
-#   scan      import of a scan (keeps the German language pack in target/)
-#   crash     the app is killed while it writes                    alone, as all below
-#   mac       the text surface and the macOS behaviour
-#   input     pages and Import preview with the platform's input
+# then two lanes side by side, each one part after another:
+#   rust      cargo test and clippy of every crate (-j 2)        headless runner
+#   headless  the app's tests that need no real input or time    headless runner
+#   errors    Libraries that cannot be written to                headless runner
+#   recovery  restore of recovery copies, headless               headless runner
+#   model     import with a stand-in model                       headless runner
+#   scan      import of a scan (keeps the German language pack)  headless runner
+#   e2e       an agent drives the running app                    macOS host
+#   mac       the text surface and the macOS behaviour           macOS host
+#   input     pages and Import preview with the platform's input macOS host
+# then alone, as they time what happens:
+#   crash     the app is killed while it writes
 #   motion    what moves, and what does not
 #   shots     pictures of every view (.nsh/shots); in `full` only, or named
-#   e2e       an agent drives the running app
 # Logs: target/all-logs/<part>.log. Needs macOS.
 cd "$(dirname "$0")/.." || exit 1
 APP=$PWD
+# One run holds the nsh lock: its two lanes use nsh side by side, nothing else does.
+[ -n "$NSH_LOCKED" ] || exec sh scripts/locked.sh sh tests/all.sh "$@"
 ROOT=$(cd ../.. && pwd)
 export CARGO_TARGET_DIR="$APP/target" CARGO_BUILD_JOBS=4
 
@@ -76,7 +80,14 @@ step() {
 prepare() {
   (cd "$ROOT" && pnpm --filter @orthodox-prayer-toolkit/core build) &&
     CARGO_TARGET_DIR="$ROOT/native/target-import" cargo build --release --manifest-path "$ROOT/native/import/Cargo.toml" &&
-    node scripts/prepare-nsh.mjs
+    node scripts/prepare-nsh.mjs &&
+    warm
+}
+# Builds both hosts before the lanes start, which would otherwise build them at once:
+# a test file run with a filter that no test matches.
+warm() {
+  sh scripts/locked.sh nsh test tests/theme.test.tsx --filter build-only &&
+    sh scripts/locked.sh nsh test tests/theme.test.tsx --target macos --headless --filter build-only
 }
 # Its own shell: it runs in line, and the parts after it need this folder.
 repo() (cd "$ROOT" && pnpm test && pnpm typecheck)
@@ -120,30 +131,39 @@ run check sh scripts/locked.sh nsh check .
 # Alone: vitest uses every core and its tests have time limits; not tried beside other parts.
 run repo repo
 
-# No part below this line that needs real input or real time may start before
-# `wait`: the builds beside would slow it.
-run rust rust &
+# Two lanes. One app window at most has the platform's input at a time: the parts
+# on the macOS host are in one lane, those of the headless runner in the other.
+runner_lane() {
+  run rust rust
+  run headless headless
+  run errors sh tests/errors.sh
+  run recovery sh tests/recovery.sh app
+  run model sh tests/model.sh
+  run scan env SCAN_FRESH="$fresh" sh tests/scan.sh
+}
+# e2e first: the other lane's builds (rust) are over before the typing tests start.
+host_lane() {
+  run e2e node "$ROOT/packages/agent/e2e/app.mjs"
+  run mac mac
+  run input input
+}
+runner_lane &
 side=$!
-run headless headless
-run errors sh tests/errors.sh
-run recovery sh tests/recovery.sh app
-run model sh tests/model.sh
-run scan env SCAN_FRESH="$fresh" sh tests/scan.sh
-wait "$side"
+host_lane &
+side="$side $!"
+# shellcheck disable=SC2086 # two process ids
+wait $side
 side=
 
 run crash sh tests/recovery.sh crash
-run mac mac
-run input input
 run motion sh scripts/locked.sh nsh test tests/motion.test.tsx --target macos --headless
 run shots sh tests/shots.sh
-run e2e node "$ROOT/packages/agent/e2e/app.mjs"
 
 echo
 printf '%-10s %-7s %s\n' part result seconds
 while read -r name result seconds; do printf '%-10s %-7s %s\n' "$name" "$result" "$seconds"; done <"$L/summary"
 total=$(($(date +%s) - begin))
-printf 'total      %dm %02ds (rust ran beside the headless parts)\n' $((total / 60)) $((total % 60))
+printf 'total      %dm %02ds (two lanes ran side by side)\n' $((total / 60)) $((total % 60))
 if grep -q ' FAILED ' "$L/summary"; then
   echo
   for name in $(grep ' FAILED ' "$L/summary" | cut -d' ' -f1); do

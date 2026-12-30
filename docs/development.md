@@ -19,7 +19,7 @@ If pnpm asks to approve native builds (Electron / esbuild), allow them for local
 
 ## Native app
 
-In `native/app`. Every `nsh` command goes through `scripts/locked.sh`: they all rewrite `.nsh/`, so only one may run at a time.
+In `native/app`. Every `nsh` command goes through `scripts/locked.sh`: they all rewrite `.nsh/`, so only one may run at a time. The exception is `tests/all.sh`, which holds the lock for its whole run and runs two lanes under it (below).
 
 | Command | What it does |
 |---------|----------------|
@@ -33,6 +33,19 @@ In `native/app`. Every `nsh` command goes through `scripts/locked.sh`: they all 
 | `sh tests/errors.sh`, `sh tests/shots.sh` | Unwritable Libraries; screenshots |
 | `sh tests/recovery.sh` | Recovery copies, with real crashes (macOS host, headless); `… app` without the crashes, `… crash` only them |
 | `sh scripts/package-macos.sh` | `.app`, dmg and the update files in `target/package` ([RELEASE.md](RELEASE.md)) |
+
+### How the whole run goes
+
+`sh tests/all.sh` runs `check` and `repo` alone, then two lanes side by side, then `crash`, `motion` and `shots` alone, as those time what happens.
+
+| Lane | Parts, one after another |
+|---|---|
+| Headless runner | `rust`, `headless`, `errors`, `recovery`, `model`, `scan` |
+| macOS host | `e2e`, `mac`, `input` |
+
+What keeps them apart: each test has a Library and settings of its own; only the macOS-host lane has windows, the platform's input and the system clipboard; only `e2e` uses the agent's port. Before the lanes start, both hosts are built, so they never compile at once. A new part goes into the lane of the host it needs; one that shares a folder, port or the clipboard with the other lane goes into that lane or runs alone.
+
+`nsh test` itself runs headless test files side by side, but takes one file at a time with `--target macos`, and the tests of a file always run one after another.
 | `node scripts/gen-notices.mjs` | The third-party licences the app ships with, and `runner.Cargo.lock` (commit both). CI checks them: run it after changing a dependency |
 | `cargo test` | In `native/` and in each `native/app/ext/*` (each is its own workspace) |
 
