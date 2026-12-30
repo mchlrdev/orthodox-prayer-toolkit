@@ -127,7 +127,7 @@ function visit(name, from) {
 // the generated validator). The icons are copies of Tabler's.
 const core = join(repo, "packages", "core");
 for (const dep of Object.keys(JSON.parse(readFileSync(join(core, "package.json"), "utf8")).dependencies)) visit(dep, core);
-const icons = locate("@tabler/icons-react", join(repo, "packages", "app"));
+const icons = locate("@tabler/icons-react", repo);
 const iconInfo = JSON.parse(readFileSync(join(icons, "package.json"), "utf8"));
 npm.set("icons", { name: "Tabler Icons (the app's icons)", version: iconInfo.version, licence: iconInfo.license, dir: icons });
 
@@ -167,7 +167,7 @@ const line = (e) => {
 
 const fonts = [
   ["Source Serif 4 (The Source Serif 4 Project Authors)", join(app, "ext", "prayer-editor", "fonts", "OFL-SourceSerif4.txt")],
-  ["Ponomar (The Ponomar Project Authors)", join(repo, "packages", "typeset", "fonts", "OFL-Ponomar.txt")],
+  ["Ponomar (The Ponomar Project Authors)", join(repo, "native", "fonts", "print", "OFL-Ponomar.txt")],
 ].map(([name, file]) => `- ${name}: SIL Open Font License 1.1 (text ${ref(read(file))})`);
 const own = ref(read(join(repo, "LICENSE")));
 

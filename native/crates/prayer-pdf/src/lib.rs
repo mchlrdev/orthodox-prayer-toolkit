@@ -9,7 +9,7 @@
 //! use prayer_typeset::FontStore;
 //!
 //! let mut fonts = FontStore::new();
-//! fonts.add_dir("packages/typeset/fonts");
+//! fonts.add_dir("native/fonts/print");
 //! let input: PrintInput = serde_json::from_str(&std::fs::read_to_string("print.json")?)?;
 //! let out = print_pdf(&input, Arc::new(fonts))?;
 //! std::fs::write("out.pdf", out.pdf)?;

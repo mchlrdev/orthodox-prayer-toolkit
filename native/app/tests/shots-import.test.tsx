@@ -11,7 +11,7 @@ const run = process.env.PRAYER_TOOLKIT_REAL_INPUT === "fake-model" ? test : test
 type Theme = "light" | "dark";
 const file = (path: string) => `file://${encodeURI(path)}`;
 const fixture = (name: string) => file(`${APP}/tests/fixtures/import/${name}`);
-const SCAN = file(`${APP}/../../packages/app/tests/fixtures/scans/troparion-tilted.jpg`);
+const SCAN = file(`${APP}/tests/fixtures/scans/troparion-tilted.jpg`);
 
 async function start(theme: Theme): Promise<App> {
   const dir = await copyLibrary();

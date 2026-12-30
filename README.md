@@ -30,7 +30,7 @@ Downstream sites, print tools, or Affinity workflows can consume flat JSON, HTML
 | **Validation** | JSON Schema + Core `validate()` with errors in the UI |
 | **Styles** | Kind-based typography per library (`styles.json` over built-in defaults) |
 | **Export** | Flat single-variant JSON, HTML, Layout RTF / DOCX (named paragraph + character styles), Word table (two variants, Word only) |
-| **Core package** | Pure TypeScript API usable without Electron |
+| **Core package** | Pure TypeScript API usable without the app |
 
 ## Download
 
@@ -43,8 +43,8 @@ Prebuilt apps for **macOS**, **Windows**, and **Linux** are on
 | Windows | `…-Native-<version>-windows-x86_64-setup.exe` |
 | Linux | `…-Native-<version>-linux-x86_64.tar.gz` |
 
-The files without `Native` are the old Electron app, which offers the move to
-the new one.
+Coming from the old app (0.x)? It does not update itself to this one. Download
+and install the new app once; your recent Libraries come along.
 
 Installed builds check for updates automatically (and via **Check for Updates…**).
 
@@ -64,21 +64,18 @@ pnpm install
 pnpm test
 pnpm --filter @orthodox-prayer-toolkit/core build
 
-# Browser-first UI (default) — http://localhost:5173
-pnpm dev
-
-# Optional native window
-pnpm dev:electron
+# The app (macOS; needs Rust and nsh 0.11, see docs/development.md)
+cd native/app
+PRAYER_TOOLKIT_LIBRARY=<a copy of examples/> sh scripts/locked.sh nsh run
 ```
 
-In development, the `examples/` sample library loads automatically (not a production corpus).
+`examples/` is a sample library for development (not a production corpus).
 
 | Script | Purpose |
 |--------|---------|
 | `pnpm test` | Run all package tests |
 | `pnpm typecheck` | TypeScript across the monorepo |
 | `pnpm build` | Build all packages |
-| `pnpm dist:dir` | Local unpacked macOS app (smoke test) |
 | `pnpm release` | Today's version → tag → push (CI builds installers) |
 
 ## Packages
@@ -86,7 +83,7 @@ In development, the `examples/` sample library loads automatically (not a produc
 | Path | Role |
 |------|------|
 | [`packages/core`](packages/core) | Schema, validate, flat/HTML/layout export, kind index, styles |
-| [`packages/app`](packages/app) | Electron + React + Mantine editor |
+| [`native/app`](native/app) | The desktop app (nsh: TSX + Rust) |
 | [`examples/`](examples) | Dev-only sample library |
 
 ## Library layout
@@ -149,4 +146,4 @@ Early open-source release (`0.1.x`). The MVP editor and Core export surface are 
 
 ### Third-party notices
 
-- **Source Serif 4** (bundled in the editor) is licensed under the SIL Open Font License 1.1; license text at [packages/app/src/assets/fonts/OFL.txt](packages/app/src/assets/fonts/OFL.txt).
+- **Source Serif 4** (bundled in the editor) is licensed under the SIL Open Font License 1.1; license text at [native/app/ext/prayer-editor/fonts/OFL-SourceSerif4.txt](native/app/ext/prayer-editor/fonts/OFL-SourceSerif4.txt).

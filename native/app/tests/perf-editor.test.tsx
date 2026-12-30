@@ -14,7 +14,7 @@ const cells = (app: App) => frames(app).filter((f) => f.id.startsWith("cell:"));
 const run = process.env.PRAYER_EDITOR_TIMING ? test : test.skip;
 
 /** `PERF_PRAYER`: another fixture (scripts/perf-fixture.mjs writes larger ones). */
-const file = process.env.PERF_PRAYER ?? `${APP}/../../packages/app/tests/fixtures/perf/lorem-300.json`;
+const file = process.env.PERF_PRAYER ?? `${APP}/tests/fixtures/perf/lorem-300.json`;
 const name = file.split("/").pop()!.replace(/\.json$/, "");
 
 run(`perf ${name}`, async () => {

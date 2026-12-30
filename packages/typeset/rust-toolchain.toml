@@ -1,4 +1,0 @@
-# Same compiler locally, in CI and for releases (the print engine addon).
-[toolchain]
-channel = "1.99.0"
-profile = "minimal"

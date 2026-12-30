@@ -100,7 +100,7 @@ fn every_character_lands_on_a_line_inside_its_column() {
 fn bundled_fonts_cover_the_latin_greek_and_slavonic_fixtures() {
     let fonts = {
         let mut store = prayer_typeset::FontStore::new();
-        store.add_dir(common::manifest().join("../../../packages/typeset/fonts"));
+        store.add_dir(common::manifest().join("../../fonts/print"));
         std::sync::Arc::new(store)
     };
     for name in &FIXTURES[..4] {
@@ -599,7 +599,7 @@ fn an_accent_the_font_lacks_takes_a_fallback_or_is_reported() {
         (true, "ω\u{342}", Caps::None),
     ] {
         let mut store = prayer_typeset::FontStore::new();
-        store.add_dir(common::manifest().join("../../../packages/typeset/fonts"));
+        store.add_dir(common::manifest().join("../../fonts/print"));
         if system {
             store.add_system_fonts();
         }

@@ -15,7 +15,7 @@ const BLOCKS = 1170;
 const blocks = (app: App) => frames(app).filter((f) => f.id.startsWith("block:") && !f.id.includes("@title"));
 
 run("perf print lorem-1170", async () => {
-  const lorem = JSON.parse(await readFile(`${APP}/../../packages/app/tests/fixtures/perf/lorem-300.json`, "utf8"));
+  const lorem = JSON.parse(await readFile(`${APP}/tests/fixtures/perf/lorem-300.json`, "utf8"));
   const source = lorem.structure;
   lorem.id = "lorem-1170";
   lorem.structure = Array.from({ length: BLOCKS }, (_, i) => ({ ...source[i % source.length], id: `b${i}` }));

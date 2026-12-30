@@ -3,8 +3,7 @@
 `native/crates/prayer-typeset` is the Rust library that sets the text of the
 native editor, Pages and PDF export. It breaks the lines,
 cuts the pages and places every glyph, and screen, pointer and caret all read
-that one result. The Electron app and the Typst print engine
-(`packages/typeset`) do not use it.
+that one result.
 
 The text editor uses one endless page. **Pages** shows the book and its cover.
 [PDF export](#pdf) can also save a separate cover sheet.
@@ -86,7 +85,7 @@ Columns are then measured from the left of the page's text area.
 let cell = compose(&look, [Span { text: "Amen.", ..Span::default() }], Around::default());
 
 let mut fonts = FontStore::new();
-fonts.add_dir("packages/typeset/fonts");       // bundled; a Library's fonts/ too
+fonts.add_dir("native/fonts/print");       // bundled; a Library's fonts/ too
 fonts.add_system_fonts();
 let fonts = Arc::new(fonts);
 
@@ -275,7 +274,7 @@ and lorem on 13 of 218 pages through the column rule below. 1170 rows take
 
 `native/app/ext/prayer-editor/src/print/` draws the pages of a `Book` on a
 canvas, only the ones near the view; `native/app/src/print/` is the toolbar and
-the settings pane over the same layout draft as Electron (`usePrayerLayout`).
+the settings pane over the same layout draft (`usePrayerLayout`).
 
 - `printFeed.ts` keeps Core's prepared rows for one Prayer and edition between
   switches. Each new surface gets a complete book. Later messages carry only
@@ -287,7 +286,7 @@ the settings pane over the same layout draft as Electron (`usePrayerLayout`).
 - Print fonts are registered with the canvas as "Print <family>": the editor's
   Source Serif 4 is another optical size.
 - Screen colours come from the CMYK values through the profile Typst uses
-  (`print/color.rs`), so the pages look like Electron's.
+  (`print/color.rs`), so the pages keep the colours of earlier releases.
 - Not there yet: PDF/X.
 
 ## Checks

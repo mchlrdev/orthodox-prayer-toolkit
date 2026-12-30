@@ -10,7 +10,7 @@ libs=target/shots-libs
 rm -rf "$libs"
 mkdir -p "$libs/a" "$libs/d" .nsh/shots
 cp -R ../../examples "$libs/a/examples"
-cp ../../packages/app/tests/fixtures/perf/lorem-300.json "$libs/a/examples/"
+cp tests/fixtures/perf/lorem-300.json "$libs/a/examples/"
 cp -R ../../examples "$libs/d/examples"
 python3 -I - "$libs/d/examples" <<'PY'
 import json, sys, pathlib

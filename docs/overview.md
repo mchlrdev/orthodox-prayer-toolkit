@@ -4,7 +4,7 @@ Orthodox Prayer Toolkit is a **standalone** open-source toolkit for liturgical p
 
 1. **Prayer JSON** — one self-contained file per prayer, multilingual (language + edition variant)
 2. **Core library** — validate, index kinds, resolve styles, export flat / HTML / layout
-3. **Desktop editor** — a local-first app over a folder of JSON files. The product is the **native app** (`native/app`, on nsh); the **Electron app** (`packages/app`) is legacy until it is removed.
+3. **Desktop editor** — a local-first app over a folder of JSON files. It is a native app (`native/app`, on nsh).
 
 It is designed so a future website or print pipeline can **consume** a prayer library without owning the editor or embedding CMS fields in the source.
 
@@ -21,11 +21,11 @@ It is designed so a future website or print pipeline can **consume** a prayer li
 ## Architecture
 
 ```
-┌──────────────────────────────┐   ┌──────────────────────────────┐
-│ native/app (the product)     │   │ packages/app (legacy)        │
-│ nsh: TSX + Rust text surface │   │ Electron + React + Mantine   │
-└──────────────┬───────────────┘   └──────────────┬───────────────┘
-               │     each implements the host     │
+┌─────────────────────────────────────────────────────────────────┐
+│ native/app                                                      │
+│ nsh: TSX screens + Rust text surface, print, files              │
+└──────────────────────────────┬──────────────────────────────────┘
+                               │ implements the host
 ┌──────────────▼──────────────────────────────────▼───────────────┐
 │ packages/editor: the editor without a UI                        │
 │ session · Prayer edits · catalog · find and replace · prefs     │
@@ -42,8 +42,8 @@ It is designed so a future website or print pipeline can **consume** a prayer li
 ```
 
 - **Core** is the only place that defines prayer validity and export shapes.
-- **Print** in the native app is its own typesetting: Core resolves a Prayer and its layout file into rows, `native/crates/prayer-typeset` sets them, `native/crates/prayer-pdf` makes pages of them, and the same pages are typed into on screen and written as PDF. Electron prints with Typst (`packages/typeset`). See [print view](print-view.md).
-- **Editor** (`packages/editor`) holds what both apps do. It reaches files and dialogs only through its **host** interface.
+- **Print** in the native app is its own typesetting: Core resolves a Prayer and its layout file into rows, `native/crates/prayer-typeset` sets them, `native/crates/prayer-pdf` makes pages of them, and the same pages are typed into on screen and written as PDF. See [print view](print-view.md).
+- **Editor** (`packages/editor`) holds what the app does without a UI. It reaches files and dialogs only through its **host** interface.
 - **App** opens a **library root**, builds a **Library catalog** (metadata, not full trees), keeps **session drafts** only for the selected Prayer and unsaved paths, and writes files back.
 - **Examples** under `examples/` are for development only — not a production corpus.
 
@@ -55,7 +55,6 @@ It is designed so a future website or print pipeline can **consume** a prayer li
 | Monorepo | pnpm workspaces |
 | Core build | tsup |
 | App | nsh 0.11 (TSX without a browser) |
-| Legacy app | Vite + React 19 + Mantine 7 + Electron 35 |
 | Schema | JSON Schema (Ajv) |
 | Tests | Vitest, `nsh test`, `cargo test` |
 
@@ -67,8 +66,6 @@ Not in this repo’s stack: WordPress, Convex, or a shipped production prayer co
 |------|---------|--------|
 | Native app | `sh scripts/locked.sh nsh run` in `native/app` | macOS first; `PRAYER_TOOLKIT_LIBRARY` opens a Library in dev |
 | Packaged native app | `sh scripts/package-macos.sh` (Windows, Linux: `node scripts/package-desktop.mjs`) | Releases through `pnpm release`; updates itself from GitHub Releases |
-| Electron (legacy) | `pnpm dev:electron` | Last releases; moves installs to the native app |
-| Browser preview (legacy) | `pnpm dev` | Vite FS bridge for the examples library |
 
 ## Related projects
 

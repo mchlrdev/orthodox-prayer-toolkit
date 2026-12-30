@@ -32,7 +32,7 @@ const FONTS: [&[u8]; 7] = [
     include_bytes!("../fonts/SourceSerif4-SemiboldIt.ttf"),
     include_bytes!("../fonts/SourceSerif4-Bold.ttf"),
     include_bytes!("../fonts/SourceSerif4-BoldIt.ttf"),
-    include_bytes!("../../../../../packages/typeset/fonts/Ponomar-Regular.ttf"),
+    include_bytes!("../../../../fonts/print/Ponomar-Regular.ttf"),
 ];
 
 /// `PRAYER_EDITOR_TIMING=1` prints what updates and frames cost, and how long

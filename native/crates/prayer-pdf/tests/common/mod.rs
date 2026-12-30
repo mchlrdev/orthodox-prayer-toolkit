@@ -15,7 +15,7 @@ pub fn fonts() -> Arc<FontStore> {
     FONTS
         .get_or_init(|| {
             let mut store = FontStore::new();
-            store.add_dir(manifest().join("../../../packages/typeset/fonts"));
+            store.add_dir(manifest().join("../../fonts/print"));
             Arc::new(store)
         })
         .clone()

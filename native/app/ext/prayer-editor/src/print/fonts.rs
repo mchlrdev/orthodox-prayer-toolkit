@@ -11,13 +11,13 @@ use std::sync::{Arc, Mutex, OnceLock};
 use prayer_typeset::FontStore;
 
 const BUNDLED: [&[u8]; 7] = [
-    include_bytes!("../../../../../../packages/typeset/fonts/SourceSerif4-Regular.ttf"),
-    include_bytes!("../../../../../../packages/typeset/fonts/SourceSerif4-It.ttf"),
-    include_bytes!("../../../../../../packages/typeset/fonts/SourceSerif4-Semibold.ttf"),
-    include_bytes!("../../../../../../packages/typeset/fonts/SourceSerif4-SemiboldIt.ttf"),
-    include_bytes!("../../../../../../packages/typeset/fonts/SourceSerif4-Bold.ttf"),
-    include_bytes!("../../../../../../packages/typeset/fonts/SourceSerif4-BoldIt.ttf"),
-    include_bytes!("../../../../../../packages/typeset/fonts/Ponomar-Regular.ttf"),
+    include_bytes!("../../../../../fonts/print/SourceSerif4-Regular.ttf"),
+    include_bytes!("../../../../../fonts/print/SourceSerif4-It.ttf"),
+    include_bytes!("../../../../../fonts/print/SourceSerif4-Semibold.ttf"),
+    include_bytes!("../../../../../fonts/print/SourceSerif4-SemiboldIt.ttf"),
+    include_bytes!("../../../../../fonts/print/SourceSerif4-Bold.ttf"),
+    include_bytes!("../../../../../fonts/print/SourceSerif4-BoldIt.ttf"),
+    include_bytes!("../../../../../fonts/print/Ponomar-Regular.ttf"),
 ];
 
 const PREFIX: &str = "Print ";

@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
  * The last gate of the release workflow: the folder about to be published
- * holds the last Electron app (for late updaters), the Mac apps and a manifest
- * that names only files which are there. Windows and Linux native builds may
- * be missing: then their Electron apps are offered nothing.
+ * holds the Mac apps and a manifest that names only files which are there.
+ * Windows and Linux builds may be missing: then they are offered no update.
  *
  * Usage: node scripts/check-release.mjs <folder> <version>
  */
@@ -12,15 +11,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export function releaseProblems(names, manifest, version) {
-  const old = `Orthodox-Prayer-Toolkit-${version}`;
-  const native = `Orthodox-Prayer-Toolkit-Native-${version}`;
   const wanted = [
-    ...["arm64", "x64"].flatMap((arch) => [`${old}-${arch}.dmg`, `${old}-${arch}.zip`, `${native}-${arch}.dmg`]),
-    `Orthodox-Prayer-Toolkit-Setup-${version}.exe`,
-    `${old}-x86_64.AppImage`,
-    "latest-mac.yml",
-    "latest.yml",
-    "latest-linux.yml",
+    ...["arm64", "x64"].map((arch) => `Orthodox-Prayer-Toolkit-Native-${version}-${arch}.dmg`),
     "latest.json",
     "latest.json.sig",
   ];

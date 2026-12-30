@@ -2,7 +2,7 @@
 
 Agents on the same computer (Claude Code, Cursor, Codex, …) work in the running app through a local **MCP server**: they read and search the Library, edit Prayers as unsaved changes, and save, create, delete or export with the user's consent. Their edits show live and are undone like the user's own.
 
-This describes the nsh app (`native/app`). The Electron app (`packages/app`) still has its earlier HTTP interface until it is retired.
+This describes the nsh app (`native/app`).
 
 ## Turning it on
 

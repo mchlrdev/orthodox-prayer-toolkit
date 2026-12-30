@@ -10,7 +10,7 @@
 //! use prayer_typeset::{Column, Document, DocumentInput, FontStore, Movement};
 //!
 //! let mut fonts = FontStore::new();
-//! fonts.add_dir("packages/typeset/fonts");
+//! fonts.add_dir("native/fonts/print");
 //! fonts.add_system_fonts();
 //! let column = Column { x: 12.0, width: 776.0 };
 //! let mut doc = Document::new(Arc::new(fonts), vec![column]);

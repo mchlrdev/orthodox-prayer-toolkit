@@ -2,10 +2,8 @@ packages:
   - "packages/*"
 
 allowBuilds:
-  electron: true
-  electron-winstaller: true
+  electron: set this to true or false
+  electron-winstaller: set this to true or false
   esbuild: true
-  # Prebuilt binaries come as optional packages; no build from source on install.
-  node-llama-cpp: false
   # Its install script only prints a donation note.
   tesseract.js: false

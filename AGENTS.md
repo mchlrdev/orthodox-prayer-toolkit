@@ -7,7 +7,7 @@ Guidance for coding agents (and humans pairing with them) working in **orthodox-
 Standalone toolkit: multilingual liturgical **prayer JSON** + **Core** library + **local-first desktop editor**. Not a CMS, not Ortho Wiki itself, not a production corpus.
 
 - **The product is the native app**, `native/app` (TSX and Rust on [nsh](https://github.com/longbridge/nsh) 0.11). New features and fixes go there.
-- **`packages/app` (Electron) is legacy** until it is removed. Every release still carries it, to move installs to the native app (RELEASE.md). Fix shared logic in `packages/editor`, so both get it.
+- The old Electron app is gone. UI-free editor logic stays in `packages/editor`.
 
 ## Read first
 
@@ -60,8 +60,8 @@ Root [README.md](README.md) is the human landing page. Do not treat `.scratch/` 
 | Import: file reading, model, downloads (helper programs) | `native/import/`, extension `native/app/ext/toolkit-import/` |
 | Agent access: tools and protocol | `packages/agent/`; server `native/app/ext/agent-server/`, app side `native/app/src/agent/` |
 | Updates | `native/app/src/updates/` |
-| Release / signing | `docs/RELEASE.md`, `.github/workflows/release.yml`, `scripts/{release,check-release}.mjs`, `native/app/scripts/package-{macos.sh,desktop.mjs}` |
-| Move from Electron to the native app | `packages/app/electron/nativeMove/`, `packages/editor/src/settingsTakeover.ts` |
+| Release / signing | `docs/RELEASE.md`, `.github/workflows/release.yml`, `scripts/{release,check-release}.mjs`, `native/app/scripts/package-{macos.sh,desktop.mjs}`; print fonts `native/fonts/print/` |
+| Libraries taken over from the old app | `packages/editor/src/settingsTakeover.ts`, `native/app/src/platform/takeover.ts` |
 | Third-party licences | `node native/app/scripts/gen-notices.mjs` |
 | What’s new notes | `packages/editor/src/releaseNotes.ts` (non‑negotiable 7) |
 
@@ -92,7 +92,6 @@ It runs what does not disturb each other side by side, holds the display awake, 
 | Agent access | `repo check headless e2e` |
 | Any Rust crate | `rust`, and the rows above for what it serves |
 | Look of a screen | `shots` (pictures to look at), before finishing `full` |
-| Electron app only (`packages/app`) | `repo` |
 
 Run the app: `PRAYER_TOOLKIT_LIBRARY="$TMPDIR/lib" sh scripts/locked.sh nsh run`. Package: `sh scripts/package-macos.sh`.
 

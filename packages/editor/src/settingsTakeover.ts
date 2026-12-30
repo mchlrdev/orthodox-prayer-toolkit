@@ -1,65 +1,36 @@
 /**
- * The hand-over from the Electron app to the native app: the old app writes
- * `settings-export.json` into its data folder, the new one reads it on its
- * first start. Both use this file, so the format has one definition.
+ * A first start on a computer that had the old Electron app: the Library
+ * folders picked there become this app's recent ones.
  */
 
-export const SETTINGS_EXPORT_FILE = "settings-export.json";
-/** The old app's own list of folders picked in a dialog, in its data folder. */
+/** The old app's list of folders picked in a dialog, newest first, in its data folder. */
 export const OLD_TRUSTED_FILE = "trusted-libraries.json";
 export const TRUSTED_LIBRARIES_KEY = "orthodox-prayer-toolkit.trusted-libraries";
 
-const PREFIX = "orthodox-prayer-toolkit.";
-/** Settings both apps read the same way. */
-const KEYS = ["recent-libraries", "appearance-prefs", "export-prefs", "sidebar-prefs", "prayer-views", "whats-new"].map(
-  (name) => PREFIX + name,
-);
-/** Not taken over (another port and key), only said. */
-const AGENT_ACCESS_KEY = `${PREFIX}agent-access`;
+const RECENT_KEY = "orthodox-prayer-toolkit.recent-libraries";
+/** As many as `recentLibraries.ts` keeps. */
+const MAX_RECENT = 10;
 /** Any of these means this app has been used: leave it alone. */
-const OWN = [`${PREFIX}recent-libraries`, `${PREFIX}appearance-prefs`, TRUSTED_LIBRARIES_KEY];
+const OWN = [RECENT_KEY, "orthodox-prayer-toolkit.appearance-prefs", TRUSTED_LIBRARIES_KEY];
 
-export type Takeover = { entries: [key: string, value: string][]; agentAccessWasOn: boolean };
-
-export function buildSettingsExport(settings: Record<string, string>, trustedLibraries: string[], version: string): string {
-  const kept = Object.fromEntries(
-    Object.entries(settings).filter(([key]) => KEYS.includes(key) || key === AGENT_ACCESS_KEY),
-  );
-  return `${JSON.stringify({ format: 1, writtenBy: version, settings: kept, trustedLibraries }, null, 2)}\n`;
-}
-
-function parse(text: string | null): unknown {
-  if (text === null) return null;
+/** What to store; null when this app has settings already or there is nothing to take. */
+export function planTakeover(
+  get: (key: string) => string | null,
+  oldTrustedText: string | null,
+  now: number,
+): [key: string, value: string][] | null {
+  if (oldTrustedText === null || OWN.some((key) => get(key) !== null)) return null;
+  let parsed: unknown;
   try {
-    return JSON.parse(text) as unknown;
+    parsed = JSON.parse(oldTrustedText);
   } catch {
     return null;
   }
-}
-
-const strings = (value: unknown): string[] =>
-  Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
-
-/**
- * What to store on a first start; null when this app has settings already or
- * the old one left nothing usable.
- */
-export function planTakeover(
-  get: (key: string) => string | null,
-  exportText: string | null,
-  oldTrustedText: string | null,
-): Takeover | null {
-  if (OWN.some((key) => get(key) !== null)) return null;
-  const file = parse(exportText) as { format?: unknown; settings?: unknown; trustedLibraries?: unknown } | null;
-  const usable = file?.format === 1 ? file : null;
-  const settings = (usable?.settings ?? {}) as Record<string, unknown>;
-  const entries: Takeover["entries"] = [];
-  for (const key of KEYS) {
-    const value = settings[key];
-    if (typeof value === "string" && get(key) === null) entries.push([key, value]);
-  }
-  const trusted = strings(usable ? usable.trustedLibraries : parse(oldTrustedText));
-  if (trusted.length > 0) entries.push([TRUSTED_LIBRARIES_KEY, JSON.stringify(trusted)]);
-  if (entries.length === 0) return null;
-  return { entries, agentAccessWasOn: settings[AGENT_ACCESS_KEY] === "on" };
+  const paths = Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string" && v !== "") : [];
+  if (paths.length === 0) return null;
+  const recent = paths.slice(0, MAX_RECENT).map((path, i) => ({ path, lastOpened: now - i }));
+  return [
+    [TRUSTED_LIBRARIES_KEY, JSON.stringify(paths)],
+    [RECENT_KEY, JSON.stringify(recent)],
+  ];
 }

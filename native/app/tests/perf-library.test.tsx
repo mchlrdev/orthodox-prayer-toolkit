@@ -15,7 +15,7 @@ async function removeFixture(dir: string): Promise<void> {
 }
 
 async function makeLibrary(dir: string, count: number) {
-  const lorem = JSON.parse(await readFile(`${APP}/../../packages/app/tests/fixtures/perf/lorem-300.json`, "utf8"));
+  const lorem = JSON.parse(await readFile(`${APP}/tests/fixtures/perf/lorem-300.json`, "utf8"));
   const source = lorem.structure;
   lorem.id = "lorem-1170";
   lorem.variants[0].title = "Lorem prayer";

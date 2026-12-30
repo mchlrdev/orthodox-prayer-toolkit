@@ -4,7 +4,7 @@
  *
  *   node scripts/perf-fixture.mjs [outDir] [blockCount]
  *
- * Default: 300 blocks into packages/app/tests/fixtures/perf/lorem-300.json.
+ * Default: 300 blocks into native/app/tests/fixtures/perf/lorem-300.json.
  * Deterministic (seeded), so measurements stay comparable between runs.
  * See docs/performance.md.
  */
@@ -13,7 +13,7 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = resolve(process.argv[2] ?? join(root, "packages/app/tests/fixtures/perf"));
+const outDir = resolve(process.argv[2] ?? join(root, "native/app/tests/fixtures/perf"));
 const count = Number(process.argv[3] ?? 300);
 
 const WORDS =

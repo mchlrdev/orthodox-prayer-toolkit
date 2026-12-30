@@ -130,7 +130,7 @@ describe("inserts", () => {
   });
 
   test("an insert added far from the view is brought into it", async () => {
-    const long = await readFile(`${APP}/../../packages/app/tests/fixtures/perf/lorem-300.json`, "utf8");
+    const long = await readFile(`${APP}/tests/fixtures/perf/lorem-300.json`, "utf8");
     const { app } = await openPages("lorem-300", { "lorem-300.json": long });
     await app.wait(1000);
     // Nothing picked: it goes to the end of the Prayer.

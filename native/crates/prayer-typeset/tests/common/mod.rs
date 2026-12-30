@@ -22,7 +22,7 @@ pub fn fonts(system: bool) -> Arc<FontStore> {
     let cell = if system { &SYSTEM } else { &BUNDLED };
     cell.get_or_init(|| {
         let mut store = FontStore::new();
-        store.add_dir(manifest().join("../../../packages/typeset/fonts"));
+        store.add_dir(manifest().join("../../fonts/print"));
         if system {
             store.add_system_fonts();
         }

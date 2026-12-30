@@ -42,7 +42,7 @@ export const RELEASE_NOTES: ReleaseNotesEntry[] = [
     // The next release. Add lines here before pushing user-visible UI/export work (docs/RELEASE.md).
     version: "next",
     new: [
-      "A completely new app; settings and libraries come along",
+      "A completely new app; your recent Libraries come along",
       "Pages shows a prayer as it prints, with its own layout",
       "Unsaved changes come back after a crash",
       "Import also takes prayer files and PDF web addresses",

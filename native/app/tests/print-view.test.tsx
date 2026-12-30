@@ -140,7 +140,7 @@ describe("pages and pane", () => {
   });
 
   test("text and pages keep the place", async () => {
-    const lorem = await readFile(`${APP}/../../packages/app/tests/fixtures/perf/lorem-300.json`, "utf8");
+    const lorem = await readFile(`${APP}/tests/fixtures/perf/lorem-300.json`, "utf8");
     const { app } = await openExamples(open, {}, { "lorem-300.json": lorem });
     await openPrayer(app, "lorem-300");
     await app.wait(500);

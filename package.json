@@ -2,13 +2,9 @@
   "name": "orthodox-prayer-toolkit",
   "private": true,
   "version": "0.4.2",
-  "description": "Standalone toolkit for liturgical prayer JSON (schema, validate, export) and a local-first Electron editor",
+  "description": "Standalone toolkit for liturgical prayer JSON (schema, validate, export) and a local-first desktop editor",
   "scripts": {
     "build": "pnpm -r run build",
-    "dev": "pnpm --filter @orthodox-prayer-toolkit/app dev",
-    "dev:electron": "pnpm --filter @orthodox-prayer-toolkit/app dev:electron",
-    "dist": "pnpm --filter @orthodox-prayer-toolkit/app dist",
-    "dist:dir": "pnpm --filter @orthodox-prayer-toolkit/app dist:dir",
     "release": "node ./scripts/release.mjs",
     "test": "pnpm -r run test",
     "typecheck": "pnpm -r run typecheck"
@@ -24,6 +20,7 @@
   "devDependencies": {
     "@orthodox-prayer-toolkit/editor": "workspace:*",
     "@orthodox-prayer-toolkit/import": "workspace:*",
+    "@tabler/icons-react": "3.46.0",
     "bumpp": "^12.2.0"
   }
 }

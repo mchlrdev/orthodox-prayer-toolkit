@@ -11,7 +11,7 @@ pub fn fonts() -> Arc<FontStore> {
             let mut store = FontStore::new();
             store.add_dir(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/../../../../packages/typeset/fonts"
+                "/../../../fonts/print"
             ));
             Arc::new(store)
         })

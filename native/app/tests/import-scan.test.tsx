@@ -8,7 +8,7 @@ import { readFile } from "fs/promises";
 import { APP, copyLibrary, fill, frames, openExamples, recentStorage, chooseImport, submitImport } from "./helpers";
 
 const run = process.env.PRAYER_TOOLKIT_REAL_INPUT === "scan" ? test : test.skip;
-const SCAN = `${APP}/../../packages/app/tests/fixtures/scans/troparion-tilted.jpg`;
+const SCAN = `${APP}/tests/fixtures/scans/troparion-tilted.jpg`;
 const open2 = async (app: App) => {
   await chooseImport(app);
   await app.waitFor("id:import-text");

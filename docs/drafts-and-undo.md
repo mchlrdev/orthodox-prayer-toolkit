@@ -4,7 +4,7 @@ A Session draft holds a Prayer’s edits until Save. Its print layout can have u
 
 ## Before leaving text
 
-Fields that commit on idle, Enter or leaving register with `onFlushEdits` in `native/app/src/app/flush.ts`. Electron listens to the same `FLUSH_EDITS_EVENT`. Cover new fields in `tests/flush.test.tsx`.
+Fields that commit on idle, Enter or leaving register with `onFlushEdits` in `native/app/src/app/flush.ts`. Cover new fields in `tests/flush.test.tsx`.
 
 - Flush before Save, changing Prayer or Library, agent edits, printing, export, closing, quitting and restarting for an update. On exit, `settleEdits` also waits for direct writes to the Library, memory and settings.
 - This includes the text editor, pages and Import preview, Prayer settings and extra fields, titles, licences, Sources, language codes, Library description, style prefix, template and Kind names, memory hints, Import title, edition name and delayed print values. Speaker names and ordinary print text fields update as typed.
@@ -53,7 +53,7 @@ Discard all names how many files are gone or unreadable. It drops unsaved text w
 
 `packages/editor/src/session/history.ts` holds text and layout in order. A layout-only step leaves text alone. Typing in one field can join a step. A fresh edit ends Redo. Opening, creating or importing starts with an empty list. Saving, including rename, keeps the list.
 
-- While pages show, layout edits join the list. Leaving pages, showing another Prayer or replacing a layout removes page edits from the list while keeping their result. Restores stay. Text-only Undo such as agent Undo or restoring a removed language stops at a layout step. Electron has no page steps.
+- While pages show, layout edits join the list. Leaving pages, showing another Prayer or replacing a layout removes page edits from the list while keeping their result. Restores stay. Text-only Undo such as agent Undo or restoring a removed language stops at a layout step.
 - Watcher and rescan use the same rule. Unsaved work keeps its list and enters conflict. Replacing clean text ends Redo and adds a step if there was history. Identical values do nothing. Replacing layout ends Redo, removes older layout steps and adds a step on visible pages. Taking the file over local work records what was given up, text and layout together where applicable.
 - A format update keeps history. A Kind rename renames history too. Newly encountered file content in either operation follows the outside-change rule. Undo says when it took back an outside change, even off screen. Agent Undo says it once in the answer. Redo is silent.
 - Agent edits, templates, speaker and Kind edits and Find and replace are ordinary steps. An Assistant or agent Undo across Prayers steps each one, naming any that changed since and were skipped.

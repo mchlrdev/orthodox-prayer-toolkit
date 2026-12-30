@@ -6,7 +6,7 @@ How to work on this repository as a contributor or agent.
 
 - **Node.js** ≥ 20 (CI uses 22)
 - **pnpm** 11.15.x (`packageManager` field in root `package.json`)
-- **Rust** ([rustup](https://rustup.rs)) for the native app, the print engine and the [typesetting kernel](typeset-kernel.md)
+- **Rust** ([rustup](https://rustup.rs)) for the native app and the [typesetting kernel](typeset-kernel.md)
 - **nsh** 0.11.0 for the native app (the version `scripts/prepare-nsh.mjs` patches)
 
 ```bash
@@ -14,8 +14,6 @@ git clone https://github.com/mchlrdev/orthodox-prayer-toolkit.git
 cd orthodox-prayer-toolkit
 pnpm install
 ```
-
-If pnpm asks to approve native builds (Electron / esbuild), allow them for local Electron work.
 
 ## Native app
 
@@ -57,7 +55,7 @@ Builds are large: `export CARGO_TARGET_DIR=$PWD/target CARGO_BUILD_JOBS=4`.
 
 ### Import
 
-The rules are TypeScript in `packages/import`, shared with Electron. Reading foreign files and running the Built-in model happen in two helper programs (`native/import`: `prayer-reader`, `prayer-model`), so a hostile file or a crashing model cannot take the app down. `ext/toolkit-import` starts them and holds the downloads; the screens are in `src/import`.
+The rules are TypeScript in `packages/import`, Reading foreign files and running the Built-in model happen in two helper programs (`native/import`: `prayer-reader`, `prayer-model`), so a hostile file or a crashing model cannot take the app down. `ext/toolkit-import` starts them and holds the downloads; the screens are in `src/import`.
 
 Every job is answered exactly once, and every wait ends when it is cancelled: the model helper answers a job also when it was cancelled before it began, the app's wait does not depend on it (`decisionRuntime.ts`), a reader job's process is killed, and a download is taken on before its thread starts (`Store::begin`). The stand-in helper of the tests goes silent or dies on the words SILENT and CRASH.
 
@@ -83,7 +81,7 @@ The app looks for them beside its own program (a package); debug builds also in 
 | `sh scripts/locked.sh nsh test tests/import-editor.test.tsx --target macos --headless` | The preview's menus, bar and keys (macOS input; run by hand) |
 | `PRAYER_TOOLKIT_REAL_INPUT=1 sh scripts/locked.sh nsh test tests/import-offer.test.tsx --target macos --headless` | "N more like this", "All N like it" for speakers, find in a draft (macOS input) |
 
-`PRAYER_TOOLKIT_DATA` moves the folder for downloads, `PRAYER_TOOLKIT_HELPERS` the helpers, `PRAYER_TOOLKIT_SEED` the folder of another app's downloads (macOS clones a matching model from the Electron app's folder instead of downloading it again; it is only read).
+`PRAYER_TOOLKIT_DATA` moves the folder for downloads, `PRAYER_TOOLKIT_HELPERS` the helpers, `PRAYER_TOOLKIT_SEED` the folder of another app's downloads (macOS clones a matching model from the old app's folder instead of downloading it again; it is only read).
 
 These and `PRAYER_TOOLKIT_TRASH` are read through `native/crates/prayer-env`, which ignores them in a macOS package (a program inside `.app/Contents/`). A package also names no folder of the machine that built it: `package-macos.sh` renames them for rustc and clang and fails if one is left.
 
@@ -124,14 +122,10 @@ Found in nsh 0.11.0 on macOS; check them again after an upgrade.
 
 | Command | What it does |
 |---------|----------------|
-| `pnpm dev` | Vite app (browser) — http://localhost:5173 |
-| `pnpm dev:electron` | Same UI in Electron |
 | `pnpm test` | Vitest in all packages |
 | `pnpm typecheck` | `tsc --noEmit` across packages |
 | `pnpm build` | Build all packages |
-| `pnpm --filter @orthodox-prayer-toolkit/core build` | Core dist (needed before app typecheck in clean clones) |
-| `pnpm dist:dir` | Unpacked macOS app under `packages/app/release/` |
-| `pnpm --filter @orthodox-prayer-toolkit/typeset build:addon` | Print engine (Typst addon); needs Rust — see [print-view.md](print-view.md) |
+| `pnpm --filter @orthodox-prayer-toolkit/core build` | Core dist (needed before typecheck in clean clones) |
 | `pnpm release` | Today's version + tag + push (see [RELEASE.md](RELEASE.md)) |
 
 ## Package responsibilities
@@ -141,36 +135,18 @@ Found in nsh 0.11.0 on macOS; check them again after an upgrade.
 | `packages/core` | Schema, validation, exports, kind/style/library helpers — **all business rules** |
 | `packages/editor` | The editor without a UI: session, Prayer edits, catalog, find and replace, prefs, release notes, and the **host** interface each app implements |
 | `native/app` | The app: screens (TSX), text surface and files (Rust), updates, Agent access |
-| `packages/app` | Legacy Electron app: main/preload, React UI, browser FS bridge |
 | `packages/agent` | [Agent access](agent-access.md): MCP protocol and tools (pure TypeScript; runs in the app and in Vitest) |
-| `packages/typeset` | Print engine: Typst as a native Node addon (Rust), print fonts, PDF/X finishing |
 | `native/crates` | Rust workspace of the [typesetting kernel](typeset-kernel.md) and its PDF writer |
 
 Rule of thumb: if a behaviour should be true without a UI, implement and test it in Core.
 
 ## Workflow tips
 
-1. Build Core after pulling if `packages/core/dist` is missing — Electron resolves the workspace package via dist (the native app reads its source). `packages/editor` is read as source by both.
-2. Dev loads `examples/` automatically.
+1. Build Core after pulling if `packages/core/dist` is missing (the app reads its source; package typechecks use dist).
+2. Work on a copy of `examples/`.
 3. Prefer Core unit tests with JSON fixtures for format/export changes.
 4. Keep the app thin: session/draft UI over Core APIs.
 5. Performance: see [performance.md](performance.md) for the 300-Block test prayer (`node scripts/perf-fixture.mjs`), the measurement setup, and the editor rules that keep rows memoized.
-
-### Electron `ENOENT` / incomplete `.app` (macOS)
-
-On some Node versions (notably **26**), electron’s `extract-zip` can leave a truncated `Electron.app` (stub binary only, no `Frameworks` / `Info.plist`). `pnpm dev:electron` then fails with `spawn …/Electron ENOENT` or a broken Dock app.
-
-`packages/app` postinstall / `dev:electron` run `ensure-electron.mjs`, which re-extracts the cached zip with `ditto` when the bundle looks incomplete. Manual recovery:
-
-```bash
-rm -rf ~/Library/Caches/electron
-pnpm install
-# or, with a cached zip already present:
-# ditto -x -k ~/Library/Caches/electron/*/electron-v*-darwin-*.zip \
-#   node_modules/.pnpm/electron@*/node_modules/electron/dist
-```
-
-Prefer Node **20** or **22** (see Prerequisites) for day-to-day Electron work.
 
 ## The patched nsh crate (`native/app`)
 
@@ -191,11 +167,10 @@ nsh is built from crates.io sources, so one of its crates carries a patch of our
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) on `main` / PRs, job `check`:
 
 1. `pnpm install --frozen-lockfile`
-2. Rust toolchain + print engine addon (`build:addon`)
-3. Build Core
-4. Typecheck
-5. Test
-6. Build packages + Electron bundles (no publish)
+2. Build Core
+3. Typecheck
+4. Test
+5. Build packages
 
 Jobs `native-rust` and `native-app` check the native app: clippy and tests of every Rust workspace (`native`, `native/import`, the extensions), type check and the headless tests.
 
@@ -208,9 +183,9 @@ Release builds: [RELEASE.md](RELEASE.md) and `.github/workflows/release.yml`.
 - **Format truth:** schema + [prayer-format.md](prayer-format.md)
 - **Agents:** [../AGENTS.md](../AGENTS.md)
 
-## Bundled font
+## Bundled fonts
 
-The editor ships **Source Serif 4**, the prayer font it already used (variable `wght` + `opsz`, upright + italic WOFF2, converted from google/fonts without other changes), in `packages/app/src/assets/fonts/`, declared via `@font-face` in `styles.css`. Prayer text then looks the same whether or not the font is installed. Characters it lacks (some Church Slavonic letters and marks) fall back to system fonts as before. The packaged renderer builds with `base: "./"`, so the font resolves from `file://`.
+The app ships **Source Serif 4** for prayer text and print, and **Ponomar** for Church Slavonic in print (both SIL OFL 1.1): `native/app/assets/fonts/`, `native/app/ext/prayer-editor/fonts/`, `native/fonts/print/`. Prayer text then looks the same whether or not a font is installed.
 
 ## What not to commit
 

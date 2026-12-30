@@ -8,7 +8,7 @@ When the model is installed, loading a Source (Import…) starts it at once. It 
 
 Each model decision keeps its confidence. Below 85 % the block shows its guess as a question, e.g. **Verse?** (click it to pick the kind; picking the same one confirms it), a PDF frame is dotted, and the status bar shows **n to check →**; clicking that (or ⌘J) jumps to the next one. Adding a language checks the pairs the same way. Agents can start the same run with the `import.firstDraft` tool.
 
-The model runs in its own process (Electron utility process, node-llama-cpp with Metal on Apple silicon), so the window stays responsive. It loads on the first run (a few seconds) and is unloaded after three idle minutes. About 0.2 s per block on an M-series Mac. The native app runs it as a helper program (`native/import/model`), which ends with `_exit`: llama.cpp's Metal exit handlers abort while a model is still loaded, and macOS records that as a crash.
+The model runs in its own process, a helper program (`native/import/model`, llama.cpp with Metal on Apple silicon), so the window stays responsive. It loads on the first run (a few seconds) and is unloaded after three idle minutes. About 0.2 s per block on an M-series Mac. The helper ends with `_exit`: llama.cpp's Metal exit handlers abort while a model is still loaded, and macOS records that as a crash.
 
 **Where it runs.** As many layers as leave room for the context go on the GPU (`fitContext`); when the GPU still fails (too little memory, a driver that refuses), the model loads on the CPU. A failed load is not kept, so the next job tries again. App settings → **Built-in model** names the place (`Runs on the GPU · NVIDIA Quadro P620`, `Runs on the CPU, slower · too little memory on …`) and, as `Not used: …`, any GPU the model leaves out; the import banner shows the short form during a run. Before the first run the app asks the model process without loading the weights (only the vocabulary, so llama.cpp names its pick: `Will run on …`). The names come from llama.cpp's log, the one place that tells the GPUs actually used: it prefers dedicated GPUs and takes an integrated one only when it finds none. Windows also lists graphics cards the runtime cannot see (`systemGpus.ts`). The GPU cannot be chosen in the app yet.
 
@@ -51,7 +51,7 @@ Changes run through the Tool directory like an agent's: `import.apply` (origin m
 
 ## The model
 
-**Qwen3.5 4B** (Apache-2.0) in 4-bit GGUF: 2.7 GB, fine on a computer with 8 GB of memory. It reads no images; scans are read by Tesseract (see [core-api.md](core-api.md#import-drafts)). An install from an earlier app that still holds the vision projector frees that file on start. The entry lives in `packages/app/electron/modelCatalog.ts`: name, version and per file a fixed address (pinned to a repository commit), sha256 and size. It is kept as data so a list or a user's own file can replace it later.
+**Qwen3.5 4B** (Apache-2.0) in 4-bit GGUF: 2.7 GB, fine on a computer with 8 GB of memory. It reads no images; scans are read by Tesseract (see [core-api.md](core-api.md#import-drafts)). An install from an earlier app that still holds the vision projector frees that file on start. The entry lives in `packages/import/src/builtInModel/modelCatalog.ts`: name, version and per file a fixed address (pinned to a repository commit), sha256 and size. It is kept as data so a list or a user's own file can replace it later.
 
 ## Download, cancel, delete
 
@@ -68,29 +68,3 @@ Files go to the app's data folder, `models/<id>/<version>/` (macOS: `~/Library/A
 ## Model updates
 
 An app update that bumps the entry's `version` shows "A new version is available" with a Download button. The old version is deleted once the new one is installed.
-
-## Browser dev
-
-`pnpm dev` (no Electron) shows a stand-in model instead of a download; first drafts there use fixed rules (`standInModel.ts`), as do the tests.
-
-## Measuring
-
-The model process keeps what its context already holds of a prompt (rules, options and examples shared by every prompt of a batch) and evaluates only the rest (`reuse` in `electron/modelRuntime.ts`): same tokens, same answers, about 6% faster on long pages. `pnpm --filter @orthodox-prayer-toolkit/app measure:import` / `measure:chat` run the whole import and Assistant conversations on the real model against a local test set (`TESTSET`, default `.scratch/ai-import/testset`: sources as downloaded, reviewed expected prayers, conversations); one model at a time, waiting for memory; `STANDIN=1` uses the stand-in. The import report separates exact blocks, merged ones (an expected block inside a larger one) and ones cut too often, and counts how many of the model's cuts and joins gave an expected block. It includes a calibration table (how often model kind decisions are right per confidence), the basis for `UNCERTAIN_BELOW`. `export:training` writes the first-draft questions with their right answers as chat-format JSONL for a LoRA adapter. The older ``pnpm --filter @orthodox-prayer-toolkit/app measure:model [library-dir] [model.gguf]` treats each prayer JSON in the folder as the expected result, imports `<id>.txt` next to it (or plain text made from the prayer), lets the model decide and prints per prayer: blocks found with the exact text, kind and speaker hits, time.
-
-### Native app on a real model
-
-`sh tests/real-model.sh <model.gguf>` in `native/app` (not part of `all.sh`) drives the native app with the real weights and writes its times to `target/real-model/result.jsonl`. MacBook with Apple M3 and 8 GB, Metal, 26 Dec 2026, texts made up for the test:
-
-| What | Measured |
-|------|----------|
-| Loading the weights | 13 s the first time, 0.6–2 s while the file is cached |
-| Sorting 40 paragraphs (30 questions) | 22 s with the first load, 8 s after; 0.23–0.29 s a question |
-| Stop while loading / while sorting | free after 0.1–0.6 s / 0.1–0.3 s |
-| Checking 24 pairs | 8–9 s |
-| Instructions | 1.5 s where the wording settles it, 6–16 s when the model reads or writes |
-| A line break while sorting / idle | 0.33 s / 0.36 s (test overhead included) |
-| Memory | swap grew by up to 1.6 GB |
-| Kinds, of the 36 paragraphs kept | 36 right; 3 real paragraphs were left out as "not part of the prayer" |
-| Speakers the model decided (6) | 2 right |
-
-Weak spots seen in that run, and what the app does about them. Pair check: with all pairs in one question each answer was read by the next, and after a run of "different" the model called matching pairs different too (22 wrong marks in a shifted translation of 24 pairs; the eight right ones all came out "same" when asked alone). Pairs are now asked one at a time (0.21 s each), and only "different" at 85 % or more marks a pair. Measured on two texts (German and English, German and Greek): none of 31 right pairs reached it (highest 0.84), 28 of 30 wrong ones did; where the first shifted pair was missed, the next one got the mark. Sorting: paragraphs the model leaves out are all to check. Assistant: asked to replace a word in an open prayer the model answered that it had, and changed nothing; its words now only answer questions.

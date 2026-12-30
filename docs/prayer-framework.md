@@ -10,7 +10,7 @@ A **standalone open-source toolkit** for liturgical prayer texts:
 
 1. Prayers as **self-contained JSON** (one file = one prayer)
 2. **Multiple translations** per prayer (language **and** edition/script variant)
-3. **Local-first editor** (Electron; browser-first for development): open a library folder, edit, switch variants, save
+3. **Local-first editor** (native desktop app): open a library folder, edit, switch variants, save
 4. **Exports** for downstream use: flat single-variant JSON, HTML, layout RTF/DOCX, Word table (two variants; language gutter on by default; Own column speaker gutter on by default; both optional)
 5. Optional further bridges (e.g. Affinity-oriented workflows) without baking layout into the source
 
@@ -29,7 +29,7 @@ Related: [affinity-bridge.md](affinity-bridge.md).
 | Name | `orthodox-prayer-toolkit` |
 | Source format | JSON, schema-validated |
 | Markdown as source | no |
-| Runtime | Core library + Electron app (browser UI for dev) |
+| Runtime | Core library + native desktop app (nsh) |
 | CLI | no (not in current product scope) |
 | Prod library in this repo | no — `examples/` only; production corpus lives elsewhere |
 | Storage | local-first folder; create/read/write/delete files |
@@ -58,12 +58,12 @@ Related: [affinity-bridge.md](affinity-bridge.md).
 |-------|--------|
 | Language | TypeScript |
 | Monorepo | pnpm workspaces |
-| Core build / app | Vite (app) · tsup (core) |
-| UI | React + Mantine |
-| Desktop | Electron + electron-builder + electron-updater |
-| Tests | Vitest |
+| Core build | tsup |
+| UI | nsh (TSX) + Rust |
+| Desktop | nsh, with its updater |
+| Tests | Vitest, `nsh test`, `cargo test` |
 
-Not: hand-maintained shadcn farm in-repo; not WordPress/Convex as toolkit stack.
+Not: WordPress/Convex as toolkit stack.
 
 ---
 
@@ -71,7 +71,7 @@ Not: hand-maintained shadcn farm in-repo; not WordPress/Convex as toolkit stack.
 
 ```
 packages/core/     Schema, validate, exports, kinds, styles, library helpers
-packages/app/      Electron + React + Mantine — thin over Core
+native/app/        The app (nsh), thin over Core
 examples/          Dev mini-library only
 ```
 
@@ -92,7 +92,7 @@ Full field list and examples: [prayer-format.md](prayer-format.md).
 
 ---
 
-## Electron / app scope
+## App scope
 
 Shipped and intended behaviour includes:
 

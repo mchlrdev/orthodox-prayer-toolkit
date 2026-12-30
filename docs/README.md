@@ -19,7 +19,7 @@ Guides for people using or extending the Orthodox Prayer Toolkit, and for agents
 | Speak the domain language | [Glossary](glossary.md) |
 | Ship a desktop build | [Releasing](RELEASE.md) |
 | Plan Affinity / layout print | [Affinity bridge](affinity-bridge.md) |
-| Print a Prayer (Typst print view, PDF/X) | [Print view](print-view.md) |
+| Print a Prayer (print view, PDF/X) | [Print view](print-view.md) |
 | Orient a coding agent | [../AGENTS.md](../AGENTS.md) |
 
 ## Product decisions
@@ -37,10 +37,9 @@ orthodox-prayer-toolkit/
   native/app/        The app (nsh): screens, text surface, files, updates, Agent access
   native/crates/     Typesetting kernel (Rust)
   packages/core/     Pure TypeScript: schema, validate, export, styles
-  packages/editor/   The editor without a UI, shared by both apps
+  packages/editor/   The editor without a UI, used by the app
   packages/agent/    Agent access: MCP protocol and tools
-  packages/app/      Electron + React + Mantine editor (legacy)
-  packages/typeset/  Print engine: Typst as a native addon (Rust)
+  native/fonts/      Print fonts
   examples/          Dev sample library (not production content)
   docs/              This documentation
   skills/            Portable LLM ingest skill (`encode-prayer/SKILL.md`)

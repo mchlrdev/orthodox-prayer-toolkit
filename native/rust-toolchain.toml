@@ -1,4 +1,4 @@
-# Same compiler as packages/typeset.
+# The compiler every Rust part of the repository uses.
 [toolchain]
 channel = "1.99.0"
 profile = "minimal"

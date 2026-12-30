@@ -4280,6 +4280,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "prayer-env"
+version = "0.1.0"
+
+[[package]]
 name = "prayer-helpers"
 version = "0.1.0"
 dependencies = [
@@ -5911,6 +5915,7 @@ dependencies = [
  "nsh-core",
  "objc2-app-kit",
  "objc2-foundation",
+ "prayer-env",
  "prayer-helpers",
  "prayer-store",
  "serde_json",
@@ -5921,9 +5926,11 @@ name = "toolkit-native"
 version = "0.1.0"
 dependencies = [
  "fontdb 0.23.0",
+ "libc",
  "notify",
  "nsh-core",
  "objc2-core-foundation",
+ "prayer-env",
  "trash",
 ]
 
