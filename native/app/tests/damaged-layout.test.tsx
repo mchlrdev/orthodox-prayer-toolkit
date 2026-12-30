@@ -16,7 +16,7 @@ async function openPages(extra: Record<string, string> = {}) {
 }
 
 async function pages(app: App): Promise<void> {
-  await app.press("role:button[Pages]");
+  await app.press("role:radio[Pages]");
   await app.waitFor("id:page:1");
   if (!app.shows("id:print-pane")) await app.press("role:button[Expand content sidebar]");
   await app.waitFor("id:print-pane");
@@ -44,7 +44,7 @@ describe("a damaged print layout file", () => {
 
     await margin(app, "30");
     // Said in the text view too while a change waits to be saved.
-    await app.press("role:button[Pages] >> nth=0");
+    await app.press("role:radio[Text]");
     await app.waitFor("id:prayer-text");
     expect(app.shows(DAMAGED)).toBe(true);
     await app.press("id:save");
@@ -98,7 +98,7 @@ describe("a damaged print layout file", () => {
 async function bothChanged(layoutText = brokenText()) {
   const { app, dir } = await openPages();
   await margin(app, "30");
-  await app.press("role:button[Pages] >> nth=0");
+  await app.press("role:radio[Text]");
   await app.waitFor("id:prayer-text");
   await book(app, "x");
   await writeFile(`${dir}/${LAYOUT}`, layoutText);

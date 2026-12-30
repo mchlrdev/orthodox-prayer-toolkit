@@ -30,7 +30,7 @@ import type { PrayerSurfaceHandle } from "../editor/wiring";
 import { columnLayout } from "../editor/geometry";
 import { setEditorHandle } from "../editor/handle";
 import { takeCaret, type PlacedCaret } from "../editor/caretPlace";
-import type { CellRange, ContextRequest, EditorColumn, EditorHandle, EditorMatch, EditorRow, RowRect, SelectionChange } from "../editor/types";
+import type { CellPosition, CellRange, ContextRequest, EditorColumn, EditorHandle, EditorMatch, EditorRow, RowRect, SelectionChange } from "../editor/types";
 import { editorProbe, windowShim } from "../platform/globals";
 import { sendCommand } from "../platform/commands";
 import { onSought, pick, prayerFinder, stillHere, type Finder } from "../app/store";
@@ -110,6 +110,14 @@ export function EditorHost(props: { draft?: ImportEditor }) {
   const unclearAt = signal<Box | null>(null);
   /** Caret box of the last selection, for a menu opened from the keyboard. */
   let caret: { blockId: string; rect: Box } | null = null;
+  /** Whether the last selection overlaps an inline note (the menu offers to remove it). */
+  let selectionOverNote = false;
+  /** The note button has the pointer or the focus: its press must not clear the selection. */
+  let overNoteChrome = false;
+  /** The text surface has the focus (a blur to the note button keeps its selection for the press). */
+  let textFocused = false;
+  /** The range last shown over the note button: a press acts on it even if the selection is gone. */
+  let noteTarget: (CellRange & { overNote: boolean }) | null = null;
 
   place = () => {
     const at = focusedBlock();
@@ -234,6 +242,10 @@ export function EditorHost(props: { draft?: ImportEditor }) {
     untracked(() => {
       shownId.set(null);
       selection.set(null);
+      selectionOverNote = false;
+      overNoteChrome = false;
+      textFocused = false;
+      noteTarget = null;
       noteHover.set(null);
       if (!returning) takeCaret();
       focusedBlock.set(null);
@@ -261,7 +273,7 @@ export function EditorHost(props: { draft?: ImportEditor }) {
 
   /** Shift+F10 in the text: the Block's menu at the caret. */
   let unbindMenu: (() => void) | null = null;
-  const menuKey = (cell: { blockId: string } | null) => {
+  const menuKey = (cell: CellPosition | null) => {
     unbindMenu?.();
     unbindMenu = null;
     if (!cell) return;
@@ -271,10 +283,12 @@ export function EditorHost(props: { draft?: ImportEditor }) {
         if (modalCount() > 0) return;
         const rect = caret?.blockId === cell.blockId ? caret.rect : null;
         const range = handle.selection();
+        const own = range && range.blockId === cell.blockId && range.column === cell.column ? range : null;
         contextAt.set({
           blockId: cell.blockId,
           inText: true,
-          range: range && range.blockId === cell.blockId ? range : null,
+          range: own,
+          overNote: own !== null && selectionOverNote,
           spelling: null,
           x: rect?.x ?? 24,
           y: rect ? rect.y + rect.height : 24,
@@ -287,11 +301,12 @@ export function EditorHost(props: { draft?: ImportEditor }) {
 
   const openContextMenu = async (at: ContextRequest) => {
     const range = handle.selection();
+    const overNote = selectionOverNote;
     const still = stillHere();
     const origin = await host?.measure();
     if (!origin || still()) return;
     contextAt.set({
-      ...contextAtOf(at, range),
+      ...contextAtOf(at, range, overNote),
       x: at.x - origin.pagePosition.x,
       y: at.y - origin.pagePosition.y,
     });
@@ -312,17 +327,20 @@ export function EditorHost(props: { draft?: ImportEditor }) {
 
   /** The height of the column headers above the text. An Import preview has its language in its own header. */
   const TOP = own ? 0 : 35;
+  /** The bar above a Block: 24 px controls, 2 px padding on every side and its border. */
+  const CHROME_HEIGHT = 30;
+  /** How far the bar's top lies above the Block's row: its height and a 4 px gap. */
+  const CHROME_LIFT = 34;
   // Controls above the text belong to their Block: once their place is scrolled
   // out above, they are gone with it, as in the Electron editor.
   const inView = (y: number, above: number) => y + TOP - above > -30;
   const chromeBlock = computed(() => {
     const rect = shownRect();
-    return rect && inView(rect.y, 34) ? actions.blockOf(shownId()) : null;
+    return rect && inView(rect.y, CHROME_LIFT) ? actions.blockOf(shownId()) : null;
   });
 
   const chromeShown = computed(() => chromeBlock() !== null);
 
-  const CHROME_HEIGHT = 30;
   const chromeWidth = signal(0);
   /** Where the bar is, in the text surface: it keeps the Block while the pointer goes there. */
   const chromeBar = computed(() => {
@@ -331,10 +349,10 @@ export function EditorHost(props: { draft?: ImportEditor }) {
     return {
       blockId: rect.blockId,
       x: Math.min(hostWidth(), rect.x + rect.width - 6) - chromeWidth(),
-      y: rect.y - 34,
+      y: rect.y - CHROME_LIFT,
       width: chromeWidth(),
       height: CHROME_HEIGHT,
-      top: rect.top - 34,
+      top: rect.top - CHROME_LIFT,
       head: 0,
       tail: 0,
     };
@@ -358,11 +376,11 @@ export function EditorHost(props: { draft?: ImportEditor }) {
     return (
       <View
         testID="block-chrome"
-        class="absolute flex-row items-center gap-1 rounded-lg border border-border bg-popover py-[3px] pl-[3px] pr-1 shadow-sm"
+        class="absolute flex-row items-center gap-1 rounded-lg border border-border bg-popover p-[2px] shadow-sm"
         style={{
           opacity: appear.opacity,
           right: Math.max(0, hostWidth() - rect().x - rect().width + 6),
-          top: rect().y + TOP - 34,
+          top: rect().y + TOP - CHROME_LIFT,
         }}
         onLayout={({ bounds }) => chromeWidth.set(bounds.size.width)}
         onMouseEnter={() => {
@@ -383,6 +401,7 @@ export function EditorHost(props: { draft?: ImportEditor }) {
               <Pressable
                 testID="speaker-trigger"
                 accessibilityLabel={speaker() ? `Speaker of block ${index() + 1}: ${speaker()}` : `Set speaker of block ${index() + 1}`}
+                tooltip={<Tip>{speaker() ? `Speaker: ${speaker()}` : "Set speaker"}</Tip>}
                 class={speaker() ? chip : "size-[22px] items-center justify-center rounded-md hover:bg-hover"}
               >
                 <If when={speaker()} else={<Icon name="user" size={13} />}>
@@ -413,10 +432,11 @@ export function EditorHost(props: { draft?: ImportEditor }) {
           </View>
         </If>
         <View class="flex-row gap-0.5">
-          <IconButton testID="bar-up" icon="arrow-up" iconSize={14} label={`Move block ${index() + 1} up`} tip="Move up" disabled={index() === 0} onPress={() => actions.move(block().id, -1)} />
+          <IconButton testID="bar-up" icon="arrow-up" size={24} iconSize={14} label={`Move block ${index() + 1} up`} tip="Move up" disabled={index() === 0} onPress={() => actions.move(block().id, -1)} />
           <IconButton
             testID="bar-down"
             icon="arrow-down"
+            size={24}
             iconSize={14}
             label={`Move block ${index() + 1} down`}
             tip="Move down"
@@ -425,6 +445,7 @@ export function EditorHost(props: { draft?: ImportEditor }) {
           />
           <IconButton
             icon={own ? "circle-off" : "trash"}
+            size={24}
             iconSize={14}
             testID="bar-remove"
             tint={own ? undefined : "tint-brand"}
@@ -534,6 +555,7 @@ export function EditorHost(props: { draft?: ImportEditor }) {
           trigger={
             <Pressable
               accessibilityLabel="Choose block kind"
+              tooltip={<Tip>Choose block kind</Tip>}
               class="flex-1 justify-center border-l border-border px-2 hover:bg-hover"
             >
               <Icon name="chevron-down" size={14} />
@@ -583,6 +605,12 @@ export function EditorHost(props: { draft?: ImportEditor }) {
     if (chosen) return { ...chosen, overNote: chosen.overNote };
     const hovered = noteHover();
     return hovered ? { ...hovered, overNote: true } : null;
+  });
+  // What the button acts on: kept while it is shown, so a press still lands
+  // after the text lost its selection to the button's own focus.
+  effect(() => {
+    const at = noteAt();
+    if (at) noteTarget = at;
   });
   // Centred above the text it marks.
   const notePosition = () => {
@@ -639,15 +667,27 @@ export function EditorHost(props: { draft?: ImportEditor }) {
           onSelectionChange={(next) => {
             own?.onSelection?.(next);
             if (next?.rect) caret = { blockId: next.blockId, rect: next.rect };
+            // The surface lost its focus to the note button: the selection stays for the press.
+            if (overNoteChrome && !textFocused && !(next && next.start !== next.end)) {
+              selectionOverNote = false;
+              editorProbe.selection = "";
+              return;
+            }
+            selectionOverNote = next?.overNote === true;
             selection.set(next && next.start !== next.end && !own?.shows?.(next) ? next : null);
             editorProbe.selection = next && next.start !== next.end ? handle.selectionText() : "";
           }}
           onFocusChange={(cell) => {
             menuKey(cell);
             if (cell) {
+              textFocused = true;
+              overNoteChrome = false;
               focusedBlock.set(cell.blockId);
               chatBlocks.set([cell.blockId]);
-            } else selection.set(null);
+            } else {
+              textFocused = false;
+              if (!overNoteChrome) selection.set(null);
+            }
           }}
           onHoverRow={(blockId) => {
             if (!blockId) return dropChromeSoon();
@@ -693,12 +733,39 @@ export function EditorHost(props: { draft?: ImportEditor }) {
         <NoteButton
           style={notePosition()}
           over={noteAt()!.overNote}
-          onMouseEnter={keepNote}
+          onMouseEnter={() => {
+            overNoteChrome = true;
+            keepNote();
+          }}
           onMouseLeave={() => {
-            if (!selection()) dropNoteSoon();
+            overNoteChrome = false;
+            if (!textFocused) selection.set(null);
+            else if (!selection()) dropNoteSoon();
+          }}
+          onFocusIn={() => (overNoteChrome = true)}
+          onFocusOut={() => {
+            overNoteChrome = false;
+            if (!textFocused) selection.set(null);
+          }}
+          onUnmount={() => {
+            overNoteChrome = false;
           }}
           onPress={() => {
-            const range = noteAt()!;
+            const shown = noteAt();
+            // A kept range counts only while it is still the surface's selection.
+            const current = handle.selection();
+            const kept =
+              noteTarget &&
+              current &&
+              current.blockId === noteTarget.blockId &&
+              current.column === noteTarget.column &&
+              current.start === noteTarget.start &&
+              current.end === noteTarget.end
+                ? noteTarget
+                : null;
+            const range = shown ?? kept;
+            overNoteChrome = false;
+            if (!range) return;
             noteHover.set(null);
             actions.toggleNote(range);
           }}

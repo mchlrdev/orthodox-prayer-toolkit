@@ -485,13 +485,14 @@ impl Shell for Pages {
         // On the first page in view that shows the note.
         spreads.visible(at, at + height).find_map(|index| {
             let page = index.checked_sub(front)?;
-            let area = self
-                .typing
-                .editor
-                .borrow_mut()
-                .areas(page, &note.row, note.column, note.start, note.end)
-                .first()
-                .copied()?;
+            let area = {
+                let mut editor = self.typing.editor.borrow_mut();
+                let (start, end) = editor.laid_out16(&note.row, note.column, note.start, note.end);
+                editor
+                    .areas(page, &note.row, note.column, start, end)
+                    .first()
+                    .copied()?
+            };
             Some(self.area(page, area))
         })
     }

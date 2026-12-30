@@ -12,7 +12,7 @@ const paneText = (app: App): string => app.texts("id:print-pane").join(" ");
 async function openPages(options: Record<string, unknown> = {}, extra: Record<string, string> = {}) {
   const opened = await openExamples(open, options, extra);
   await openPrayer(opened.app, ID);
-  await opened.app.press("role:button[Pages]");
+  await opened.app.press("role:radio[Pages]");
   await opened.app.waitFor("id:page:1");
   await opened.app.press("role:button[Expand content sidebar]");
   await opened.app.waitFor("id:print-pane");
@@ -44,7 +44,7 @@ describe("pages and pane", () => {
       await app.wait(400);
       const frame = (id: string) => frames(app).find((f) => f.id === id)!;
       const view = frame("print-view");
-      for (const id of ["print-insert", "fit-width", "print-book", "export-pdf"]) {
+      for (const id of ["print-insert", "fit-width", "export-pdf"]) {
         const at = frame(id);
         expect([id, at.x >= view.x, at.x + at.width <= view.x + view.width, at.width > 30]).toEqual([id, true, true, true]);
       }
@@ -149,12 +149,12 @@ describe("pages and pane", () => {
     await app.wait(600);
     const there = top();
     expect(there).not.toBe("b1");
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1", { timeout: 10000 }).catch(() => undefined);
     await app.wait(500);
     const shown = blocks(app).filter((b) => b.y + b.height > 96 && b.y < 840).map((b) => b.id.split(":")[1]!);
     expect(shown).toContain(there);
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Text]");
     await app.wait(800);
     expect(Math.abs(Number(top().replace(/\D/g, "")) - Number(there.replace(/\D/g, "")))).toBeLessThanOrEqual(1);
   });
@@ -253,7 +253,7 @@ describe("pages and pane", () => {
     await app.keyboard.press("mod+f");
     await app.type("id:find-input", "Zebra");
     await app.waitUntil(() => counter() === "1 / 2");
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     await app.waitUntil(() => counter() === "1 / 1");
   });

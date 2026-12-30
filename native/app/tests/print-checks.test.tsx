@@ -21,7 +21,7 @@ const layout = (edition: Record<string, unknown>) =>
 async function openPages(extra: Record<string, string> = {}) {
   const opened = await openExamples(open, {}, extra);
   await openPrayer(opened.app, ID);
-  await opened.app.press("role:button[Pages]");
+  await opened.app.press("role:radio[Pages]");
   await opened.app.waitFor("id:page:1");
   await opened.app.press("role:button[Expand content sidebar]");
   await opened.app.waitFor("id:print-pane");
@@ -48,7 +48,7 @@ describe("problems", () => {
     await openPrayer(app, "drei");
     await app.press("id:add-column");
     await app.press("text:Show all");
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     await app.press("id:print-problems");
     expect(app.shows("la / standard is not printed: pages hold two languages")).toBe(true);
@@ -59,7 +59,7 @@ describe("problems", () => {
     const { app } = await openPages({ [LAYOUT]: layout({ page }) });
     expect(status(app)).toBe("1 page");
     // Closed, the problem opens it.
-    await app.press("id:section:Margins");
+    await app.press("id:section:Page");
     expect(app.shows("label:Inside")).toBe(false);
     await pressProblem(app, "Pages could not be set: the page size and margins leave no room for the text");
     expect(app.shows("label:Inside")).toBe(true);
@@ -76,7 +76,7 @@ describe("problems", () => {
     const prayer = await example();
     prayer.structure[0]!.translations.find((t) => t.lang === "de")!.lines = ["a \u{0378}"];
     const { app, dir } = await openPages({ [`${ID}.json`]: JSON.stringify(prayer) });
-    await app.press("id:section:Languages");
+    await app.press("id:section:Text");
     await pressProblem(app, "Some text has no print font: “\u{0378}” (U+0378)");
     expect(paneText(app)).toContain("de size");
     // Gone from the text, gone from the list.
@@ -108,6 +108,41 @@ describe("pages and settings", () => {
     expect(app.shows("id:print-problems")).toBe(false);
   });
 
+  test("the Book tab has its sections in order, with a quiet help mark beside Page header", async () => {
+    const { app } = await openPages();
+    const pane = frames(app).filter((f) => f.id.startsWith("section:")).map((f) => f.id.slice("section:".length));
+    expect(pane).toEqual([
+      "Edition",
+      "Page",
+      "Text",
+      "Colors",
+      "Header & page numbers",
+      "Title, contents & page count",
+      "Cover",
+      "Print shop",
+    ]);
+    expect(app.shows("role:button[Help: The prayer's title at the top of every page after its first]")).toBe(true);
+  });
+
+  test("the Selection tab is always there and picks any Kind from its dropdown", async () => {
+    const { app } = await openPages();
+    await app.press("id:print-tab:selection");
+    await app.wait(300);
+    expect(app.shows("id:selection-tab")).toBe(true);
+    await app.press("text:Choose a Kind");
+    await app.wait(200);
+    await app.press("text:Heading");
+    await app.wait(300);
+    expect(paneText(app)).toContain("All headings");
+    expect(app.shows("label:Weight")).toBe(true);
+    // The look of the Title, Speaker and Note are offered too.
+    await app.press("text:Heading");
+    await app.wait(200);
+    await app.press("text:Speaker");
+    await app.wait(300);
+    expect(paneText(app)).toContain("Speaker");
+  });
+
   test("the Book tab links to the Prayer title, speaker and note settings", async () => {
     const { app } = await openPages();
     for (const name of ["Prayer title", "Speaker", "Note"]) {
@@ -135,7 +170,7 @@ describe("pages and settings", () => {
       await app.press(`text:${name}`);
       await app.wait(500);
     }
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     await app.wait(200);
     expect(app.shows("id:chip:fr::standard")).toBe(true);
@@ -154,10 +189,10 @@ describe("the look of another prayer", () => {
     await fill(app, "label:Inside", "30");
     await app.wait(700);
     // The other Prayer: the first has no layout file yet, only the unsaved one.
-    await app.press("role:button[Pages] >> nth=0");
+    await app.press("role:radio[Text]");
     await app.waitFor("id:prayer-text");
     await openPrayer(app, "tropar-prokopios");
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     if (!app.shows("id:print-pane")) await app.press("role:button[Expand content sidebar]");
     await app.waitFor("id:print-pane");

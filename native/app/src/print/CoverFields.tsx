@@ -17,7 +17,8 @@ import {
 } from "@orthodox-prayer-toolkit/core";
 import type { CoverSide } from "@orthodox-prayer-toolkit/editor/usePrayerLayout";
 import { pick } from "../app/store";
-import { PaneRow, LinkRow, Subject, Title } from "./paneFields";
+import { Icon } from "../ui/Icon";
+import { PaneRow, Subject, Title } from "./paneFields";
 import { PictureField } from "./PictureField";
 import { PropRows } from "./PropRows";
 import { layoutNow, layoutState } from "./state";
@@ -30,7 +31,7 @@ const SIDE_GROUPS: Record<CoverSide, string[]> = {
   back: ["Back", "Back image"],
   spine: ["Spine"],
 };
-const BOOK_GROUPS = ["Cover", "Print"];
+const BOOK_GROUPS = ["Cover"];
 
 /** The edition's cover as it prints. */
 function useCover() {
@@ -39,7 +40,7 @@ function useCover() {
 }
 
 /** Cover fields of some groups, the images and the spine's width where they belong. */
-function CoverRows(props: { groups: readonly string[] }) {
+export function CoverRows(props: { groups: readonly string[] }) {
   const styles = pick((s) => s.resolvedStyles);
   const values = useCover();
   const own = () => layoutState().layout.cover;
@@ -71,7 +72,11 @@ function CoverRows(props: { groups: readonly string[] }) {
   };
   const spineRow = () => (
     <If when={values().mode === "separate"}>
-      <PaneRow label="Spine width" set={false}>
+      <PaneRow
+        label="Spine width"
+        set={false}
+        help="Computed from page count and paper thickness; change it under Spine"
+      >
         <Text testID="spine-width" class="text-xs text-muted-foreground">{spine()}</Text>
       </PaneRow>
     </If>
@@ -159,12 +164,23 @@ export function CoverSettingsRows() {
         ))}
       </View>
       <If when={mode() !== "none"}>
-        <View class="pb-1">
-          <Each of={sides()} key={(s) => s}>
-            {(side) => (
-              <LinkRow label={SIDE_TITLES[side()]} onPress={() => layoutNow().select({ type: "cover", side: side() }, true)} />
-            )}
-          </Each>
+        <View class="pb-2">
+          <Text class="pb-1 text-[11px] font-semibold text-muted-foreground">Edit on cover</Text>
+          <View class="gap-1">
+            <Each of={sides()} key={(s) => s}>
+              {(side) => (
+                <Pressable
+                  testID={`edit-cover:${side()}`}
+                  accessibilityLabel={`Edit ${SIDE_TITLES[side()]} on the cover`}
+                  onPress={() => layoutNow().select({ type: "cover", side: side() }, true)}
+                  class="h-7 flex-row items-center justify-between rounded-md border border-border px-2 hover:bg-hover"
+                >
+                  <Text class="text-xs text-foreground">{SIDE_TITLES[side()]}</Text>
+                  <Icon name="chevron-right" size={12} class="tint-muted-foreground" />
+                </Pressable>
+              )}
+            </Each>
+          </View>
         </View>
         <CoverRows groups={BOOK_GROUPS} />
       </If>

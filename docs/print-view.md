@@ -4,7 +4,7 @@ The print view (**Pages** in the header and the View menu) shows a Prayer as it 
 
 This page describes the **native app**.
 
-Open it with the book icon in the editor header. The icon switches back to the editor. While it is on, the right sidebar shows the **print settings** and the Library sidebar folds (it can be opened).
+Open it with the *Text | Pages* switch left of the Prayer's title; *Text* goes back to the editor. While it is on, the right sidebar shows the **print settings** and the Library sidebar folds (it can be opened).
 
 ## Using it
 
@@ -20,8 +20,8 @@ Open it with the book icon in the editor header. The icon switches back to the e
 
 **Print settings pane** (no dialogs). The Content outline is a button above it. Two tabs:
 
-- **Selection** shows what was last clicked on the pages: the Kind of the Block with the caret (fonts per language of the columns, then its settings), a picked insert (where it stands, named by the first words of the Block it follows; Earlier / Later; its settings; the image with its resolution; Remove), or a side of the cover (front: title, image; back: text, image; spine: width and title). Choosing a cover or inserting something scrolls it into view. Nothing picked: the tab is off and the pane shows Book. A click switches to Selection; the caret moving while typing does not.
-- **Book** is the edition shown: its name heads the tab (a list once there are several; the ⋯ menu makes a new edition, duplicates, renames, deletes, takes the look of another Prayer's layout — a copy, not a link — and resets the look). Below, in sections that fold: Page (format, bleed, crop marks), Margins, Columns (two columns only), Pages (page header, page number, title page, contents, page count), Text (body size, line height, Block spacing, hyphenation, and *Prayer title*, *Speaker*, *Note*, which open in Selection), Languages (font and size per language), Colours, Cover (None / Separate sheet / First & last page, background, margin, crop marks; links to its sides).
+- **Selection** shows what was last clicked on the pages: the Kind of the Block with the caret (fonts per language of the columns, then its settings), a picked insert (where it stands, named by the first words of the Block it follows; Earlier / Later; its settings; the image with its resolution; Remove), or a side of the cover (front: title, image; back: text, image; spine: width and title). Choosing a cover or inserting something scrolls it into view. A dropdown at its top picks any Kind, also Prayer title, Speaker and Note; a cover side opened from Book has a *‹ Book* button. A click on the pages switches to Selection; the caret moving while typing does not.
+- **Book** is the edition shown: its name heads the tab (a list once there are several; the ⋯ menu makes a new edition, duplicates, renames, deletes, takes the look of another Prayer's layout — a copy, not a link — and resets the look). Below, in sections that fold: Edition; Page (format, margins, columns); Text (body size, line height, Block spacing, hyphenation, languages with font and size, and *Prayer title*, *Speaker*, *Note*, which open in Selection); Colours; Header & page numbers; Title, contents & page count; Cover (None / Separate sheet / First & last page, shortcuts to its sides, background, margin); Print shop (bleed, crop marks of book and cover). A small *?* explains what is not obvious.
 
 A value the layout does not set shows what it inherits, quieter; a set value is in full ink, and ↺ beside its label inherits again. The trim line on the pages shows while a Page or Margins field has the focus.
 
@@ -45,7 +45,7 @@ Every value of an edition is optional. A value it does not set **inherits**: Kin
       "page": { "format": "A5", "bleed": 3, "marginInside": 18, "columnSplit": 50, "folio": "outside", "padTo": "16" },
       "text": { "size": 10.5, "leading": 1.17, "spacing": 9.5, "hyphenate": true },
       "languages": { "cu": { "font": "Ponomar", "scale": 1.1 } },
-      "colors": { "accent": { "name": "Rubric Red", "cmyk": [0, 100, 100, 10], "spot": true } },
+      "colors": { "accent": { "name": "Accent", "cmyk": [0, 100, 100, 10], "spot": false } },
       "kinds": {
         "heading": { "size": 13, "caps": "small", "keepWithNext": true, "fonts": { "de": "EB Garamond" } },
         "@speaker": { "weight": "600" }
@@ -122,7 +122,8 @@ Prayer + Kind styles + layout ──► Core printDocumentInput()   rows, looks,
 ## Print output
 
 - **Page:** A5 trim, 3 mm bleed, inside 18 mm / outside 14 mm / top 16 mm / bottom 20 mm.
-- **Colour:** black text is pure K. Rubrics (notes, speakers, titles) are the spot colour *Rubric Red* (its own plate, CMYK fallback 0/100/100/10). Every palette colour can be a spot colour or a CMYK mix (Book → Colours).
+- **Colour:** black text is pure K. Rubrics (notes, speakers, titles) use the accent colour *Accent* (CMYK 0/100/100/10, own ink off: process colour; a layout can set its own name, inks and own ink). Every palette colour can be a spot colour or a CMYK mix (Book → Colours).
+- **Running head:** the Prayer's title in the top margin, at the outside, on the pages after the one the Prayer begins on (`runningHead`, default on); the first page has none, so a Prayer of one page shows none.
 - **Fonts:** by default Source Serif 4, and **Ponomar** for Church Slavonic (`cu`); both are SIL OFL and are built into the app. A layout can name any font installed on the computer or in the Library's `fonts/` folder. A named font that is missing, and text no font covers, are named in the problems.
 - **Hyphenation:** by the language's patterns; for `cu` Core adds the hyph-utf8 Church Slavonic points.
 - **Front matter:** `titlePage` and `contents` add a title page and a table of contents. Padding pages (`padTo`) and empty left pages before a right page have no running head and no page number. The contents page is headed by `contentsTitle` (default "Contents"; empty: no heading) and runs over more pages when it needs them.

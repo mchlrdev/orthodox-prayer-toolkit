@@ -4,7 +4,8 @@
 //!
 //! Coordinates are the typeset document's: y 0 is the top of the first row, x
 //! is the surface's. Offsets of the cell being typed in are bytes; everything
-//! that leaves the model counts UTF-16 code units.
+//! that leaves the model counts UTF-16 code units of the app's content, which
+//! has no empty lines (see [`Buffer::normalized`]).
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -18,7 +19,7 @@ use prayer_typeset::{
 use unicode_normalization::char::is_combining_mark;
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::buffer::{Buffer, EditKind, History, Snapshot, is_blank};
+use crate::buffer::{Buffer, EditKind, History, Snapshot, has_empty_lines, is_blank};
 use crate::paper::{Paper, print_row, rows_of, typed_cell};
 use crate::protocol::{CellStyle, Geometry, Match, RowData, Run, RunKind, Setup, Update};
 use crate::spell::{Answer, Job, Spelling};
@@ -867,15 +868,18 @@ impl Editor {
     fn report_selection(&mut self) {
         let now = self.active.as_ref().filter(|_| self.focused).map(|a| {
             let range = a.selection();
+            // Offsets and text of the content the app has (empty lines gone),
+            // as for Split.
+            let (start, end, text) = normalized_selection(a, range.clone());
             Selected {
                 range: CellRange {
                     row: a.row.clone(),
                     column: a.column,
-                    start: a.utf16(range.start),
-                    end: a.utf16(range.end),
+                    start,
+                    end,
                 },
-                over_note: a.buffer.over_note(range.clone()),
-                text: a.buffer.text()[range].to_owned(),
+                over_note: a.buffer.over_note(range),
+                text,
             }
         });
         if now != self.selection_sent {
@@ -943,7 +947,8 @@ impl Editor {
         self.dirty_rows.insert(a.row.clone());
     }
 
-    /// The app puts the caret somewhere. Offsets are UTF-16; -1 is the end.
+    /// The app puts the caret somewhere. Offsets are UTF-16 in the app's
+    /// content (empty lines gone); -1 is the end.
     pub fn focus_cell(&mut self, row: &str, column: &str, start: i64, end: i64) {
         let Some(index) = self.setup.columns.iter().position(|c| c == column) else {
             return;
@@ -956,17 +961,19 @@ impl Editor {
         let Some(runs) = self.rows[row].cells.get(index) else {
             return;
         };
-        let typed = self
-            .active
-            .as_ref()
-            .filter(|a| a.row == row && a.column == index)
-            .map(|a| a.buffer.text().to_owned());
-        let text = typed.unwrap_or_else(|| Buffer::from_runs(runs).text().to_owned());
+        // The cell being typed in keeps empty lines the app's content lacks:
+        // the app's offsets land in the normalized text, then in the buffer.
+        let buffer = match &self.active {
+            Some(a) if a.row == row && a.column == index => a.buffer.clone(),
+            _ => Buffer::from_runs(runs),
+        };
+        let normalized = buffer.normalized();
         let at = |offset: i64| {
             if offset < 0 {
-                text.len()
+                buffer.len()
             } else {
-                utf8_offset(&text, offset as usize)
+                let byte = utf8_offset(normalized.text(), offset as usize);
+                buffer.raw_offset(byte)
             }
         };
         let (anchor, head) = (at(start), at(end));
@@ -1135,13 +1142,12 @@ impl Editor {
     fn range_in_normalized(&self) -> Option<CellRange> {
         let a = self.active.as_ref()?;
         let range = a.selection();
-        let text = a.buffer.normalized();
-        let at = |o: usize| utf16_offset(text.text(), a.buffer.normalized_offset(o)) as u32;
+        let (start, end) = normalized_offsets(a, range.start, range.end);
         Some(CellRange {
             row: a.row.clone(),
             column: a.column,
-            start: at(range.start),
-            end: at(range.end),
+            start,
+            end,
         })
     }
 
@@ -1954,7 +1960,6 @@ impl Editor {
     }
 
     /// A right click: the column it hit, and whether it was on the text.
-    /// On macOS the word under the pointer is selected, as the system does.
     /// The third value is the marked word under the pointer, which is then the selection.
     pub fn context(&mut self, x: f32, y: f32) -> Option<(CellRef, bool, Option<String>)> {
         let (row, ..) = self.row_at(y).filter(|_| self.in_row_box(x))?;
@@ -2002,21 +2007,6 @@ impl Editor {
         if !selected && self.activate(row, column, at, at) {
             self.out.push(Out::Grab);
             self.select(at, at, affinity);
-            if self.mac {
-                let under = self.under_pointer(x, at);
-                let word = self.unit(Grain::Word, under);
-                let on_word = self
-                    .active
-                    .as_ref()
-                    .is_some_and(|a| !is_blank(&a.buffer.text()[word.clone()]))
-                    && self
-                        .rects_on(page, row, column, word.clone())
-                        .iter()
-                        .any(|r| inside(*r, x, y));
-                if on_word {
-                    self.select(word.start, word.end, Affinity::Upstream);
-                }
-            }
         }
         None
     }
@@ -2107,6 +2097,28 @@ impl Editor {
     /// Areas of a UTF-16 range (find hits count like that).
     pub fn rects16(&mut self, row: &str, column: usize, start: u32, end: u32) -> Vec<Area> {
         self.areas(0, row, column, start, end)
+    }
+
+    /// A range of the app's content (UTF-16, empty lines gone) as the cell is
+    /// laid out (UTF-16, the empty lines of the cell being typed in included).
+    pub fn laid_out16(&self, row: &str, column: usize, start: u32, end: u32) -> (u32, u32) {
+        let buffer = match &self.active {
+            Some(a) if a.row == row && a.column == column => a.buffer.clone(),
+            _ => match self.rows.get(row).and_then(|r| r.cells.get(column)) {
+                Some(runs) => Buffer::from_runs(runs),
+                None => return (start, end),
+            },
+        };
+        let raw = buffer.text();
+        if !has_empty_lines(raw) {
+            return (start, end);
+        }
+        let normalized = buffer.normalized();
+        let at = |o: u32| {
+            let byte = utf8_offset(normalized.text(), o as usize);
+            utf16_offset(raw, buffer.raw_offset(byte)) as u32
+        };
+        (at(start), at(end))
     }
 
     /// Where a find hit (UTF-16, as hits count) begins: its page and first
@@ -2233,11 +2245,14 @@ impl Editor {
                 .iter()
                 .any(|r| inside(*r, x, y))
             {
+                // Offsets of the content the app has (empty lines gone).
+                let normalized = buffer.normalized();
+                let at = |o: usize| utf16_offset(normalized.text(), buffer.normalized_offset(o)) as u32;
                 return Some(CellRange {
                     row: row.to_owned(),
                     column,
-                    start: utf16_offset(buffer.text(), range.start) as u32,
-                    end: utf16_offset(buffer.text(), range.end) as u32,
+                    start: at(range.start),
+                    end: at(range.end),
                 });
             }
         }
@@ -2340,6 +2355,36 @@ fn changed_end(old: &str, new: &str) -> usize {
         .map(|(i, _)| i)
         .find(|&i| i >= at)
         .unwrap_or(new.len())
+}
+
+/// UTF-16 offsets of the cell as the app has it (empty lines gone).
+fn normalized_offsets(a: &Active, start: usize, end: usize) -> (u32, u32) {
+    if !has_empty_lines(a.buffer.text()) {
+        return (a.utf16(start), a.utf16(end));
+    }
+    let normalized = a.buffer.normalized();
+    let at = |o: usize| utf16_offset(normalized.text(), a.buffer.normalized_offset(o)) as u32;
+    (at(start), at(end))
+}
+
+/// A selection in the app's content: UTF-16 offsets and the text between them,
+/// empty lines gone.
+fn normalized_selection(a: &Active, range: Range<usize>) -> (u32, u32, String) {
+    if !has_empty_lines(a.buffer.text()) {
+        return (
+            a.utf16(range.start),
+            a.utf16(range.end),
+            a.buffer.text()[range].to_owned(),
+        );
+    }
+    let normalized = a.buffer.normalized();
+    let from = a.buffer.normalized_offset(range.start);
+    let to = a.buffer.normalized_offset(range.end).max(from);
+    (
+        utf16_offset(normalized.text(), from) as u32,
+        utf16_offset(normalized.text(), to) as u32,
+        normalized.text()[from..to].to_owned(),
+    )
 }
 
 fn floor_char(text: &str, at: usize) -> usize {

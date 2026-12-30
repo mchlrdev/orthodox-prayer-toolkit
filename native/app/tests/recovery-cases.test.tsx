@@ -14,7 +14,7 @@ const LAYOUT = `${ID}.layout.json`;
 const NEWER = "The file is newer than the restored changes";
 
 async function pages(app: App): Promise<void> {
-  await app.press("role:button[Pages]");
+  await app.press("role:radio[Pages]");
   await app.waitFor("id:page:1");
   if (!app.shows("id:print-pane")) await app.press("role:button[Expand content sidebar]");
   await app.waitFor("id:print-pane");
@@ -312,7 +312,7 @@ async function state(app: App): Promise<[string, string]> {
   return [text, inside];
 }
 async function textView(app: App): Promise<void> {
-  await app.press("role:button[Pages] >> nth=0");
+  await app.press("role:radio[Text]");
   await app.waitFor("id:prayer-text");
 }
 /** The same while the pages stay open. */

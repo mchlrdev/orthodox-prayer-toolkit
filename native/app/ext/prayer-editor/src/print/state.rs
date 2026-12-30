@@ -231,6 +231,64 @@ mod tests {
     }
 
     #[test]
+    fn the_running_head_switch_reaches_the_pages() {
+        // The fixture as the app sends it, title page and contents off: two pages.
+        let text =
+            include_str!("../../../../../crates/prayer-pdf/tests/fixtures/ostergebete.print.json");
+        let mut value: serde_json::Value = serde_json::from_str(text).expect("json");
+        value["document"] = "one".into();
+        value["title"] = "Kopfzeile".into();
+        value["settings"]["titlePage"] = false.into();
+        value["settings"]["contents"] = false.into();
+        value["settings"]["padTo"] = "none".into();
+        let rows = value["rows"].as_array().expect("rows").clone();
+        let title = rows[0].clone();
+        let first = rows[1..]
+            .iter()
+            .find(|r| r["heading"].is_null() && r["image"].is_null())
+            .expect("a body row")
+            .clone();
+        let first_id = first["id"].as_str().expect("id").to_owned();
+        let mut second = first.clone();
+        second["id"] = "second".into();
+        second["breakBefore"] = "page".into();
+        value["rows"] = serde_json::json!([title, first, second]);
+        value["order"] = serde_json::json!(["@title", first_id, "second"]);
+
+        let mut state = State::new();
+        let mut editor = Editor::pages(state.fonts.store.clone(), true);
+        let change: Update = serde_json::from_value(value.clone()).expect("update");
+        state.update(change, &mut editor).expect("laid out");
+        let head = |editor: &mut Editor, page: usize| {
+            book(editor).page(page).into_iter().any(|item| match item {
+                prayer_pdf::Item::Cell(cell) => {
+                    cell.pieces.iter().any(|p| p.text.as_str() == "Kopfzeile")
+                }
+                _ => false,
+            })
+        };
+        assert_eq!(book(&mut editor).page_count(), 2);
+        assert!(!head(&mut editor, 0));
+        assert!(head(&mut editor, 1));
+
+        // The switch alone, as the pane sends it: only the settings.
+        let settings = |on: bool| {
+            let mut settings = value["settings"].clone();
+            settings["runningHead"] = on.into();
+            serde_json::json!({ "settings": settings })
+        };
+        let change: Update = serde_json::from_value(settings(false)).expect("update");
+        state.update(change, &mut editor).expect("laid out");
+        assert_eq!(book(&mut editor).page_count(), 2);
+        assert!(!head(&mut editor, 0));
+        assert!(!head(&mut editor, 1));
+        let change: Update = serde_json::from_value(settings(true)).expect("update");
+        state.update(change, &mut editor).expect("laid out");
+        assert!(!head(&mut editor, 0));
+        assert!(head(&mut editor, 1));
+    }
+
+    #[test]
     fn changes_keep_what_they_do_not_name() {
         let mut state = State::new();
         let mut editor = Editor::pages(state.fonts.store.clone(), true);

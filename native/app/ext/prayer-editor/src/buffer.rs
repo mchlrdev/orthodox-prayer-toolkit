@@ -185,6 +185,33 @@ impl Buffer {
         kept
     }
 
+    /// Where byte offset `at` of [`Self::normalized`] is in the cell's own text.
+    /// The inverse of [`Self::normalized_offset`] up to dropped empty lines.
+    pub fn raw_offset(&self, at: usize) -> usize {
+        let mut kept = 0;
+        let mut start = 0;
+        let mut last = 0;
+        for line in self.text.split('\n') {
+            let end = start + line.len();
+            if !line.is_empty() {
+                if kept > 0 {
+                    // The line break between two kept lines.
+                    if at <= kept {
+                        return last;
+                    }
+                    kept += 1;
+                }
+                if at <= kept + line.len() {
+                    return start + (at - kept);
+                }
+                kept += line.len();
+                last = end;
+            }
+            start = end + 1;
+        }
+        self.text.len()
+    }
+
     /// Nothing to see: only white space (the placeholder shows).
     pub fn is_blank(&self) -> bool {
         is_blank(&self.text)
@@ -193,6 +220,11 @@ impl Buffer {
 
 pub fn is_blank(text: &str) -> bool {
     text.chars().all(|c| c.is_whitespace() || c == '\u{a0}')
+}
+
+/// Does the text have a line that is empty (one [`Buffer::normalized`] drops)?
+pub fn has_empty_lines(text: &str) -> bool {
+    text.contains("\n\n") || text.starts_with('\n') || text.ends_with('\n')
 }
 
 /// Text and note flags (one per byte) as runs.
@@ -263,5 +295,28 @@ mod tests {
         assert_eq!(b.normalized_offset(3), 2);
         assert_eq!(b.normalized_offset(4), 3);
         assert_eq!(b.normalized_offset(6), 4);
+    }
+
+    #[test]
+    fn raw_offsets_undo_the_dropped_empty_lines() {
+        let b = Buffer::from_runs(&[run(RunKind::Text, "a\n\nbc\n")]);
+        // "a\nbc": 0 is "a", 1 the line break, 2 "b", 3 "c", 4 the end.
+        assert_eq!(b.raw_offset(0), 0);
+        assert_eq!(b.raw_offset(1), 1);
+        assert_eq!(b.raw_offset(2), 3);
+        assert_eq!(b.raw_offset(3), 4);
+        assert_eq!(b.raw_offset(4), 5);
+        // Every kept byte boundary comes back where it was.
+        for raw in 0..=b.len() {
+            if b.text.is_char_boundary(raw) {
+                let back = b.raw_offset(b.normalized_offset(raw));
+                assert_eq!(b.normalized_offset(back), b.normalized_offset(raw), "raw {raw}");
+            }
+        }
+        // Without empty lines the offset is its own.
+        let plain = Buffer::from_runs(&[run(RunKind::Text, "abc\ndef")]);
+        for at in 0..=plain.text.len() {
+            assert_eq!(plain.raw_offset(at), at);
+        }
     }
 }

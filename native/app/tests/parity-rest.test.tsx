@@ -279,18 +279,24 @@ describe("columns and languages", () => {
 });
 
 describe("kinds", () => {
-  test("every style field; a built-in kind has no rename and no delete", async () => {
+  test("Prayer settings → Kinds has name and speakers only; the style is in the Library's kind styles", async () => {
     const { app } = await openExamples(open);
     await openPrayer(app, ID);
     await app.press("role:button[Prayer settings]");
     await app.press("text:Kinds");
     await app.press("id:kind:verse");
-    if (!app.shows("Style in the whole Library")) await app.press("text:Verse >> nth=0");
+    expect(app.shows("Style in the whole Library")).toBe(false);
     for (const label of ["Size", "Color", "Align", "Bold", "Italic", "Colored first letter", "Show dot"]) {
-      expect(app.shows(label)).toBe(true);
+      expect(app.shows(label)).toBe(false);
     }
     expect(app.shows("Renaming applies to every prayer and template in the library")).toBe(false);
     expect(app.shows("role:button[Delete]")).toBe(false);
+    await app.press("role:button[Close]");
+    await app.press("role:button[Kind styles]");
+    await app.press("id:style:verse");
+    for (const label of ["Size", "Color", "Align", "Bold", "Italic", "Colored first letter", "Show dot"]) {
+      expect(app.shows(label)).toBe(true);
+    }
   });
 });
 
@@ -346,6 +352,22 @@ describe("find and export", () => {
     expect(short).toContain('data-role="speaker">P');
     expect(short).not.toContain("Priester");
     expect(await write(["Off"])).not.toContain("data-speaker");
+  });
+
+  test("the speaker wording and its example follow the choices", async () => {
+    const { app } = await openExamples(open);
+    await openPrayer(app, ID);
+    await app.press("role:button[Export]");
+    await app.press("id:export-format");
+    await app.press("text:Web page (HTML)");
+    expect(app.shows("text:Speaker written as")).toBe(true);
+    expect(app.shows("text:Between speaker and text")).toBe(true);
+    const example = () => app.texts("id:export-speaker-example").join("");
+    expect(example()).toBe("Priester: Let us pray…");
+    await app.press("role:radio[Short]");
+    expect(example()).toBe("P: Let us pray…");
+    await app.press("role:radio[.]");
+    expect(example()).toBe("P. Let us pray…");
   });
 
   test("a failed export says so and keeps the dialog open", async () => {

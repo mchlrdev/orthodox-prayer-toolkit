@@ -47,7 +47,7 @@ import { Menu, PointMenu, Popover, type MenuEntry } from "../ui/Menu";
 import { PrintPages, type LaidOut, type PagePick, type PagesHandle } from "./PrintPages";
 import { addPrintInsert, choosePicture, DROPPED_EXTENSIONS, insertPlace, readPicture, type Picture } from "./inserts";
 import type { PrintSource } from "./printFeed";
-import { layoutNow, layoutState, pagesHandle, pagesSet, pagesShow, pdfWanted, pickedBlock, pictureNotAdded, printZoom, showInBook, stillOnPages, toggleBook, trimGuides } from "./state";
+import { layoutNow, layoutState, pagesHandle, pagesSet, pagesShow, pdfWanted, pickedBlock, pictureNotAdded, printZoom, showInBook, stillOnPages, trimGuides } from "./state";
 import { Pressable } from "../ui/Pressable";
 
 type Problem = { text: string; onPick?: () => void };
@@ -56,7 +56,7 @@ type Problem = { text: string; onPick?: () => void };
 const named = (c: string) =>
   `“${/\p{M}/u.test(c) ? "◌" : ""}${c}” (U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")})`;
 
-/** The height of the bar above the pages: the surface starts under it. */
+/** The height of the bar above the pages before it is laid out: the surface starts under it. */
 const BAR = 37;
 
 export function PrintView() {
@@ -124,7 +124,17 @@ export function PrintView() {
   const actions = blockActions({ handle: () => pages!, onNoteToggled: () => selection.set(null) });
   /** Caret box of the last selection, for a menu opened from the keyboard. */
   let caret: { blockId: string; rect: Box } | null = null;
+  /** Whether the last selection overlaps an inline note (the menu offers to remove it). */
+  let selectionOverNote = false;
+  /** The note button has the pointer or the focus: its press must not clear the selection. */
+  let overNoteChrome = false;
+  /** The pages have the focus (a blur to the note button keeps its selection for the press). */
+  let textFocused = false;
+  /** The range last shown over the note button: a press acts on it even if the selection is gone. */
+  let noteTarget: (CellRange & { overNote: boolean; room?: number | null }) | null = null;
   const speakerAt = signal<{ blockId: string; x: number; y: number } | null>(null);
+  /** The bar's laid-out height: where the pages start. */
+  const barHeight = signal(BAR);
 
   const setPages = (next: PagesHandle | null) => {
     if (!next) return;
@@ -137,7 +147,7 @@ export function PrintView() {
         const block = actions.blockOf(focusedBlock());
         if (!block || (block.speaker === undefined && !kindAllowsSpeaker(block.kind, prayer()!))) return;
         const at = caret?.blockId === block.id ? caret.rect : null;
-        speakerAt.set({ blockId: block.id, x: at?.x ?? 24, y: at ? at.y + at.height + BAR : 48 });
+        speakerAt.set({ blockId: block.id, x: at?.x ?? 24, y: at ? at.y + at.height + barHeight() : 48 });
       },
       toggleNote: () => {
         const range = next.selection();
@@ -313,13 +323,15 @@ export function PrintView() {
         if (modalCount() > 0) return;
         const rect = caret?.blockId === blockId ? caret.rect : null;
         const range = pages?.selection() ?? null;
+        const own = range && range.blockId === blockId ? range : null;
         context.set({
           blockId,
           inText: true,
-          range: range && range.blockId === blockId ? range : null,
+          range: own,
+          overNote: own !== null && selectionOverNote,
           spelling: null,
           x: rect?.x ?? 24,
-          y: rect ? rect.y + rect.height + BAR : BAR + 24,
+          y: rect ? rect.y + rect.height + barHeight() : barHeight() + 24,
         });
       },
       { when: "always" },
@@ -329,10 +341,11 @@ export function PrintView() {
 
   const onContextMenu = async (at: PagePick) => {
     const range = pages?.selection() ?? null;
+    const overNote = selectionOverNote;
     select(at.blockId);
     const cell = { ...at, column: columns()[at.column] ? variantKey(columns()[at.column]!) : "" };
     const spot = await inHost(at.x, at.y);
-    if (spot) context.set({ ...contextAtOf(cell, range), ...spot });
+    if (spot) context.set({ ...contextAtOf(cell, range, overNote), ...spot });
   };
   const contextEntries = (): MenuEntry[] => {
     const block = actions.blockOf(context()?.blockId);
@@ -350,12 +363,18 @@ export function PrintView() {
     const rect = at?.rect;
     return rect && (rect.y + rect.height <= 0 || rect.y >= pagesHeight()) ? null : at;
   });
+  // What the button acts on: kept while it is shown, so a press still lands
+  // after the text lost its selection to the button's own focus.
+  effect(() => {
+    const at = noteAt();
+    if (at) noteTarget = at;
+  });
   const notePosition = () => {
     const { rect, room } = noteAt()!;
     if (!rect) return { left: 24, bottom: 16 };
     // Above its text; below it where only the bar or the Prayer's title is above.
     const under = Math.min(rect.y, room ?? rect.y) < 36;
-    return { left: Math.max(0, rect.x + rect.width / 2 - 17), top: BAR + rect.y + (under ? rect.height + 4 : -36) };
+    return { left: Math.max(0, rect.x + rect.width / 2 - 17), top: barHeight() + rect.y + (under ? rect.height + 4 : -36) };
   };
 
   // ---- problems ----
@@ -486,7 +505,10 @@ export function PrintView() {
   return (
     <View testID="print-view" ref={(node) => (host = node)} class="min-h-0 flex-1 bg-background">
       {/* Too narrow for one line, the page's controls take a second: none is cut off. */}
-      <View class="shrink-0 flex-row flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-border bg-glass px-4 py-1.5">
+      <View
+        class="shrink-0 flex-row flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-border bg-glass px-4 py-1.5"
+        onLayout={({ bounds }) => barHeight.set(bounds.size.height)}
+      >
         <View class="min-w-0 shrink flex-row items-center gap-1.5">
           <Menu
             width={160}
@@ -552,19 +574,16 @@ export function PrintView() {
               </Each>
             </Popover>
           </If>
-          <IconButton icon="minus" iconSize={14} label="Zoom out" disabled={printZoom() <= 0.5} onPress={() => zoomBy(-0.1)} />
+          <IconButton icon="minus" iconSize={14} label="Zoom out" tip disabled={printZoom() <= 0.5} onPress={() => zoomBy(-0.1)} />
           <Text testID="print-zoom" class="w-9 text-center text-xs text-muted-foreground">{`${Math.round(printZoom() * 100)}%`}</Text>
-          <IconButton icon="plus" iconSize={14} label="Zoom in" disabled={printZoom() >= 2.5} onPress={() => zoomBy(0.1)} />
-          <Button size="compact-sm" variant="subtle" testID="fit-width" disabled={printZoom() === 1} onPress={() => printZoom.set(1)}>
+          <IconButton icon="plus" iconSize={14} label="Zoom in" tip disabled={printZoom() >= 2.5} onPress={() => zoomBy(0.1)} />
+          <Button size="xs" testID="fit-width" disabled={printZoom() === 1} onPress={() => printZoom.set(1)}>
             Fit width
-          </Button>
-          <Button size="compact-sm" testID="print-book" onPress={toggleBook}>
-            Book
           </Button>
           <If
             when={sheet()}
             else={
-              <Button size="compact-sm" testID="export-pdf" loading={saving()} disabled={cannotExport()} onPress={() => void exportPdf()}>
+              <Button size="xs" variant="filled" testID="export-pdf" loading={saving()} disabled={cannotExport()} onPress={() => void exportPdf()}>
                 Export PDF
               </Button>
             }
@@ -581,10 +600,11 @@ export function PrintView() {
                   testID="export-pdf"
                   accessibilityLabel="Export PDF"
                   disabled={cannotExport() || saving()}
-                  class={`h-[26px] flex-row items-center gap-1 rounded-md border px-2 ${cannotExport() || saving() ? "border-transparent bg-disabled" : "border-border bg-card hover:bg-hover"}`}
+                  class={`h-[30px] shrink-0 flex-row items-center justify-center gap-1.5 rounded-lg border border-transparent px-3.5 active:scale-[0.97] ${cannotExport() || saving() ? "bg-disabled" : "bg-primary hover:opacity-90"}`}
+                  style={PRESS}
                 >
-                  <Text class={`text-sm font-semibold ${cannotExport() || saving() ? "text-disabled-foreground" : "text-foreground"}`}>Export PDF</Text>
-                  <Icon name="chevron-down" size={14} class={cannotExport() || saving() ? "tint-disabled-foreground" : "tint-foreground"} />
+                  <Text class={`text-xs font-semibold ${cannotExport() || saving() ? "text-disabled-foreground" : "text-primary-foreground"}`}>Export PDF</Text>
+                  <Icon name="chevron-down" size={14} class={cannotExport() || saving() ? "tint-disabled-foreground" : "tint-primary-foreground"} />
                 </Pressable>
               }
             />
@@ -637,12 +657,25 @@ export function PrintView() {
         onRedoRequest={() => sendCommand("redo")}
         onSelectionChange={(next) => {
           if (next?.rect) caret = { blockId: next.blockId, rect: next.rect };
+          // The pages lost their focus to the note button: the selection stays for the press.
+          if (overNoteChrome && !textFocused && !(next && next.start !== next.end)) {
+            selectionOverNote = false;
+            editorProbe.selection = "";
+            return;
+          }
+          selectionOverNote = next?.overNote === true;
           selection.set(next && next.start !== next.end ? next : null);
           editorProbe.selection = next && next.start !== next.end ? (pages?.selectionText() ?? "") : "";
         }}
         onFocusChange={(cell) => {
           menuKey(cell?.blockId ?? null);
-          if (!cell) return selection.set(null);
+          if (!cell) {
+            textFocused = false;
+            if (!overNoteChrome) selection.set(null);
+            return;
+          }
+          textFocused = true;
+          overNoteChrome = false;
           focusedBlock.set(cell.blockId);
           // Into the text: no insert is picked any more.
           if (untracked(insert)) layoutNow().selectInsert(null);
@@ -669,12 +702,39 @@ export function PrintView() {
         <NoteButton
           style={notePosition()}
           over={noteAt()!.overNote}
-          onMouseEnter={keepNote}
+          onMouseEnter={() => {
+            overNoteChrome = true;
+            keepNote();
+          }}
           onMouseLeave={() => {
-            if (!selection()) dropNoteSoon();
+            overNoteChrome = false;
+            if (!textFocused) selection.set(null);
+            else if (!selection()) dropNoteSoon();
+          }}
+          onFocusIn={() => (overNoteChrome = true)}
+          onFocusOut={() => {
+            overNoteChrome = false;
+            if (!textFocused) selection.set(null);
+          }}
+          onUnmount={() => {
+            overNoteChrome = false;
           }}
           onPress={() => {
-            const range = noteAt()!;
+            const shown = noteAt();
+            // A kept range counts only while it is still the pages' selection.
+            const current = pages?.selection() ?? null;
+            const kept =
+              noteTarget &&
+              current &&
+              current.blockId === noteTarget.blockId &&
+              current.column === noteTarget.column &&
+              current.start === noteTarget.start &&
+              current.end === noteTarget.end
+                ? noteTarget
+                : null;
+            const range = shown ?? kept;
+            overNoteChrome = false;
+            if (!range) return;
             noteHover.set(null);
             actions.toggleNote(range);
           }}

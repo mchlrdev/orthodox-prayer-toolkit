@@ -857,13 +857,14 @@ impl Shell for Surface {
     }
 
     fn note_area(&self, note: &CellRange) -> Option<RectJs> {
-        let area = self
-            .typing
-            .editor
-            .borrow_mut()
-            .rects16(&note.row, note.column, note.start, note.end)
-            .first()
-            .copied();
+        let area = {
+            let mut editor = self.typing.editor.borrow_mut();
+            let (start, end) = editor.laid_out16(&note.row, note.column, note.start, note.end);
+            editor
+                .rects16(&note.row, note.column, start, end)
+                .first()
+                .copied()
+        };
         area.map(|a| self.area(0, a))
     }
 

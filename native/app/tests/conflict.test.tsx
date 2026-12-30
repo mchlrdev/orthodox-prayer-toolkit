@@ -34,13 +34,13 @@ describe("changed outside the app", () => {
     await app.type("label:Book", "x");
     await app.wait(700);
     await app.press("role:button[Close]");
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     if (!app.shows("id:print-pane")) await app.press("role:button[Expand content sidebar]");
     await app.waitFor("id:print-pane");
     await fill(app, "label:Inside", "30");
     await app.wait(700);
-    await app.press("role:button[Pages] >> nth=0");
+    await app.press("role:radio[Text]");
     await app.waitFor("id:prayer-text");
     const theirs = { ...(await prayerOnDisk(dir, ID)), book: "theirs" };
     await writeFile(`${dir}/${ID}.json`, JSON.stringify(theirs));
@@ -50,7 +50,7 @@ describe("changed outside the app", () => {
     );
     await app.waitFor("id:disk-conflict", { timeout: 10_000 });
     // The pages read the layout file: its conflict is known.
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:print-pane");
     await app.wait(700);
     const both = async () => [String(await bookShown(app)), String(app.value("label:Inside"))];

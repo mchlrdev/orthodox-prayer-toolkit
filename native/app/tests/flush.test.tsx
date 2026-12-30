@@ -31,7 +31,7 @@ async function library(app: App, pane?: string): Promise<void> {
 }
 async function pages(app: App): Promise<void> {
   await openPrayer(app, PRAYER);
-  await app.press("role:button[Pages]");
+  await app.press("role:radio[Pages]");
   await app.waitFor("id:page:1");
   await app.press("role:button[Expand content sidebar]");
   await app.waitFor("id:print-pane");

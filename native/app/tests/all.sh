@@ -70,7 +70,7 @@ done
 want() { case " $PARTS " in *" $1 "*) return 0 ;; esac; return 1; }
 
 rm -rf "$L"
-mkdir -p "$L"
+mkdir -p "$L" .nsh/shots .nsh/motion
 
 # Pictures are the window server's only while the display is awake; asleep, menus
 # are also late. Held until this script ends.

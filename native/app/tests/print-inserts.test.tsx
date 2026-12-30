@@ -9,7 +9,7 @@ const PICTURE = `${APP}/assets/icon.png`;
 async function openPages(id = ID, extra: Record<string, string> = {}, pick: () => string | Promise<string> = () => PICTURE) {
   const opened = await openExamples(open, { modules: { "nsh/desktop": { "FileDialog.openFile": pick } } }, extra);
   await openPrayer(opened.app, id);
-  await opened.app.press("role:button[Pages]");
+  await opened.app.press("role:radio[Pages]");
   await opened.app.waitFor("id:page:1");
   await opened.app.press("role:button[Expand content sidebar]");
   await opened.app.waitFor("id:print-pane");

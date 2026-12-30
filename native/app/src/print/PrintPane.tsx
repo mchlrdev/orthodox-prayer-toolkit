@@ -19,9 +19,11 @@ import {
   layoutPathFor,
   kindDisplayLabel,
   kindPropsFor,
+  indexKinds,
   LANGUAGE_SCALE_MAX,
   LANGUAGE_SCALE_MIN,
   PAGE_PROPS,
+  pickerKinds,
   PRINT_PSEUDO_KINDS,
   removeEdition,
   renameEdition,
@@ -46,14 +48,16 @@ import { pick, stillHere } from "../app/store";
 import { Outline } from "../features/Outline";
 import { Button, IconButton } from "../ui/Button";
 import { TextField } from "../ui/Field";
+import { HelpTip } from "../ui/HelpTip";
 import { Icon } from "../ui/Icon";
 import { Menu, Popover, type MenuEntry } from "../ui/Menu";
+import { Tip } from "../ui/Tip";
 import { ConfirmDialog } from "../ui/Modal";
 import { Thumb } from "../ui/Choice";
 import { createGlide } from "../ui/GlideHover";
 import { LinkRow, ListField, NumberField, PaneRow, SmallSwitch, Subject, Swatch, TextInputField, Title } from "./paneFields";
 import { InsertSelection } from "./InsertSelection";
-import { CoverSelection, CoverSettingsRows } from "./CoverFields";
+import { CoverRows, CoverSelection, CoverSettingsRows } from "./CoverFields";
 import { openSection, PropRows, Section, sectionView } from "./PropRows";
 import { layoutNow, layoutState, paneTarget } from "./state";
 import { Pressable } from "../ui/Pressable";
@@ -62,6 +66,11 @@ import { onPeek, typed } from "../recovery/waiting";
 
 /** The highlight of the rows under "Text". */
 const textRows = createGlide();
+
+/** A part of a section ("Margins", "Languages"). */
+const SubHeading = (props: { children: string }) => (
+  <Text class="pb-1 pt-1 text-[11px] font-semibold text-muted-foreground">{props.children}</Text>
+);
 
 function FontRow(props: {
   label: string;
@@ -123,12 +132,21 @@ export function PrintPane() {
     // A cover taken away has no sides to show.
     return at?.type === "cover" && layout().cover?.mode !== undefined ? at.side : null;
   };
-  const selected = () => selection()?.type === "kind" || picked() !== null || side() !== null;
-  const shown = () => (selected() ? tab() : "book");
+  const shown = () => tab();
   const kind = () => {
     const at = selection();
     return at?.type === "kind" ? at.kind : null;
   };
+  /** Every Kind of the Prayer, then the Title, Speaker and Note looks. */
+  const kindChoices = computed(() => {
+    const p = prayer();
+    const ids = [
+      ...pickerKinds({ kinds: p?.kinds }),
+      ...(p ? indexKinds([p]) : []),
+      ...Object.keys(PRINT_PSEUDO_KINDS),
+    ];
+    return [...new Set(ids)];
+  });
 
   const outlineCount = () => {
     const p = prayer();
@@ -142,11 +160,10 @@ export function PrintPane() {
       testID={`print-tab:${value}`}
       accessibilityLabel={label}
       accessibilityState={{ selected: shown() === value }}
-      disabled={value === "selection" && !selected()}
       onPress={() => tab.set(value)}
       class={`h-6 flex-1 items-center justify-center rounded-md ${shown() === value ? "" : "hover:bg-hover"}`}
     >
-      <Text class={`text-xs font-medium ${value === "selection" && !selected() ? "text-disabled-foreground" : "text-foreground"}`}>{label}</Text>
+      <Text class="text-xs font-medium text-foreground">{label}</Text>
     </Pressable>
   );
 
@@ -323,7 +340,11 @@ export function PrintPane() {
           entries={editionEntries()}
           onOpenChange={(open) => open && void loadSources()}
           trigger={
-            <Pressable accessibilityLabel="Edition menu" class="size-[22px] items-center justify-center rounded-lg hover:bg-hover">
+            <Pressable
+              accessibilityLabel="Edition menu"
+              tooltip={<Tip>Edition menu</Tip>}
+              class="size-[22px] items-center justify-center rounded-lg hover:bg-hover"
+            >
               <Icon name="dots" size={14} />
             </Pressable>
           }
@@ -337,7 +358,10 @@ export function PrintPane() {
     equals: (a, b) => a.join() === b.join(),
   });
   const pageDefs = computed(
-    () => PAGE_PROPS.filter((d) => d.group !== "Columns" || columns().length > 1) as unknown as PrintPropDef<never, never>[],
+    () =>
+      PAGE_PROPS.filter(
+        (d) => columns().length > 1 || (d.key !== "columnGap" && d.key !== "columnSplit"),
+      ) as unknown as PrintPropDef<never, never>[],
     { equals: (a, b) => a.length === b.length },
   );
   const setPage = (key: string, value: PrintValue | undefined) =>
@@ -370,17 +394,27 @@ export function PrintPane() {
               onChange={(name) => name.trim() !== "" && change({ ...color(), name: name.trim().slice(0, 60) })}
             />
           </View>
-          <Text class="text-xs text-muted-foreground">Own ink</Text>
+          <View class="flex-row items-center gap-0.5">
+            <Text class="text-xs text-muted-foreground">Own ink</Text>
+            <HelpTip text="Printed in a separate ink, not mixed from cyan, magenta, yellow and black" />
+          </View>
           <SmallSwitch label={`${color().name} own ink`} checked={color().spot} onChange={(spot) => change({ ...color(), spot })} />
           <If
             when={!builtIn()}
             else={
               <If when={own()} else={<View class="size-[22px]" />}>
-                <IconButton icon="arrow-back-up" iconSize={14} size={22} label={`Reset ${color().name}`} onPress={() => change(null)} />
+                <IconButton
+                  icon="arrow-back-up"
+                  iconSize={14}
+                  size={22}
+                  label={`Reset ${color().name}`}
+                  tip="Reset"
+                  onPress={() => change(null)}
+                />
               </If>
             }
           >
-            <IconButton icon="trash" iconSize={14} size={22} label={`Remove ${color().name}`} onPress={() => change(null)} />
+            <IconButton icon="trash" iconSize={14} size={22} label={`Remove ${color().name}`} tip="Remove" onPress={() => change(null)} />
           </If>
         </View>
         <View class="flex-row gap-1 pl-5">
@@ -409,35 +443,52 @@ export function PrintPane() {
   function BookTab() {
     return (
       <View>
-        <EditionSubject />
-        <PropRows
-          defs={pageDefs()}
-          values={print().page as unknown as Record<string, PrintValue>}
-          own={layout().page as Record<string, unknown> | undefined}
-          colors={print().colors}
-          onChange={setPage}
-        />
-        <PropRows
-          defs={TEXT_PROPS as unknown as PrintPropDef<never, never>[]}
-          values={print().text as unknown as Record<string, PrintValue>}
-          own={layout().text as Record<string, unknown> | undefined}
-          colors={print().colors}
-          onChange={(key, value) => update((l) => setLayoutValue(l, "text", key as never, value as never))}
-          after={{
-            Text: () => (
-              <View>
-                {Object.keys(PRINT_PSEUDO_KINDS).map((id) => (
-                  <LinkRow
-                    glide={textRows}
-                    label={kindLabel(id)}
-                    onPress={() => layoutNow().select({ type: "kind", kind: id }, true)}
-                  />
-                ))}
-              </View>
-            ),
-          }}
-        />
-        <Section title="Languages">
+        <Section title="Edition">
+          <EditionSubject />
+        </Section>
+        <Section title="Page">
+          <PropRows
+            flat
+            defs={pageDefs()}
+            groups={["Page"]}
+            values={print().page as unknown as Record<string, PrintValue>}
+            own={layout().page as Record<string, unknown> | undefined}
+            colors={print().colors}
+            onChange={setPage}
+          />
+          <SubHeading>Margins</SubHeading>
+          <PropRows
+            flat
+            defs={pageDefs()}
+            groups={["Margins"]}
+            values={print().page as unknown as Record<string, PrintValue>}
+            own={layout().page as Record<string, unknown> | undefined}
+            colors={print().colors}
+            onChange={setPage}
+          />
+          <If when={columns().length > 1}>
+            <SubHeading>Columns</SubHeading>
+            <PropRows
+              flat
+              defs={pageDefs()}
+              groups={["Columns"]}
+              values={print().page as unknown as Record<string, PrintValue>}
+              own={layout().page as Record<string, unknown> | undefined}
+              colors={print().colors}
+              onChange={setPage}
+            />
+          </If>
+        </Section>
+        <Section title="Text">
+          <PropRows
+            flat
+            defs={TEXT_PROPS as unknown as PrintPropDef<never, never>[]}
+            values={print().text as unknown as Record<string, PrintValue>}
+            own={layout().text as Record<string, unknown> | undefined}
+            colors={print().colors}
+            onChange={(key, value) => update((l) => setLayoutValue(l, "text", key as never, value as never))}
+          />
+          <SubHeading>Languages</SubHeading>
           <Each of={languages()} key={(l) => l}>
             {(lang) => {
               const own = () => layout().languages?.[lang()];
@@ -469,6 +520,15 @@ export function PrintPane() {
               );
             }}
           </Each>
+          <View>
+            {Object.keys(PRINT_PSEUDO_KINDS).map((id) => (
+              <LinkRow
+                glide={textRows}
+                label={kindLabel(id)}
+                onPress={() => layoutNow().select({ type: "kind", kind: id }, true)}
+              />
+            ))}
+          </View>
         </Section>
         <Section title="Colors">
           <Each of={Object.keys(print().colors)} key={(id) => id}>
@@ -493,9 +553,72 @@ export function PrintPane() {
             </Button>
           </View>
         </Section>
+        <PropRows
+          defs={pageDefs()}
+          groups={["Header & page numbers"]}
+          values={print().page as unknown as Record<string, PrintValue>}
+          own={layout().page as Record<string, unknown> | undefined}
+          colors={print().colors}
+          onChange={setPage}
+        />
+        <PropRows
+          defs={pageDefs()}
+          groups={["Title, contents & page count"]}
+          values={print().page as unknown as Record<string, PrintValue>}
+          own={layout().page as Record<string, unknown> | undefined}
+          colors={print().colors}
+          onChange={setPage}
+        />
         <Section title="Cover">
           <CoverSettingsRows />
         </Section>
+        <Section title="Print shop">
+          <PropRows
+            flat
+            defs={pageDefs()}
+            groups={["Print shop"]}
+            values={print().page as unknown as Record<string, PrintValue>}
+            own={layout().page as Record<string, unknown> | undefined}
+            colors={print().colors}
+            onChange={setPage}
+          />
+          <CoverRows groups={["Print shop"]} />
+        </Section>
+      </View>
+    );
+  }
+
+  // ---- Selection: any Kind ----
+  function SelectionTab() {
+    return (
+      <View testID="selection-tab">
+        <If when={side()}>
+          <Pressable
+            testID="selection-back"
+            accessibilityLabel="Back to Book"
+            onPress={() => {
+              layoutNow().select(null);
+              tab.set("book");
+            }}
+            class="self-start flex-row items-center gap-0.5 rounded-md px-1 py-0.5 hover:bg-hover"
+          >
+            <Icon name="chevron-left" size={12} class="tint-muted-foreground" />
+            <Text class="text-xs font-medium text-muted-foreground">Book</Text>
+          </Pressable>
+        </If>
+        <View class="pb-2 pt-1">
+          <ListField
+            label="Kind"
+            testID="selection-kind"
+            value={kind()}
+            placeholder="Choose a Kind"
+            options={kindChoices().map((id) => ({ value: id, label: kindLabel(id) }))}
+            onChange={(id) => layoutNow().select({ type: "kind", kind: id }, true)}
+          />
+        </View>
+        <If when={picked()} else={<If when={side()} else={<If when={kind() !== null}><KindSelection /></If>}><CoverSelection side={side()!} /></If>}>
+          <InsertSelection insert={picked()!} />
+        </If>
       </View>
     );
   }
@@ -506,7 +629,10 @@ export function PrintPane() {
   effect(() => {
     const target = paneTarget();
     if (!target) return;
-    untracked(() => openSection(target.section));
+    untracked(() => {
+      tab.set("book");
+      openSection(target.section);
+    });
     // Once the Book tab is laid out.
     setTimeout(async () => {
       paneTarget.set(null);
@@ -542,12 +668,11 @@ export function PrintPane() {
           </View>
         </View>
       </View>
-      <Scroll class="min-h-0 flex-1" contentClass="px-0.5 pb-4" ref={(node) => (scroll = node)}>
+      {/* Room on the right for the scrollbar, so it does not cover the fields. */}
+      <Scroll class="min-h-0 flex-1" contentClass="pb-4 pl-0.5 pr-3" ref={(node) => (scroll = node)}>
         <View ref={(node) => (content = node)}>
           <If when={shown() === "selection"} else={<BookTab />}>
-            <If when={picked()} else={<If when={side()} else={<KindSelection />}><CoverSelection side={side()!} /></If>}>
-              <InsertSelection insert={picked()!} />
-            </If>
+            <SelectionTab />
           </If>
         </View>
       </Scroll>

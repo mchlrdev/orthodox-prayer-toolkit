@@ -19,7 +19,7 @@ async function openPages(saved: string[] = []) {
     },
   });
   await openPrayer(opened.app, ID);
-  await opened.app.press("role:button[Pages]");
+  await opened.app.press("role:radio[Pages]");
   await opened.app.waitFor("id:page:1");
   await opened.app.press("role:button[Expand content sidebar]");
   await opened.app.waitFor("id:print-pane");
@@ -86,6 +86,20 @@ describe("cover", () => {
     await app.wait(300);
     await choose(app, "none");
     expect(app.shows("id:cover-sheet")).toBe(false);
+  });
+
+  test("Book → Cover offers the sides as shortcuts, and one opened has a way back", async () => {
+    const { app } = await openPages();
+    await choose(app, "separate");
+    expect(paneText(app)).toContain("Edit on cover");
+    await app.press("id:edit-cover:front");
+    await app.wait(400);
+    expect(app.shows("id:cover-selection")).toBe(true);
+    expect(paneText(app)).toContain("Front cover");
+    await app.press("id:selection-back");
+    await app.wait(300);
+    expect(app.shows("id:cover-selection")).toBe(false);
+    expect(paneText(app)).toContain("Edit on cover");
   });
 
   test("the first and last page: the book grows and those pages are its sides", async () => {

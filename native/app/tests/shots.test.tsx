@@ -346,7 +346,7 @@ for (const theme of ["light", "dark"] as const) {
 for (const theme of ["light", "dark"] as const) {
   picture(`print view ${theme}`, async () => {
     const app = await inPrayer(theme, 2);
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     await app.wait(800);
     await shot(app, theme, "18-print-view");
@@ -378,7 +378,7 @@ for (const theme of ["light", "dark"] as const) {
     const app = await start(theme, `n-${theme}`);
     await openLibrary(app);
     await openPrayer(app);
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     if (!app.shows("id:print-pane")) await app.press("role:button[Expand content sidebar]");
     await app.waitFor("id:print-pane");
@@ -392,7 +392,7 @@ for (const theme of ["light", "dark"] as const) {
     await app.wait(800);
     await shot(app, theme, "damaged-layout-conflict");
     await app.press("id:save-mine");
-    await app.press("role:button[Pages] >> nth=0");
+    await app.press("role:radio[Text]");
     await app.waitFor("id:prayer-text");
     // An edit of one's own: without a history a change from outside is no step.
     await app.press("role:button[Prayer settings]");
@@ -431,7 +431,7 @@ async function onCopy(theme: Theme, extra: Record<string, string> = {}, settings
 }
 
 async function toPages(app: App) {
-  await app.press("role:button[Pages]");
+  await app.press("role:radio[Pages]");
   await app.waitFor("id:page:1");
   if (!app.shows("id:print-pane")) await app.press("role:button[Expand content sidebar]");
   await app.waitFor("id:print-pane");
@@ -482,7 +482,7 @@ for (const theme of ["light", "dark"] as const) {
         await app.wait(700);
         await writeFile(`${dir}/${ID}.layout.json`, layout);
         if (text) {
-          await app.press("role:button[Pages] >> nth=0");
+          await app.press("role:radio[Text]");
           await app.waitFor("id:prayer-text");
           await ownBook(app);
           const file = `${dir}/${ID}.json`;

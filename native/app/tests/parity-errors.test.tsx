@@ -78,7 +78,7 @@ describe("what cannot be written", () => {
   locked("a save names both the Prayer and the layout that were not written", async () => {
     const { app, dir } = await openLocked("layout");
     await openPrayer(app, "ostergebete");
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     await app.press("role:button[Expand content sidebar]");
     await app.waitFor("id:print-pane");

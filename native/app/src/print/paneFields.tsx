@@ -6,6 +6,7 @@ import { effect, signal, Text, untracked, View, type JSX } from "nsh";
 import { Input, Select as BaseSelect, Switch as BaseSwitch, type SelectEntry } from "nsh/base";
 import type { PrintColor, PrintPropDef, PrintValue } from "@orthodox-prayer-toolkit/core";
 import { IconButton } from "../ui/Button";
+import { HelpTip } from "../ui/HelpTip";
 import { Icon } from "../ui/Icon";
 import { Segmented, SwitchTrack } from "../ui/Choice";
 import { GlideFill, type Glide } from "../ui/GlideHover";
@@ -31,14 +32,26 @@ export function PaneRow(props: {
   label: string;
   set: boolean;
   onReset?: () => void;
+  help?: string;
   children: JSX.Element;
 }) {
   return (
     <View class="min-h-9 flex-row items-center gap-2">
-      <View class="flex-row items-center gap-0.5 w-24">
-        <Text class="line-clamp-2 shrink text-[13px] leading-4 text-muted-foreground">{props.label}</Text>
+      {/* One line always: beside the reset arrow a long label is cut short, not wrapped. */}
+      <View class="flex-row items-center gap-0.5 w-[104px]">
+        <Text class="line-clamp-1 min-w-0 shrink text-[13px] leading-4 text-muted-foreground">{props.label}</Text>
+        <If when={props.help}>
+          <HelpTip text={props.help!} />
+        </If>
         <If when={props.set && props.onReset}>
-          <IconButton icon="arrow-back-up" iconSize={12} size={18} label={`Reset ${props.label}`} onPress={() => props.onReset!()} />
+          <IconButton
+            icon="arrow-back-up"
+            iconSize={12}
+            size={18}
+            label={`Reset ${props.label}`}
+            tip="Reset"
+            onPress={() => props.onReset!()}
+          />
         </If>
       </View>
       <View class="min-w-0 flex-1">{props.children}</View>

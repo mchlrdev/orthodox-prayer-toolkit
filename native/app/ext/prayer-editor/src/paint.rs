@@ -8,10 +8,58 @@ use nsh_core::canvas::{
 };
 use nsh_core::geometry::px;
 use nsh_core::{Color, FontVariant};
-use prayer_typeset::{Dir, Piece};
+use prayer_typeset::{Dir, FontFace, Piece};
 
 use crate::buffer::is_blank;
 use crate::model::{Area, Editor};
+
+/// The speaker chip's letter size.
+const CHIP_FONT_SIZE: f32 = 11.0;
+
+/// The canvas's default UI font (`family: None`) as the font store names it;
+/// none where the store cannot name it (the chip then keeps the canvas's own
+/// centring).
+#[cfg(target_os = "macos")]
+const UI_FAMILY: Option<&str> = Some("System Font");
+#[cfg(target_os = "windows")]
+const UI_FAMILY: Option<&str> = Some("Segoe UI");
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+const UI_FAMILY: Option<&str> = None;
+
+/// Where a chip's label is drawn so that its ink, not its advance box, is
+/// centred on `centre`: the pen's x and the baseline, in the row's
+/// coordinates. None when the font or a glyph is missing.
+fn label_at(editor: &Editor, label: &str, size: f32, centre: (f32, f32)) -> Option<(f32, f32)> {
+    let fonts = editor.doc.fonts();
+    let id = fonts.query(UI_FAMILY?, 600, false)?;
+    ink_at(&fonts.face(id), label, size, centre)
+}
+
+/// [`label_at`] in `face`: the glyphs' ink box, centred on `centre`.
+fn ink_at(face: &FontFace, label: &str, size: f32, centre: (f32, f32)) -> Option<(f32, f32)> {
+    let scale = size / face.units_per_em;
+    let (mut pen, mut left, mut right) = (0.0f32, f32::MAX, f32::MIN);
+    let (mut bottom, mut top) = (f32::MAX, f32::MIN);
+    let mut inked = false;
+    for ch in label.chars() {
+        let glyph = face.face.glyph_index(ch)?;
+        if let Some(b) = face.face.glyph_bounding_box(glyph) {
+            left = left.min(pen + f32::from(b.x_min) * scale);
+            right = right.max(pen + f32::from(b.x_max) * scale);
+            bottom = bottom.min(f32::from(b.y_min) * scale);
+            top = top.max(f32::from(b.y_max) * scale);
+            inked = true;
+        }
+        pen += f32::from(face.face.glyph_hor_advance(glyph)?) * scale;
+    }
+    if !inked {
+        return None;
+    }
+    Some((
+        centre.0 - (left + right) / 2.0,
+        centre.1 + (bottom + top) / 2.0,
+    ))
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Palette {
@@ -321,21 +369,28 @@ pub fn row(editor: &mut Editor, row: &str, top: f32, palette: &Palette) -> Vec<C
         ink.op(CanvasOp::Fill(None, FillRule::NonZero));
         ink.fill(palette.accent);
         ink.font(CanvasFont {
-            size: px(11.0),
+            size: px(CHIP_FONT_SIZE),
             weight: 600,
             italic: false,
             family: None,
             variant: FontVariant::default(),
         });
-        ink.op(CanvasOp::TextAlign(CanvasTextAlign::Center));
-        ink.op(CanvasOp::TextBaseline(CanvasTextBaseline::Middle));
-        ink.text(
-            &Arc::from(chip.label.as_str()),
-            a.x + a.width / 2.0,
-            a.y - top + a.height / 2.0,
-        );
-        ink.op(CanvasOp::TextAlign(CanvasTextAlign::Start));
-        ink.op(CanvasOp::TextBaseline(CanvasTextBaseline::Alphabetic));
+        let centre = (a.x + a.width / 2.0, a.y - top + a.height / 2.0);
+        let label: Arc<str> = Arc::from(chip.label.as_str());
+        match label_at(editor, &chip.label, CHIP_FONT_SIZE, centre) {
+            Some((x, baseline)) => {
+                ink.op(CanvasOp::TextAlign(CanvasTextAlign::Start));
+                ink.op(CanvasOp::TextBaseline(CanvasTextBaseline::Alphabetic));
+                ink.text(&label, x, baseline);
+            }
+            None => {
+                ink.op(CanvasOp::TextAlign(CanvasTextAlign::Center));
+                ink.op(CanvasOp::TextBaseline(CanvasTextBaseline::Middle));
+                ink.text(&label, centre.0, centre.1);
+                ink.op(CanvasOp::TextAlign(CanvasTextAlign::Start));
+                ink.op(CanvasOp::TextBaseline(CanvasTextBaseline::Alphabetic));
+            }
+        }
     }
     ink.ops
 }
@@ -359,4 +414,34 @@ fn wave(ink: &mut Ink, from: f32, to: f32, y: f32) {
         up = !up;
     }
     ink.op(CanvasOp::Stroke(None));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use prayer_typeset::FontStore;
+
+
+    #[test]
+    fn a_chip_label_is_centred_by_its_ink() {
+        let mut store = FontStore::new();
+        store.add_font(include_bytes!("../fonts/SourceSerif4-Semibold.ttf"));
+        let fonts = Arc::new(store);
+        let id = fonts.query("Source Serif 4", 600, false).expect("the face");
+        let face = fonts.face(id);
+        let (x, baseline) = ink_at(&face, "B", CHIP_FONT_SIZE, (100.0, 50.0)).expect("an ink box");
+        let scale = CHIP_FONT_SIZE / face.units_per_em;
+        let glyph = face.face.glyph_index('B').unwrap();
+        let b = face.face.glyph_bounding_box(glyph).unwrap();
+        let (left, right) = (
+            x + f32::from(b.x_min) * scale,
+            x + f32::from(b.x_max) * scale,
+        );
+        let (top, bottom) = (
+            baseline - f32::from(b.y_max) * scale,
+            baseline - f32::from(b.y_min) * scale,
+        );
+        assert!(((left + right) / 2.0 - 100.0).abs() < 0.001, "{left} {right}");
+        assert!(((top + bottom) / 2.0 - 50.0).abs() < 0.001, "{top} {bottom}");
+    }
 }

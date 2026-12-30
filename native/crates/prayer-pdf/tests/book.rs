@@ -82,6 +82,47 @@ fn words(book: &mut Book, page: usize) -> String {
 }
 
 #[test]
+fn the_running_head_stands_from_the_second_page_and_follows_the_switch() {
+    let mut input = input();
+    // Title page and contents off: the Prayer starts on page 1 and runs over two.
+    input.settings.title_page = false;
+    input.settings.contents = false;
+    input.settings.pad_to = "none".into();
+    // The head is the Prayer's title; the title row keeps its own words.
+    input.title = "Kopfzeile".into();
+    let title = input.rows[0].clone();
+    let first = input
+        .rows
+        .iter()
+        .find(|r| r.heading.is_none() && r.image.is_none())
+        .expect("a body row")
+        .clone();
+    let mut second = first.clone();
+    second.row.id = "second".into();
+    second.row.break_before = prayer_typeset::BreakBefore::Page;
+    input.rows = vec![title, first, second];
+
+    let head = |book: &mut Book, page: usize| words(book, page).contains("Kopfzeile");
+    let (mut book, set) = book(&input);
+    set.expect("laid out");
+    assert_eq!(book.page_count(), 2);
+    // Not on the page the Prayer begins on.
+    assert!(!head(&mut book, 0));
+    assert!(head(&mut book, 1));
+
+    // Off at run time: gone on the same pages; on again: back.
+    let mut off = input.clone();
+    off.settings.running_head = false;
+    book.set(off).expect("laid out");
+    assert_eq!(book.page_count(), 2);
+    assert!(!head(&mut book, 0));
+    assert!(!head(&mut book, 1));
+    book.set(input).expect("laid out");
+    assert!(!head(&mut book, 0));
+    assert!(head(&mut book, 1));
+}
+
+#[test]
 fn too_little_room_sets_no_book() {
     for change in [
         |i: &mut PrintInput| i.page.margin_inside = i.page.width,

@@ -14,7 +14,7 @@ async function openPages(files: Record<string, string>) {
     modules: { "nsh/desktop": { "FileDialog.openFile": () => chosen.picked, "FileDialog.saveFile": () => chosen.target } },
   });
   await openPrayer(app, "ostergebete");
-  await app.press("role:button[Pages]");
+  await app.press("role:radio[Pages]");
   await app.waitFor("id:page:1");
   await app.press("role:button[Expand content sidebar]");
   await app.waitFor("id:print-pane");

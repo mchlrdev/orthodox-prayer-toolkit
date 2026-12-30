@@ -33,7 +33,7 @@ describe("keyboard", () => {
   test("Shift+F10 on the pages opens the Block's menu", async () => {
     const { app } = await openExamples(open);
     await openPrayer(app, ID);
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     const block = frames(app).filter((f) => f.id.startsWith("block:") && !f.id.includes("@title"))[0]!;
     await app.press(`id:${block.id}`);

@@ -44,6 +44,8 @@ export type PrintPropDef<T, Ctx> = PrintPropType & {
   fallback: (ctx: Ctx, soFar: Partial<T>) => PrintValue;
   /** Shown in the pane only when this holds (e.g. size fields for a custom format). */
   when?: (values: T) => boolean;
+  /** A sentence of explanation, behind a quiet "?" beside the label. */
+  help?: string;
 };
 
 // ── Page ────────────────────────────────────────────────────────────────
@@ -126,20 +128,22 @@ export const PAGE_PROPS: readonly PrintPropDef<PageSettings, null>[] = [
   {
     key: "bleed",
     label: "Bleed",
-    group: "Page",
+    group: "Print shop",
     type: "number",
     unit: "mm",
     min: 0,
     max: 10,
     step: 0.5,
     fallback: () => 3,
+    help: "Extra image and colour beyond the trim edge, cut off after printing",
   },
   {
     key: "cropMarks",
     label: "Crop marks",
-    group: "Page",
+    group: "Print shop",
     type: "bool",
     fallback: () => false,
+    help: "Marks at the corners showing where to trim",
   },
   { key: "marginInside", label: "Inside", group: "Margins", type: "number", unit: "mm", min: 5, max: 60, step: 1, fallback: () => 18 },
   { key: "marginOutside", label: "Outside", group: "Margins", type: "number", unit: "mm", min: 5, max: 60, step: 1, fallback: () => 14 },
@@ -148,7 +152,7 @@ export const PAGE_PROPS: readonly PrintPropDef<PageSettings, null>[] = [
   { key: "columnGap", label: "Column gap", group: "Columns", type: "number", unit: "mm", min: 2, max: 20, step: 0.5, fallback: () => 6 },
   {
     key: "columnSplit",
-    label: "First column width",
+    label: "First column",
     group: "Columns",
     type: "number",
     unit: "%",
@@ -157,11 +161,18 @@ export const PAGE_PROPS: readonly PrintPropDef<PageSettings, null>[] = [
     step: 1,
     fallback: () => 50,
   },
-  { key: "runningHead", label: "Page header", group: "Pages", type: "bool", fallback: () => true },
+  {
+    key: "runningHead",
+    label: "Header",
+    group: "Header & page numbers",
+    type: "bool",
+    fallback: () => true,
+    help: "The prayer's title at the top of every page after its first",
+  },
   {
     key: "folio",
     label: "Page number",
-    group: "Pages",
+    group: "Header & page numbers",
     type: "enum",
     options: [
       { value: "outside", label: "Outside" },
@@ -170,12 +181,12 @@ export const PAGE_PROPS: readonly PrintPropDef<PageSettings, null>[] = [
     ],
     fallback: () => "outside",
   },
-  { key: "titlePage", label: "Title page", group: "Pages", type: "bool", fallback: () => false },
-  { key: "contents", label: "Contents page", group: "Pages", type: "bool", fallback: () => false },
+  { key: "titlePage", label: "Title page", group: "Title, contents & page count", type: "bool", fallback: () => false },
+  { key: "contents", label: "Contents page", group: "Title, contents & page count", type: "bool", fallback: () => false },
   {
     key: "contentsTitle",
     label: "Contents title",
-    group: "Pages",
+    group: "Title, contents & page count",
     type: "text",
     maxLength: 80,
     fallback: () => "Contents",
@@ -184,7 +195,7 @@ export const PAGE_PROPS: readonly PrintPropDef<PageSettings, null>[] = [
   {
     key: "padTo",
     label: "Page count",
-    group: "Pages",
+    group: "Title, contents & page count",
     type: "enum",
     options: [
       { value: "none", label: "Any" },
@@ -194,6 +205,7 @@ export const PAGE_PROPS: readonly PrintPropDef<PageSettings, null>[] = [
       { value: "32", label: "Multiple of 32" },
     ],
     fallback: () => "none",
+    help: "Adds blank pages at the end up to a multiple of this",
   },
 ];
 
@@ -224,7 +236,14 @@ export const TEXT_PROPS: readonly PrintPropDef<TextSettings, null>[] = [
     // About three quarters of a line: Blocks stand apart at a glance.
     fallback: (_, s) => Math.round((s.size ?? 10.5) * 0.9 * 10) / 10,
   },
-  { key: "hyphenate", label: "Hyphenation", group: "Text", type: "bool", fallback: () => true },
+  {
+    key: "hyphenate",
+    label: "Hyphenate",
+    group: "Text",
+    type: "bool",
+    fallback: () => true,
+    help: "Breaks long words at the end of a line with a hyphen",
+  },
 ];
 
 // ── Kinds ───────────────────────────────────────────────────────────────
@@ -397,12 +416,19 @@ export const KIND_PROPS: readonly (PrintPropDef<KindPrintSettings, KindPrintCont
           ? c.style.textAlign
           : "start",
   },
-  { key: "hyphenate", label: "Hyphenation", group: "Paragraph", type: "bool", fallback: (c) => c.text.hyphenate },
+  {
+    key: "hyphenate",
+    label: "Hyphenate",
+    group: "Paragraph",
+    type: "bool",
+    fallback: (c) => c.text.hyphenate,
+    help: "Breaks long words at the end of a line with a hyphen",
+  },
   { key: "firstIndent", label: "First line indent", group: "Paragraph", type: "number", unit: "em", min: 0, max: 5, step: 0.1, fallback: () => 0 },
   { key: "indent", label: "Indent", group: "Paragraph", type: "number", unit: "mm", min: 0, max: 40, step: 0.5, fallback: () => 0 },
   {
     key: "initial",
-    label: "Colored first letter",
+    label: "Colored initial",
     group: "Paragraph",
     type: "bool",
     fallback: (c) => c.style.initialCap === "true",

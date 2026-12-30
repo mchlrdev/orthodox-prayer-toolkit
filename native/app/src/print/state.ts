@@ -112,14 +112,6 @@ export function showInBook(section: string): void {
   paneTarget.set({ section });
 }
 
-/** The print pane on the whole book, opening or closing its sidebar. */
-export function toggleBook(): void {
-  const open = !untracked(sidebars).contentCollapsed;
-  pickedBlock.set(null);
-  layoutNow().select(null);
-  sidebars.set({ ...untracked(sidebars), contentCollapsed: open });
-}
-
 /** Text and pages, keeping the place. */
 export function togglePrintView(): void {
   if (process.env.PRAYER_EDITOR_TIMING) console.log(`TIMING toggle t ${Date.now()}`);

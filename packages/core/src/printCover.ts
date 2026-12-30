@@ -206,11 +206,12 @@ export const COVER_PROPS: readonly PrintPropDef<CoverSettings, CoverContext>[] =
   },
   {
     key: "cropMarks",
-    label: "Crop marks",
-    group: "Print",
+    label: "Cover marks",
+    group: "Print shop",
     type: "bool",
     fallback: () => true,
     when: separate,
+    help: "Marks at the corners of the cover sheet showing where to trim",
   },
 ];
 

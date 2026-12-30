@@ -12,6 +12,7 @@ import {
   kindDisplayLabel,
   parseHtmlAttributes,
   resolveLibraryStylePrefixStem,
+  resolveSpeakerLabel,
   tagMapFromStyles,
   type ParallelSpeakerExportOptions,
   type Prayer,
@@ -47,6 +48,7 @@ import { Label, TextField } from "../../ui/Field";
 import { Modal } from "../../ui/Modal";
 import { Disclosure } from "../../ui/Disclosure";
 import { Select } from "../../ui/Select";
+import { HelpTip } from "../../ui/HelpTip";
 import { Icon } from "../../ui/Icon";
 import { painted } from "../../platform/readers";
 import { exportPages } from "../../print/state";
@@ -207,6 +209,18 @@ export function ExportDialog() {
     form().separator === "custom"
       ? form().customSeparator
       : separatorFromPreset(form().separator as Exclude<SeparatorPreset, "custom">);
+  /** A speaker the Prayer really uses, for the example line. */
+  const exampleSpeaker = () => prayer()?.structure.find((b) => typeof b.speaker === "string" && b.speaker.length > 0)?.speaker;
+  const example = () => {
+    const p = prayer();
+    if (!p) return "";
+    const key = parallel() ? form().left : form().variant;
+    const ref =
+      parseVariantKey(key) ??
+      (p.variants[0] ? { lang: p.variants[0].lang, variant: p.variants[0].variant } : { lang: "en", variant: "" });
+    const label = resolveSpeakerLabel(p, ref, exampleSpeaker() ?? "priest", form().speakerForm);
+    return `${label}${separator().trimEnd()} Let us pray…`;
+  };
 
   const persist = () => {
     const s = session();
@@ -511,10 +525,16 @@ export function ExportDialog() {
             </If>
             {/* Off: there is no speaker to label or set apart. */}
             <If when={(parallel() ? form().parallelPlacement : form().placement) !== "off"}>
-              <View class="gap-px">
-                <Label>Label</Label>
+              <View class="gap-1">
+                <View class="flex-row items-center gap-1.5">
+                  <Label>Speaker written as</Label>
+                  <HelpTip
+                    testID="export-speaker-form-help"
+                    text="Whether the speaker is shown by full name or a short form."
+                  />
+                </View>
                 <Segmented
-                  name="Label"
+                  name="Speaker written as"
                   size="xs"
                   value={form().speakerForm}
                   onChange={(speakerForm) => set({ speakerForm })}
@@ -524,10 +544,16 @@ export function ExportDialog() {
                   ]}
                 />
               </View>
-              <View class="gap-px">
-                <Label>Separator</Label>
+              <View class="gap-1">
+                <View class="flex-row items-center gap-1.5">
+                  <Label>Between speaker and text</Label>
+                  <HelpTip
+                    testID="export-separator-help"
+                    text="The punctuation between the speaker and the text that follows."
+                  />
+                </View>
                 <Segmented
-                  name="Separator"
+                  name="Between speaker and text"
                   size="xs"
                   value={form().separator}
                   onChange={(value) => set({ separator: value })}
@@ -548,6 +574,9 @@ export function ExportDialog() {
                   />
                 </If>
               </View>
+              <Text testID="export-speaker-example" class="text-xs text-muted-foreground">
+                {example()}
+              </Text>
             </If>
           </View>
         </If>

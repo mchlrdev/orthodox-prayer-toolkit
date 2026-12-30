@@ -91,7 +91,7 @@ export const LANGUAGE_SCALE_MAX = 2;
 
 export const DEFAULT_PRINT_COLORS: Record<"base" | "accent", PrintColor> = {
   base: { name: "Black", cmyk: [0, 0, 0, 100], spot: false },
-  accent: { name: "Rubric Red", cmyk: [0, 100, 100, 10], spot: true },
+  accent: { name: "Accent", cmyk: [0, 100, 100, 10], spot: false },
 };
 
 // ── Files ───────────────────────────────────────────────────────────────

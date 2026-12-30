@@ -1,7 +1,6 @@
 /** Prayer settings → Kinds (PrayerKindsPanel.tsx), also over the Import preview. */
 import { computed, signal, Text, untracked, View } from "nsh";
 import {
-  FALLBACK_KIND_STYLE,
   isKindPreset,
   kindDisplayLabel,
   pickerKinds,
@@ -18,7 +17,6 @@ import { Icon } from "../../ui/Icon";
 import { Menu } from "../../ui/Menu";
 import { Pressable } from "../../ui/Pressable";
 import { pick, session } from "../../app/store";
-import { KindStyleFields } from "./KindStyle";
 import { AddKind } from "./AddKind";
 import { KindRenameConfirm } from "./KindRenameConfirm";
 import { onFlushEdits } from "../../app/flush";
@@ -47,8 +45,6 @@ export function Kinds(props: { prayer: Prayer; target?: KindTarget }) {
   const target = untracked(() => props.target ?? openPrayerKinds);
   const libraryKinds = pick((s) => s.libraryKinds);
   const templates = pick((s) => s.templates);
-  const resolved = pick((s) => s.resolvedStyles);
-  const libraryOpen = pick((s) => Boolean(s.library));
   const kinds = computed(() => pickerKinds(props.prayer));
   const open = signal<string | null>(null);
   const rename = signal("");
@@ -165,13 +161,6 @@ export function Kinds(props: { prayer: Prayer; target?: KindTarget }) {
                     }
                   >
                     <Text class="text-xs text-muted-foreground">{kindSpeakerNote(kind())}</Text>
-                  </If>
-                  <If when={libraryOpen()}>
-                    <Text class="mt-1 text-xs font-semibold text-foreground">Style in the whole Library</Text>
-                    <KindStyleFields
-                      style={resolved()[kind()] ?? FALLBACK_KIND_STYLE}
-                      onChange={(partial) => void session().patchKindStyle(kind(), partial)}
-                    />
                   </If>
                 </View>
               </AccordionItem>

@@ -9,6 +9,9 @@ import { Pressable } from "../ui/Pressable";
 const CLOSED_KEY = "opt.printPane.closed";
 /** Sections whose fields show the trim line on the pages. */
 const GUIDED = new Set(["Page", "Margins"]);
+/** Where a problem of Core's names a part that now sits inside a larger section. */
+const ALIAS: Record<string, string> = { Margins: "Page", Languages: "Text" };
+const section = (title: string) => ALIAS[title] ?? title;
 
 /** Section titles the user closed, remembered. */
 const closed = signal<Set<string> | null>(null);
@@ -33,9 +36,10 @@ function toggleSection(title: string): void {
 
 /** The sections on screen, by title. */
 const views = new Map<string, ViewRef>();
-export const sectionView = (title: string) => views.get(title);
+export const sectionView = (title: string) => views.get(section(title));
 export function openSection(title: string): void {
-  if (untracked(() => isClosed(title))) toggleSection(title);
+  const at = section(title);
+  if (untracked(() => isClosed(at))) toggleSection(at);
 }
 
 export function Section(props: { title: string; children: JSX.Element }) {
@@ -103,7 +107,7 @@ export function PropRows(props: {
           const set = () => props.own?.[def.key] !== undefined;
           const guided = GUIDED.has(def.group);
           return (
-            <PaneRow label={def.label} set={set()} onReset={() => props.onChange(def.key, undefined)}>
+            <PaneRow label={def.label} set={set()} onReset={() => props.onChange(def.key, undefined)} help={def.help}>
               <ValueInput
                 def={def}
                 value={props.values[def.key]!}

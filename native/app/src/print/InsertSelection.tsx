@@ -84,7 +84,7 @@ export function InsertSelection(props: { insert: PrintInsert }) {
       <PaneRow label="After" set={false}>
         <Text class="line-clamp-1 text-[13px] text-foreground">{place()}</Text>
       </PaneRow>
-      <View class="flex-row gap-2 py-1 pl-[104px]">
+      <View class="flex-row gap-2 py-1 pl-[112px]">
         <Button size="compact" icon="arrow-up" disabled={!canMove(-1)} onPress={() => move(-1)}>
           Earlier
         </Button>
@@ -111,7 +111,7 @@ export function InsertSelection(props: { insert: PrintInsert }) {
           const own = () => (props.insert as Record<string, unknown>)[def().key] !== undefined;
           const set = (value: unknown) => update((i) => setInsertValue(i, def().key as keyof InsertSettings, value));
           return (
-            <PaneRow label={def().label} set={own()} onReset={() => set(undefined)}>
+            <PaneRow label={def().label} set={own()} onReset={() => set(undefined)} help={def().help}>
               <ValueInput
                 def={def() as never}
                 value={(values() as unknown as Record<string, PrintValue>)[def().key]!}

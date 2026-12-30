@@ -41,7 +41,7 @@ async function openPages({ pages = true, change, entry = "../App.tsx" }: Opening
 }
 
 async function toPages(app: App) {
-  await app.press("role:button[Pages]");
+  await app.press("role:radio[Pages]");
   await app.waitFor("id:page:1", { timeout: 10000 });
   await still(app);
 }
@@ -373,7 +373,7 @@ run("Find open: Text to Pages and back brings the hit into view", async () => {
       await app.wait(600);
       expect(Math.abs(top(false) - textFirst)).toBeLessThan(100);
     }
-    await app.press("role:button[Pages]");
+    await app.press(pages ? "role:radio[Pages]" : "role:radio[Text]");
     await app.wait(1500);
     expect(top(pages)).toBeLessThan(-300);
   }
@@ -476,7 +476,7 @@ run("the caret is kept between text and pages", async () => {
   await keys(app, "mod+left");
   await toPages(app);
   await keys(app, "q");
-  await app.press("role:button[Pages]");
+  await app.press("role:radio[Text]");
   await app.wait(800);
   await keys(app, "z");
   await app.wait(300);
@@ -579,7 +579,9 @@ run("with the first lines selected the Note button lies below them, not on the t
     expect(button.y).toBeGreaterThan(at.y + at.height);
   }
   // Further down there is room: the button is above its text again.
-  await caretAtStart(app, blocks(app)[2]!.id);
+  // Pressed near the start of the line: the button below the first lines may cover the middle.
+  await pressIn(app, blocks(app)[2]!.id, 20, 6);
+  await keys(app, "mod+left");
   await keys(app, "mod+a");
   await app.wait(200);
   expect(app.layout("id:note-toolbar")!.y).toBeLessThan(app.layout(`id:${blocks(app)[2]!.id}`)!.y);

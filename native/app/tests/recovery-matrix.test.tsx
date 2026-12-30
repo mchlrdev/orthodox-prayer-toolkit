@@ -76,7 +76,7 @@ const actions = (what: What | "import", state: State): Action[] => [
 const made: Partial<Record<What | "import", Copy>> = {};
 
 async function pages(app: App): Promise<void> {
-  await app.press("role:button[Pages]");
+  await app.press("role:radio[Pages]");
   await app.waitFor("id:page:1");
   if (!app.shows("id:print-pane")) await app.press("role:button[Expand content sidebar]");
   await app.waitFor("id:print-pane");
@@ -161,7 +161,7 @@ async function become(dir: string, what: What, state: State): Promise<App> {
   if (what !== "text") await until(() => onDisk(dir, LAYOUT), (t) => String(t).includes("25"));
   // The pages fold the Library's sidebar away.
   if (app.shows("id:print-pane")) {
-    await app.press("role:button[Pages] >> nth=0");
+    await app.press("role:radio[Text]");
     await app.waitFor("id:prayer-text");
   }
   await app.press("role:button[Library menu]");
@@ -187,7 +187,7 @@ async function restoreAndSee(app: App, dir: string, what: What, sees: Sees): Pro
     expect(app.enabled("id:save")).toBe(false);
   } else expect(app.shows("id:disk-conflict")).toBe(false);
   if (app.shows("id:print-pane")) {
-    await app.press("role:button[Pages] >> nth=0");
+    await app.press("role:radio[Text]");
     await app.waitFor("id:prayer-text");
   }
   if (what !== "layout") expect(String(await bookShown(app)).endsWith("x")).toBe(true);

@@ -397,6 +397,74 @@ fn a_right_click_on_a_marked_word_selects_it_and_names_it() {
 }
 
 #[test]
+fn a_right_click_puts_the_caret_under_the_pointer_without_selecting_the_word() {
+    let mut e = sample();
+    e.focus_cell("a", "de::a", 0, 0);
+    let area = e.rects("a", 0, 9..13)[0];
+    let (_, in_text, word) = e.context(area.x + 2.0, area.y + area.height / 2.0).unwrap();
+    assert!(in_text);
+    assert_eq!(word, None);
+    let a = e.active.as_ref().expect("a cell");
+    assert!(a.selection().is_empty(), "the word is not selected");
+    assert!((9..=13).contains(&a.head), "the caret is under the pointer: {}", a.head);
+}
+
+#[test]
+fn a_right_click_inside_a_selection_keeps_it() {
+    let mut e = sample();
+    e.focus_cell("a", "de::a", 0, 5);
+    let area = e.rects("a", 0, 0..5)[0];
+    let (_, _, word) = e.context(area.x + 1.0, area.y + area.height / 2.0).unwrap();
+    assert_eq!(word, None);
+    assert_eq!(e.selection_text(), "Heili");
+}
+
+#[test]
+fn a_note_toggle_names_the_selection_in_the_apps_content() {
+    let mut e = sample();
+    e.focus_cell("b", "de::a", -1, -1);
+    e.text_input("\n\nAmen");
+    // "Amen" after the empty line: bytes 21..25 in the cell, 20..24 in the
+    // app's content; focus_cell takes the app's offsets.
+    e.focus_cell("b", "de::a", 20, 24);
+    assert_eq!(e.selection_text(), "Amen");
+    let out = key(&mut e, "m", Mods { shift: true, ..CMD });
+    let selection = out.iter().find_map(|o| match o {
+        Out::Selection(Some(s)) => Some((s.range.start, s.range.end)),
+        _ => None,
+    });
+    assert_eq!(selection, Some((20, 24)));
+    let note = out
+        .iter()
+        .position(|o| matches!(o, Out::ToggleNote(r) if r.start == 20 && r.end == 24))
+        .expect("the note range is in the app's content");
+    let commit = out
+        .iter()
+        .position(|o| matches!(o, Out::Commit { .. }))
+        .expect("typed text is committed first");
+    assert!(commit < note);
+    // The app's follow-up focus(range) lands on the same characters.
+    e.focus_cell("b", "de::a", 20, 24);
+    assert_eq!(e.selection_text(), "Amen");
+}
+
+#[test]
+fn a_menu_copy_and_cut_after_empty_lines_take_the_selected_text() {
+    let mut e = sample();
+    e.focus_cell("b", "de::a", -1, -1);
+    e.text_input("\n\nAmen");
+    // The app's selection (20..24) is focused again before Copy or Cut.
+    e.focus_cell("b", "de::a", 20, 24);
+    e.copy();
+    assert!(e.take().contains(&Out::Copy("Amen".into())));
+    e.focus_cell("b", "de::a", 20, 24);
+    e.cut();
+    let out = e.take();
+    assert!(out.contains(&Out::Copy("Amen".into())));
+    assert_eq!(typed(&e), "erbarme dich unser.\n\n");
+}
+
+#[test]
 fn another_prayer_takes_over_nothing_of_the_one_before() {
     let prayer = |name: &str, left: &str| Update {
         prayer: Some(name.into()),

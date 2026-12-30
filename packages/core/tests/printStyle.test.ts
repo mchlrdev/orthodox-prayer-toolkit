@@ -85,13 +85,21 @@ describe("print style", () => {
     expect(b!.x).toBeCloseTo(a!.width + (4 * 72) / 25.4);
   });
 
-  it("carries the page settings, the contents' title and the spot colour", () => {
-    const layout = { page: { contents: true, contentsTitle: "Inhalt", padTo: "8" as const } };
+  it("carries the page settings, the contents' title and the accent colour", () => {
+    const layout = { page: { contents: true, contentsTitle: "Inhalt", padTo: "8" as const, runningHead: false } };
     const doc = printDocumentInput(prayer, { ...options, layout });
-    expect(doc.settings).toMatchObject({ contents: true, contentsTitle: "Inhalt", padTo: "8" });
-    expect(printDocumentInput(prayer, options).settings.contentsTitle).toBe("Contents");
-    expect(doc.colors.accent).toMatchObject({ name: "Rubric Red", spot: true });
+    expect(doc.settings).toMatchObject({ contents: true, contentsTitle: "Inhalt", padTo: "8", runningHead: false });
+    const plain = printDocumentInput(prayer, options);
+    expect(plain.settings.contentsTitle).toBe("Contents");
+    expect(plain.settings.runningHead).toBe(true);
+    expect(doc.colors.accent).toMatchObject({ name: "Accent", cmyk: [0, 100, 100, 10], spot: false });
     expect(doc.colors.base?.cmyk).toEqual([0, 0, 0, 100]);
+    // A layout with its own colours keeps them.
+    const own = printDocumentInput(prayer, {
+      ...options,
+      layout: { colors: { accent: { name: "Rubric Red", cmyk: [0, 100, 100, 10], spot: true } } },
+    });
+    expect(own.colors.accent).toMatchObject({ name: "Rubric Red", spot: true });
   });
 
   it("turns inserts into boxes and page breaks", () => {

@@ -32,8 +32,10 @@ describe("kinds", () => {
   });
 
   test("a style change is written to styles.json at once", async () => {
-    const { app, dir } = await openKinds();
-    await app.press("id:kind:verse");
+    const { app, dir } = await openExamples(open);
+    await openPrayer(app, ID);
+    await app.press("role:button[Kind styles]");
+    await app.press("id:style:verse");
     const before = (await styles(dir)).verse.fontWeight ?? "400";
     await app.press("text:Bold");
     await app.wait(300);

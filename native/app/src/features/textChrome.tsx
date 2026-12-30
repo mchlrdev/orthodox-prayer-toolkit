@@ -1,5 +1,5 @@
 /** What floats over a typing surface: the note button and the speaker choice. */
-import { View } from "nsh";
+import { cleanup, View } from "nsh";
 import { IconButton } from "../ui/Button";
 import { Popover, type MenuEntry } from "../ui/Menu";
 import { SpeakerList } from "./SpeakerList";
@@ -16,7 +16,12 @@ export function NoteButton(props: {
   onPress: () => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
+  onFocusIn?: () => void;
+  onFocusOut?: () => void;
+  /** It went away: the pointer or the focus may never have left it. */
+  onUnmount?: () => void;
 }) {
+  cleanup(() => props.onUnmount?.());
   return (
     <View
       testID="note-toolbar"
@@ -24,6 +29,8 @@ export function NoteButton(props: {
       style={props.style}
       onMouseEnter={() => props.onMouseEnter?.()}
       onMouseLeave={() => props.onMouseLeave?.()}
+      onFocusIn={() => props.onFocusIn?.()}
+      onFocusOut={() => props.onFocusOut?.()}
     >
       <IconButton
         icon="note"

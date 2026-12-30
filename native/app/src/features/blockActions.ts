@@ -58,16 +58,21 @@ export type ContextMenuAt = {
   blockId: string;
   inText: boolean;
   range: CellRange | null;
+  /** The selection overlaps an inline note: the menu takes it away. */
+  overNote: boolean;
   spelling: { word: string; suggestions: string[] } | null;
   x: number;
   y: number;
 };
 
-export function contextAtOf(at: ContextRequest, range: CellRange | null): Omit<ContextMenuAt, "x" | "y"> {
+export function contextAtOf(at: ContextRequest, range: CellRange | null, overNote = false): Omit<ContextMenuAt, "x" | "y"> {
+  // A selection in another cell of the same Block is not this menu's.
+  const own = range && range.blockId === at.blockId && range.column === at.column ? range : null;
   return {
     blockId: at.blockId,
     inText: at.inText,
-    range: range && range.blockId === at.blockId ? range : null,
+    range: own,
+    overNote: own !== null && overNote,
     spelling: at.misspelled ? { word: at.misspelled, suggestions: at.suggestions ?? [] } : null,
   };
 }
@@ -225,6 +230,7 @@ export function blockActions(options: {
     if (index < 0) return;
     const block = p.structure[index]!;
     const col = columnByKey(range.column);
+    if (!col) return;
     const content = contentOf(p, block.id, col);
     let next: InlineContent | InlineContent[] | null;
     if (usesLines(block.kind)) {
@@ -391,6 +397,15 @@ export function blockActions(options: {
             { label: "Cut", icon: "cut", shortcut: shortcut("Mod+X"), disabled: !chosen, onSelect: () => textEdit(range, "cut") },
             { label: "Copy", icon: "copy", shortcut: shortcut("Mod+C"), disabled: !chosen, onSelect: () => textEdit(range, "copy") },
             { label: "Paste", icon: "clipboard", shortcut: shortcut("Mod+V"), onSelect: () => textEdit(range, "paste") },
+            ...(chosen
+              ? [
+                  {
+                    label: at.overNote ? "Remove inline note" : "Inline note",
+                    icon: "note",
+                    onSelect: () => toggleNote(range),
+                  } satisfies MenuEntry,
+                ]
+              : []),
             { divider: true },
           ] satisfies MenuEntry[])
         : []),

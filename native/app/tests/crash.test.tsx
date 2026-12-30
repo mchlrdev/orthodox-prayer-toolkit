@@ -106,7 +106,7 @@ typing(`type and be killed: ${what}`, async () => {
     await app.type("label:Book", "x");
     await app.wait(700);
     await app.press("role:button[Close]");
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     await app.press("role:button[Expand content sidebar]");
     await app.waitFor("id:print-pane");
@@ -117,12 +117,12 @@ typing(`type and be killed: ${what}`, async () => {
   }
   if (what === "prayer") {
     await openPrayer(app, ID);
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     await app.press("role:button[Expand content sidebar]");
     await app.waitFor("id:print-pane");
     await fill(app, "label:Inside", "30");
-    await app.press("role:button[Pages] >> nth=0");
+    await app.press("role:radio[Text]");
     await app.waitFor("id:prayer-text");
     await app.wait(500);
   } else {

@@ -14,14 +14,15 @@ import { Badge } from "../ui/Feedback";
 import { ConfirmDialog } from "../ui/Modal";
 import { ConfirmButton } from "../ui/ConfirmButton";
 import { find, pick, pickFind, prayerFinder, session } from "../app/store";
-import { conflictAsked, editorApi, exportOpen, prayerPane, prayerSettings, uncommitted } from "../app/ui";
+import { conflictAsked, editorApi, exportOpen, libraryPane, librarySettings, prayerSettings, uncommitted } from "../app/ui";
 import { save } from "../app/commands";
 import { shortcut, TRASH } from "../platform/shortcut";
 import { EditorHost } from "./EditorHost";
 import { FindPanel, ReplaceAllDialog } from "./FindPanel";
 import { PrintView } from "../print/PrintView";
-import { printActive, printView, togglePrintView } from "../print/state";
+import { printActive, togglePrintView } from "../print/state";
 import { Pressable } from "../ui/Pressable";
+import { Segmented } from "../ui/Choice";
 
 export function Workspace() {
   const prayer = pick((s) => s.draft);
@@ -42,6 +43,7 @@ export function Workspace() {
   // Said before it happens: on the pages, where a change is made, and wherever one waits to be saved.
   const damaged = () => layoutBroken() === "damaged" && (printActive() || layoutUnsaved());
   const open = pickFind((f) => f.state.open);
+  const libraryOpen = pick((s) => Boolean(s.library));
 
   const title = () => {
     const p = prayer();
@@ -124,6 +126,19 @@ export function Workspace() {
         {/* Clear of the sidebar buttons, which sit in these corners when a sidebar is away. */}
         <View class="flex-row items-center justify-between gap-3 px-8 pb-2.5 pt-3">
           <View class="min-w-0 flex-1 flex-row items-center gap-3">
+            <Segmented
+              name="View"
+              size="xs"
+              class="w-[108px] shrink-0"
+              value={printActive() ? "pages" : "text"}
+              onChange={(v) => {
+                if ((v === "pages") !== printActive()) togglePrintView();
+              }}
+              options={[
+                { value: "text", label: "Text" },
+                { value: "pages", label: "Pages" },
+              ]}
+            />
             <Text role="header" testID="title" class="line-clamp-1 shrink text-[15px] font-semibold leading-[18px] text-foreground">
               {title()}
             </Text>
@@ -143,14 +158,18 @@ export function Workspace() {
               pressed={open()}
               onPress={() => find().toggleFind({ from: findFrom() })}
             />
-            <IconButton
-              icon="book"
-              size={22}
-              label="Pages"
-              tip={printView() ? "Back to the text" : "Pages"}
-              pressed={printActive()}
-              onPress={togglePrintView}
-            />
+            <If when={libraryOpen()}>
+              <IconButton
+                icon="palette"
+                size={22}
+                label="Kind styles"
+                tip="Kind styles (whole Library)"
+                onPress={() => {
+                  libraryPane.set("styles");
+                  librarySettings.set(true);
+                }}
+              />
+            </If>
             <IconButton icon="settings" size={22} label="Prayer settings" tip onPress={() => prayerSettings.set(true)} />
             <IconButton
               icon="download"

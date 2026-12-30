@@ -65,7 +65,7 @@ describe("what an agent is told", () => {
   test("a change of the print layout alone is unsaved work", async () => {
     const { app } = await openExamples(withAgent);
     await openPrayer(app, "ostergebete");
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     if (!app.shows("id:print-pane")) await app.press("role:button[Expand content sidebar]");
     await app.waitFor("id:print-pane");
@@ -84,7 +84,7 @@ describe("an agent's undo", () => {
     await openPrayer(app, "ostergebete");
     await agentEdits(app);
     await app.wait(300);
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:page:1");
     if (!app.shows("id:print-pane")) await app.press("role:button[Expand content sidebar]");
     await app.waitFor("id:print-pane");

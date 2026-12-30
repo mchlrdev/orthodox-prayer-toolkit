@@ -41,9 +41,10 @@ run("perf print lorem-1170", async () => {
   await app.press("text:en / standard");
   await app.wait(2000);
 
-  const toggle = () => app.press("role:button[Pages] >> nth=0");
+  const toPages = () => app.press("role:radio[Pages]");
+  const toText = () => app.press("role:radio[Text]");
   mark("print-open");
-  await toggle();
+  await toPages();
   await app.wait(4000);
   mark("book-pdf");
   await app.press("id:export-pdf");
@@ -73,7 +74,7 @@ run("perf print lorem-1170", async () => {
 
   for (let i = 0; i < 3; i++) {
     mark("to-text");
-    await toggle();
+    await toText();
     await app.wait(2000);
     const cell = frames(app).filter((f) => f.id.startsWith("cell:") && f.y > 250 && f.height > 30)[0]!;
     await app.press(`id:${cell.id}`);
@@ -81,7 +82,7 @@ run("perf print lorem-1170", async () => {
     await app.keyboard.press("x");
     await app.wait(600);
     mark("print-switch");
-    await toggle();
+    await toPages();
     await app.wait(2500);
   }
   // Typing on the pages: a caret into a Block in view, then keys.

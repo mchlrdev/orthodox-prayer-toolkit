@@ -75,7 +75,7 @@ for (const count of [500, 2000]) run(`perf Library of ${count}`, async () => {
     mark("save");
     await app.keyboard.press("mod+s");
     await ready("save");
-    await app.press("role:button[Pages]");
+    await app.press("role:radio[Pages]");
     await app.waitFor("id:export-pdf");
     await app.wait(2500);
     mark("pdf");
