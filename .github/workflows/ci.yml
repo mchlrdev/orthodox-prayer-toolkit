@@ -74,7 +74,7 @@ jobs:
   # The native app: type check and the headless tests. The ones that need the
   # platform's own input (editor.test, parity-mac.test) or renderer (motion.test) are run by hand.
   native-app:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
