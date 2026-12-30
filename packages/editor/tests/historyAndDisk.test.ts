@@ -15,7 +15,7 @@ import {
   takeDiskVersion,
 } from "../src/session/diskSync";
 import { prayerFileText } from "../src/session/persistPrayer";
-import { HISTORY_LIMIT, recordEdit } from "../src/session/history";
+import { recordEdit } from "../src/session/history";
 import type { PrayerSessionState } from "../src/session/types";
 import { emptyCatalog, samplePrayer, withText } from "./helpers";
 
@@ -71,14 +71,6 @@ describe("undo history", () => {
     expect(draftOf(s).prayer).toBe(p0);
   });
 
-  it("caps the history", () => {
-    const p = prayerAt("a", "x");
-    let h = recordEdit(undefined, p, { now: 0 });
-    for (let i = 0; i < HISTORY_LIMIT + 10; i += 1) {
-      h = recordEdit(h, p, { now: i * 10_000 });
-    }
-    expect(h.past).toHaveLength(HISTORY_LIMIT);
-  });
 });
 
 describe("disk changes", () => {

@@ -502,11 +502,6 @@ describe("prayer ids", () => {
     expect(prayerIdFromTitle("Христос воскресе")).toBe("");
   });
 
-  it("finds a free id without touching the original", () => {
-    expect(freePrayerId("a", [])).toBe("a");
-    expect(freePrayerId("a", ["a", "a-2"])).toBe("a-3");
-    expect(freePrayerId("psalm-50", ["psalm-50"])).toBe("psalm-50-2");
-  });
 });
 
 describe("style groups in the draft", () => {

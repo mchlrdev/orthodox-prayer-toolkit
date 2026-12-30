@@ -380,6 +380,7 @@ describe("library helpers", () => {
       ]),
     ).toEqual([{ id: "foo", paths: ["a/foo.json", "b/Foo.json"] }]);
     expect(freePrayerId("Vater Unser", ["vater unser"])).toBe("Vater Unser-2");
+    expect(freePrayerId("a", ["a", "a-2"])).toBe("a-3");
   });
 
   it("keeps the names of the app's own files off Prayers", () => {

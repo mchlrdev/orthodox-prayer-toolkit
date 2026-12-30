@@ -157,10 +157,6 @@ describe("prayer kinds: schema and validate", () => {
     expect(bad([{ id: "x", speaker: true }])).toBe(true);
   });
 
-  it("accepts formatVersion 3", () => {
-    expect(validate({ ...base(), formatVersion: 3 }).ok).toBe(true);
-  });
-
   it("normalizeFormatVersion: 3 iff kinds, else 2 iff speakers, else omitted", () => {
     const withKinds: Prayer = { ...base(), kinds: [{ id: "x" }] };
     expect(normalizeFormatVersion(withKinds).formatVersion).toBe(3);
@@ -378,11 +374,8 @@ describe("migratePrayer", () => {
     expect(prayer.kinds).toEqual([{ id: "litany", speaker: true }, { id: "refrain" }]);
     expect(prayer.formatVersion).toBe(3);
     expect(validate(prayer).ok).toBe(true);
-  });
-
-  it("also reads a boolean legacy speaker token", () => {
-    const { prayer } = migratePrayer(legacy(), { styles: { litany: { speaker: true } } });
-    expect(prayer.kinds?.[0]).toEqual({ id: "litany", speaker: true });
+    // Older styles hold the token as a boolean.
+    expect(migratePrayer(legacy(), { styles: { litany: { speaker: true } } }).prayer.kinds?.[0]).toEqual({ id: "litany", speaker: true });
   });
 
   it("is lossless: blocks, texts, speakers and variants are byte-identical", () => {
@@ -767,6 +760,7 @@ describe("speakers only on kinds that take them", () => {
 
   it("validate rejects a speaker on a kind that takes none", () => {
     const p = withSpeakerBlocks();
+    expect(dropDisallowedSpeakers(p)).toBe(p);
     p.structure[1] = { ...p.structure[1]!, kind: "heading" };
     const result = validate(p);
     expect(result.ok).toBe(false);
@@ -799,8 +793,4 @@ describe("speakers only on kinds that take them", () => {
     expect(toVerse.structure[0]!.speaker).toBe("priest");
   });
 
-  it("dropDisallowedSpeakers keeps a prayer without stray speakers as is", () => {
-    const p = withSpeakerBlocks();
-    expect(dropDisallowedSpeakers(p)).toBe(p);
-  });
 });

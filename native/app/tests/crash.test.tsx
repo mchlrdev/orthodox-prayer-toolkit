@@ -84,7 +84,7 @@ async function typedBefore(text: string): Promise<void> {
   while (kept < AFTER.length && text[at + SENTENCE.length + kept] === AFTER[kept]) kept++;
   const owed = typed.filter(([time]) => time < killed - 10_500).at(-1)?.[1] ?? 0;
   console.log(`KEPT ${kept} of ${most} typed without pause; owed ${owed}; lost at most ${((killed - typed[Math.max(0, kept - 1)]![0]) / 1000).toFixed(1)} s`);
-  expect(kept >= owed && kept > 0 && kept <= most + 1).toBe(true);
+  expect(owed > 0 && kept >= owed && kept <= most + 1).toBe(true);
 }
 
 const flat = (value: unknown): string =>

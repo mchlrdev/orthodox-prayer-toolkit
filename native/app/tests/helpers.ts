@@ -88,6 +88,12 @@ export async function pressCell(app: App, id: string, dx: number, dy: number): P
   await app.wait(100);
 }
 
+/** Presses what comes up a moment later (a submenu's item, a pane's button): `press` does not wait for it. */
+export async function choose(app: App, selector: string): Promise<void> {
+  await app.waitFor(selector);
+  await app.press(selector);
+}
+
 /** What is in the throwaway Library, or null. */
 export async function onDisk(dir: string, name: string): Promise<string | null> {
   return readFile(`${dir}/${name}`, "utf8").catch(() => null);

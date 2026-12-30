@@ -5,7 +5,7 @@
  *   sh scripts/locked.sh nsh test tests/import-editor.test.tsx --target macos --headless
  */
 import { describe, expect, open, test, type App } from "nsh/test";
-import { APP, cells, copyLibrary, fill, frames, pressCell, prayerOnDisk, otherLanguage, still, recentStorage, submitImport } from "./helpers";
+import { APP, cells, copyLibrary, fill, frames, pressCell, prayerOnDisk, otherLanguage, still, recentStorage, submitImport, choose } from "./helpers";
 
 /** A draft of the text file over a copy of the examples, opened as a recent Library. */
 async function draft(extra: Record<string, string> = {}) {
@@ -43,17 +43,19 @@ async function hoverRow(app: App, n: number) {
 }
 
 async function contextMore(app: App, row: number, menu: "Kind" | "Speaker") {
+  // A row still moving takes the right click somewhere else.
+  await still(app);
   await app.rightClick(`id:${cells(app)[row]!.id}`);
   await app.waitFor(`text:${menu}`);
   await app.hover(`text:${menu}`);
-  await app.press(menu === "Kind" ? "text:More kinds…" : "text:More speakers…");
+  await choose(app, menu === "Kind" ? "text:More kinds…" : "text:More speakers…");
 }
 
 /** By name; `id` is what is made of it. */
 async function addSpeaker(app: App, id: string, name = id.charAt(0).toUpperCase() + id.slice(1)) {
-  await app.press("role:button[Add speaker]");
+  await choose(app, "role:button[Add speaker]");
   await app.type("label:New speaker", name);
-  await app.press("role:button[Add speaker]");
+  await choose(app, "role:button[Add speaker]");
   await app.waitFor(`id:speaker:${id}`);
 }
 
@@ -211,14 +213,14 @@ describe("a new Kind in the Import preview", () => {
     // Rename the first, delete the second.
     await chips(app, 0);
     await app.press("id:kind-trigger");
-    await app.press("role:button[Edit kind kehrvers]");
+    await choose(app, "role:button[Edit kind kehrvers]");
     await fill(app, "id:kind-name", "ektenie");
     await app.press("role:button[Done]");
     await app.wait(400);
     expect(await chips(app, 0)).toContain("ektenie");
 
     await app.press("id:kind-trigger");
-    await app.press("role:button[Edit kind zweite]");
+    await choose(app, "role:button[Edit kind zweite]");
     await app.press("id:delete-kind");
     // Used by one Block: the button says so, no second dialog.
     await app.waitFor("text:Delete from 1 block");
@@ -242,7 +244,7 @@ describe("a Kind's name typed in Edit kind", () => {
     await close(app);
     await chips(app, 0);
     await app.press("id:kind-trigger");
-    await app.press("role:button[Edit kind kehrvers]");
+    await choose(app, "role:button[Edit kind kehrvers]");
     await fill(app, "id:kind-name", "ektenie");
     await app.keyboard.press("mod+s");
     await app.wait(400);
@@ -269,7 +271,7 @@ describe("a Kind the Library already has", () => {
     await close(app);
     await chips(app, 0);
     await app.press("id:kind-trigger");
-    await app.press("role:button[Edit kind rubrik]");
+    await choose(app, "role:button[Edit kind rubrik]");
     await app.waitFor("id:delete-kind");
     expect(app.shows("id:kind-name")).toBe(false);
   }, 60_000);
@@ -316,17 +318,18 @@ describe("keys and commands of the editor in the Import preview", () => {
   test("context menu, bar and keys change the draft as in a Prayer", async () => {
     const { app, dir } = await draft();
     const menu = async (row: number) => {
+      await still(app);
       await app.rightClick(`id:${cells(app)[row]!.id}`);
       await app.waitFor("text:Move up");
     };
     // Kind and speaker from the submenus.
     await menu(0);
     await app.hover("text:Kind");
-    await app.press("text:Heading");
+    await choose(app, "text:Heading");
     await app.wait(300);
     await menu(3);
     await app.hover("text:Speaker");
-    await app.press("text:Priester");
+    await choose(app, "text:Priester");
     await app.wait(300);
     // No Block is added to a draft.
     await menu(2);

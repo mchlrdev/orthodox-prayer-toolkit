@@ -9,9 +9,7 @@ describe("variantFontCss", () => {
       '.split-cell[data-lang="sr"][data-variant="cyrl"] { font-size: 130%; }\n' +
         '.split-cell[data-lang="sr"][data-variant="cyrl"] .inline-content { font-family: "Noto Serif", var(--opt-prayer-font); }',
     );
-  });
-
-  it("writes nothing for the defaults", () => {
+    // The defaults write nothing.
     expect(variantFontCss({ "de::standard": { size: 100 } })).toBe("");
   });
 
@@ -86,9 +84,6 @@ describe("variantSamples", () => {
     expect(samples.get("el::standard")).toBe("Κύριε");
   });
 
-  it("has nothing without an open Prayer", () => {
-    expect(variantSamples(null).size).toBe(0);
-  });
 });
 
 describe("column width", () => {

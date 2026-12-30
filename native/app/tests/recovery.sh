@@ -68,8 +68,14 @@ for what in prayer import; do
     sh scripts/locked.sh nsh test tests/crash.test.tsx --target macos --headless -v > "$W/type.log" 2>&1 &
   typing=$!
   await_ready "$W/type.log" $typing
-  # Longer than the 10 s a copy may lag while typing does not pause.
-  sleep 14
+  # A copy may lag 10 s while typing does not pause: the kill comes once typing
+  # has gone on for longer, so that something is owed.
+  first=
+  until [ -n "$first" ] && [ $(($(date +%s) * 1000 - first)) -ge 11500 ]; do
+    sleep 0.5
+    first=$(grep -m1 -o 'TYPED [0-9]*' "$W/type.log" | cut -d' ' -f2)
+    kill -0 $typing 2>/dev/null || { echo "the app stopped typing"; tail -30 "$W/type.log"; exit 1; }
+  done
   python3 -I -c 'import time; print(int(time.time()*1000), end="")' > "$W/kill.txt"
   crash "$W" "typing ($what)"
   wait $typing 2>/dev/null || true

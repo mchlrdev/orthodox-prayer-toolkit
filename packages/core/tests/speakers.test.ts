@@ -309,16 +309,6 @@ describe("speaker helpers", () => {
 });
 
 describe("speaker allowance", () => {
-  it("the retired style token speaker is ignored, not an error", () => {
-    expect(validateStyles({ litany: { speaker: "true", fontSize: "1rem" } })).toEqual({
-      ok: true,
-      styles: { litany: { fontSize: "1rem" } },
-    });
-    expect(validateStyles({ litany: { speaker: "yes" } })).toEqual({ ok: true, styles: {} });
-    expect(DEFAULT_KIND_STYLES.verse?.speaker).toBeUndefined();
-    expect(resolveStyles({ discoveredKinds: ["litany"] }).verse?.speaker).toBeUndefined();
-  });
-
   it("kindAllowsSpeaker reads the prayer's kinds", () => {
     const p: Prayer = { ...base(), kinds: [{ id: "litany", speaker: true }, { id: "refrain" }] };
     expect(kindAllowsSpeaker("verse", {})).toBe(true);

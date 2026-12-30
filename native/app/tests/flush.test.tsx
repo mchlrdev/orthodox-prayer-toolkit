@@ -153,7 +153,8 @@ async function arrives(app: App, field: Field, dir: string): Promise<void> {
 
 describe("what was just typed is written", () => {
   for (const way of WAYS) {
-    for (const field of FIELDS) {
+    // Closing flushes as quitting does: one Prayer field and one of the layout, saved by itself.
+    for (const field of way.name === "close the window" ? [FIELDS[0]!, EDITION] : FIELDS) {
       test(`${way.name}: ${field.name}`, async () => {
         // The memory pane shows only with the Assistant on.
         const { app, dir } = await openExamples(open, { storage: ASSISTANT_ON });

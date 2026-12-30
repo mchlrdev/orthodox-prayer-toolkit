@@ -7,7 +7,7 @@
 #   sh tests/all.sh headless recovery     only these parts
 # Parts, in the order they run:
 #   check     nsh check (types of the app, its Rust extensions)
-#   repo      pnpm test, pnpm typecheck                       alone: it has a time limit
+#   repo      pnpm test, pnpm typecheck                       alone
 #   rust      cargo test and clippy of every crate (-j 2)     beside the headless parts
 #   headless  the app's tests that need no real input or time
 #   errors    Libraries that cannot be written to
@@ -117,7 +117,7 @@ input() {
 begin=$(date +%s)
 step prepare prepare
 run check sh scripts/locked.sh nsh check .
-# Alone: Core's tests time an answer (5 ms on 1000 Blocks), which fails with other parts beside.
+# Alone: vitest uses every core and its tests have time limits; not tried beside other parts.
 run repo repo
 
 # No part below this line that needs real input or real time may start before

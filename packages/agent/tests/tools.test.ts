@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TOOLS } from "../src/tools";
 import { prayer, setup } from "./fakeHost";
 
@@ -206,7 +206,7 @@ describe("prayers_edit", () => {
     const call = t.call("prayers_edit", {
       edits: [{ prayer: "abend", revision: await t.revision("abend"), ops: [{ op: "delete_block", block: "v2" }] }],
     });
-    await new Promise((r) => setTimeout(r, 5));
+    await vi.waitUntil(() => t.state.questions.length > 0);
     t.state.type("abend", (p) => ({ ...p, book: "getippt" }));
     answer("yes");
     expect(await call).toMatchObject({ ok: false, error: expect.stringContaining("changed since you read it") });
@@ -220,7 +220,7 @@ describe("prayers_edit", () => {
     const call = t.call("prayers_edit", {
       edits: [{ prayer: "abend", revision: await t.revision("abend"), ops: [{ op: "delete_block", block: "v2" }] }],
     });
-    await new Promise((r) => setTimeout(r, 5));
+    await vi.waitUntil(() => t.state.questions.length > 0);
     t.state.key = "lib-2";
     answer("yes");
     expect(await call).toMatchObject({ ok: false, error: expect.stringContaining("Another Library") });

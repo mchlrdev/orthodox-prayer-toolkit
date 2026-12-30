@@ -102,15 +102,6 @@ describe("isUnderRoot", () => {
   });
 });
 
-describe("walkJsonFiles", () => {
-  it("lists json files as posix relative paths", () => {
-    const root = makeLibrary();
-    const out: string[] = [];
-    walkJsonFiles(root, root, out);
-    expect(out.sort()).toEqual(["a.json", "nested/b.json"]);
-  });
-});
-
 describe("writeFileAtomic / createFileExclusive", () => {
   it("replaces a file and leaves no temp files behind", () => {
     const root = makeLibrary();

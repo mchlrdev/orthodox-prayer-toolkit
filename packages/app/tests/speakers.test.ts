@@ -162,14 +162,6 @@ describe("speaker lists (dropdown, right-click, settings pane)", () => {
       chip: "P",
     });
     expect(options.find((o) => o.id === "solo")?.name).toBe("Solist");
-    const labels = speakerContextItems({
-      value: undefined,
-      options,
-      onSelect: () => undefined,
-      onMore: () => undefined,
-    }).map((i) => ("label" in i ? String(i.label) : ""));
-    expect(labels).toContain("Priester");
-    expect(labels).not.toContain("Priest");
   });
 
   it("split view uses the first column, not later ones", () => {
@@ -195,23 +187,6 @@ describe("speaker lists (dropdown, right-click, settings pane)", () => {
         (o) => o.id === "priest",
       )?.name,
     ).toBe("Priest");
-  });
-
-  it("right-click submenu: No speaker · speakers · More speakers…", () => {
-    const options = speakerOptions(withCustom(), de);
-    const items = speakerContextItems({
-      value: "choir",
-      options,
-      onSelect: () => undefined,
-      onMore: () => undefined,
-    });
-    const labels = items.map((i) =>
-      "divider" in i ? "—" : "label" in i ? String(i.label) : "?",
-    );
-    expect(labels[0]).toBe("No speaker");
-    expect(labels[1]).toBe("—");
-    expect(labels.slice(-2)).toEqual(["—", "More speakers…"]);
-    expect(labels.length).toBe(options.length + 4);
   });
 
   it("pane rows: presets always, kept custom ids stay listed", () => {

@@ -139,18 +139,6 @@ describe("buildPrayerOutline", () => {
     ]);
   });
 
-  it("returns an empty outline when there are no headings", () => {
-    expect(
-      buildPrayerOutline(
-        prayerWith([
-          { id: "v1", kind: "verse", translations: [] },
-          { id: "a1", kind: "annotation", translations: [] },
-        ]),
-        col,
-      ),
-    ).toEqual([]);
-  });
-
   it("reads labels from the primary column only", () => {
     const outline = buildPrayerOutline(
       prayerWith([

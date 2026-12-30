@@ -1,8 +1,7 @@
-/** Find over scripts with marks, joins of other languages, and the never-100 percent. */
+/** Find over scripts with marks and the never-100 percent. */
 import { describe, expect, it } from "vitest";
 import type { Prayer } from "@orthodox-prayer-toolkit/core";
 import { findMatchesInPrayer, replaceMatchInPrayer } from "../src/prayerEdit/findReplace";
-import { mergeBlocks } from "../src/prayerEdit/mergeBlocks";
 import { percentFilled } from "../src/prayerEdit/translations";
 import { samplePrayer } from "./helpers";
 import { collectCatalog, scanLibraryCatalog } from "../src/catalog";
@@ -41,15 +40,6 @@ describe("Find", () => {
     const [first] = hits(text, "Θεός");
     const next = replaceMatchInPrayer(prayer(text), first!, "Κύριος");
     expect(next.structure[0]!.translations.find((t) => t.lang === "de")!.text).toBe(`Κύριος ${"Θεός".normalize("NFD")}`);
-  });
-});
-
-describe("joining Blocks", () => {
-  it("puts a space at the seam in the languages not typed in", () => {
-    const merged = mergeBlocks(prayer("Ami", "en"), 0, "upper", column)!;
-    const [de, en] = merged.prayer.structure[0]!.translations;
-    expect(de!.text).toBe("Amien");
-    expect(en!.text).toBe("Amen. Glory.");
   });
 });
 

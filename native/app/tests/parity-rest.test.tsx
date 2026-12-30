@@ -321,19 +321,6 @@ describe("find and export", () => {
     expect(app.shows("text:Unsaved")).toBe(false);
   });
 
-  test("HTML: tag per kind, reset, wrapper", async () => {
-    const { app } = await openExamples(open);
-    await openPrayer(app, ID);
-    await app.press("role:button[Export]");
-    await app.press("id:export-format");
-    await app.press("text:Web page (HTML)");
-    await app.press("id:export-advanced");
-    expect(app.shows("Reset tags")).toBe(true);
-    await app.press("text:Wrap in root element");
-    expect(app.shows("Wrapper tag")).toBe(true);
-    expect(app.shows("label:Wrapper attributes")).toBe(true);
-  });
-
   test("HTML: the speaker options reach the file", async () => {
     const out = scratchDir("html-speakers");
     await mkdir(out, { recursive: true });

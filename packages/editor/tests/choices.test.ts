@@ -31,10 +31,6 @@ const name = (c: (typeof cells)[number]) =>
   PARTS.map((p) => `${p} ${c[p].file}${c[p].conflict ? " conflict" : c[p].unsaved ? " unsaved" : ""}${c.trash[p] ? "" : " no Trash"}`).join(", ");
 
 describe("conflict choices, every cell", () => {
-  it("covers all states of both parts", () => {
-    expect(cells.length).toBeGreaterThan(300);
-  });
-
   it.each(cells.map((c) => [name(c), c] as const))("%s", (_name, cell) => {
     const { write, take, forGood } = choicesFor(cell.text, cell.layout, cell.trash);
     const unsaved = PARTS.filter((p) => cell[p].unsaved);

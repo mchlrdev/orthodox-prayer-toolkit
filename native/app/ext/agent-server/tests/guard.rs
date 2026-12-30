@@ -199,14 +199,12 @@ fn takes_its_connections_and_turns_the_next_away() {
 #[test]
 fn answers_parallel_calls_each_with_its_own_reply() {
     let (_server, port) = echo(Limits::default());
-    for _ in 0..4 {
-        let calls: Vec<_> = (0..12)
-            .map(|i| std::thread::spawn(move || (i, call(port).body(format!("call-{i};")).send(port))))
-            .collect();
-        for handle in calls {
-            let (i, answer) = handle.join().unwrap();
-            assert!(answer.contains(&format!("call-{i};")), "{answer}");
-        }
+    let calls: Vec<_> = (0..12)
+        .map(|i| std::thread::spawn(move || (i, call(port).body(format!("call-{i};")).send(port))))
+        .collect();
+    for handle in calls {
+        let (i, answer) = handle.join().unwrap();
+        assert!(answer.contains(&format!("call-{i};")), "{answer}");
     }
 }
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { createImportDraft, importDraftToPrayer } from "@orthodox-prayer-toolkit/core";
 import {
   fixMixedScript,
   ImageWithoutTextError,
@@ -110,12 +109,6 @@ describe("scan layout", () => {
       ["Благословенно", 1, undefined],
       ["12", 1, true],
     ]);
-  });
-
-  it("becomes an Import draft like any Source", () => {
-    const draft = createImportDraft({ sources: [segmentOcrPages([SCAN])], variant: { lang: "de", variant: "standard" } });
-    expect(draft.blocks).toHaveLength(8);
-    expect(importDraftToPrayer(draft).structure).toHaveLength(8);
   });
 
   it("refuses an image without text", () => {

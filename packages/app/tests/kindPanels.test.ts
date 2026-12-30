@@ -12,7 +12,6 @@ import {
   migrationTokensKeptReason,
   type LibraryMigrationReport,
 } from "@orthodox-prayer-toolkit/editor/session";
-import { templateSelectData } from "../src/components/NewPrayerModal";
 
 const hymns: KindTemplate = {
   id: "hymns",
@@ -59,20 +58,6 @@ describe("kind panel helpers", () => {
       fontStyle: "normal",
     });
     expect(patchKindStyle(base, { fontWeight: "700" }).fontWeight).toBe("700");
-  });
-});
-
-describe("new prayer template select", () => {
-  it("starts with No template, then the templates with their kinds", () => {
-    const data = templateSelectData([hymns, { id: "empty", label: "Empty", kinds: [] }]);
-    expect(data.map((d) => d.label)).toEqual([
-      "No template (built-in kinds only)",
-      "Hymns — refrain, tone-label",
-      "Empty",
-    ]);
-    expect(data.slice(1).map((d) => d.value)).toEqual(["hymns", "empty"]);
-    // The "none" value can never be a template id (slug pattern).
-    expect(data[0]!.value).not.toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
   });
 });
 

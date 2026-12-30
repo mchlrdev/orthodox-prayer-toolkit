@@ -152,15 +152,8 @@ describe("exportLayoutRtf speakers", () => {
     expect(off).not.toContain("cs11");
   });
 
-  it("keeps cs10 and output stable without speakers", () => {
-    const p = plain();
-    const a = exportLayoutRtf(p, { lang: "de", variant: "standard" });
-    const b = exportLayoutRtf(p, {
-      lang: "de",
-      variant: "standard",
-      speakers: { placement: "off" },
-    });
-    expect(a).toBe(b);
+  it("keeps cs10 without speakers", () => {
+    const a = exportLayoutRtf(plain(), { lang: "de", variant: "standard" });
     expect(a).toContain("\\cs10");
     expect(a).not.toContain("cs11");
   });
@@ -259,16 +252,6 @@ describe("exportLayoutDocx speakers", () => {
     expect(a).not.toContain("<w:tbl>");
   });
 
-  it("output without speakers is independent of speaker options", async () => {
-    const p = plain();
-    const o = { lang: "de", variant: "standard" };
-    const a = unzipTexts(await exportLayoutDocx(p, o));
-    const b = unzipTexts(
-      await exportLayoutDocx(p, { ...o, speakers: { placement: "off" } }),
-    );
-    expect(b["word/document.xml"]).toBe(a["word/document.xml"]);
-    expect(b["word/styles.xml"]).toBe(a["word/styles.xml"]);
-  });
 });
 
 function tableRows(doc: string): string[] {

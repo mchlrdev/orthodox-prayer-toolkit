@@ -616,15 +616,9 @@ describe("kind rename refusals", () => {
   it("refuses a target that exists anywhere in the library", async () => {
     // Another prayer (not in this prayer's picker), a template, a style key,
     // a token-only raw style entry.
-    for (const to of ["tone", "tpl-only", "styled", "legacy"]) {
+    for (const to of ["tone", "tpl-only", "styled", "legacy", "verse"]) {
       expect(await refused(library(), to)).toBe(`Kind “${to}” already exists in the library`);
     }
-  });
-
-  it("refuses a preset target", async () => {
-    expect(await refused(library(), "verse")).toBe(
-      "Kind “verse” already exists in the library",
-    );
   });
 
   it("refuses a target used only in a not-yet-scanned file", async () => {

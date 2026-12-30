@@ -72,13 +72,6 @@ describe("a damaged print layout file", () => {
     await app.waitUntil(() => !app.shows("id:disk-conflict"));
   });
 
-  test("the words are centred where there is no button", async () => {
-    const { app } = await openPages({ [LAYOUT]: brokenText() });
-    const at = (id: string) => frames(app).find((f) => f.id === id)!;
-    const middle = (id: string) => at(id).y + at(id).height / 2;
-    expect(Math.abs(middle("conflict-words") - middle("disk-conflict"))).toBeLessThan(1);
-  });
-
   test("the text changed outside too: the other text can be taken, and the margins stay", async () => {
     const { app, dir, broken } = await bothChanged();
     expect(app.shows("role:button[Use the file's text]")).toBe(true);

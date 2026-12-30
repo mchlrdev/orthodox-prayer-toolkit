@@ -82,12 +82,8 @@ describe("applyCommittedContent", () => {
     const prayer = basePrayer();
     const next = applyCommittedContent(prayer, "b2", col, "Stehend");
     expect(next).toBe(prayer);
-  });
-
-  it("returns the same prayer reference for an empty verse commit", () => {
-    const prayer = basePrayer();
-    const next = applyCommittedContent(prayer, "b1", col, null);
-    expect(next).toBe(prayer);
+    // Nothing committed into an empty verse.
+    expect(applyCommittedContent(prayer, "b1", col, null)).toBe(prayer);
   });
 
   it("treats equivalent inline content as unchanged", () => {
@@ -417,11 +413,6 @@ describe("fill helpers", () => {
     expect(
       translationEditorContent("heading", prayer.structure[0]?.translations[0]),
     ).toBe("Troparion im 4. Ton");
-  });
-
-  it("treats a block as empty across variants when no translation has content", () => {
-    expect(isBlockEmptyAcrossVariants(basePrayer(), "b1")).toBe(true);
-    expect(isBlockEmptyAcrossVariants(basePrayer(), "b2")).toBe(false);
   });
 
   it("is empty across variants only when every prayer variant is empty for that block", () => {

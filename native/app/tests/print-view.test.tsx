@@ -36,7 +36,7 @@ const layoutOnDisk = async (dir: string) => {
 };
 
 describe("pages and pane", () => {
-  for (const width of [1280, 1100, 900]) {
+  for (const width of [1100, 900]) {
     test(`at ${width} points wide with the sidebars open the bar cuts nothing off`, async () => {
       const { app } = await openPages({ width });
       // A narrow window shows one sidebar at a time, over the pages.

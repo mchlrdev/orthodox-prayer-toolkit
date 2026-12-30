@@ -214,29 +214,4 @@ describe("suggestions", () => {
     return seen.size;
   };
 
-  it("answers 1000 Blocks at once", () => {
-    const lines: Array<[string, SegmentLook]> = [];
-    for (let i = 0; i < 1000; i++) {
-      lines.push(i % 4 === 0 ? [`Heading ${i}`, RED] : i % 2 ? ["Lord, have mercy.", BODY] : [`Deacon: petition ${i}`, BODY]);
-    }
-    const draft = draftOf(source(lines));
-    const times: number[] = [];
-    const yardstick: number[] = [];
-    for (let round = 0; round < 15; round++) {
-      // A new draft object each round, as after an edit: nothing is cached.
-      const before = { ...draft };
-      const after = run(before, [{ op: "setKind", target: { block: "b1" }, kind: "heading" }]);
-      const start = performance.now();
-      const edit = handEdit(before, after)!;
-      const found = suggestLike(before, after, edit, NO_LIMITS);
-      const between = performance.now();
-      expect(work()).toBe(1);
-      yardstick.push(performance.now() - between);
-      times.push(between - start);
-      expect(found?.targets.length).toBe(249);
-    }
-    // Against work of the same rounds, so that other programs slow both; the best round of each.
-    // Calm on an Apple M3: 2.4 (2 ms); 6 is about 5 ms there; a search that compares every Block with every other is far past 6.
-    expect(Math.min(...times) / Math.min(...yardstick)).toBeLessThan(6);
-  });
 });

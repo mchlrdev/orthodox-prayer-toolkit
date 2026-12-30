@@ -562,9 +562,8 @@ run("Mod+Shift+P opens the speaker choice on the pages", async () => {
   await caretAtStart(app, blocks(app)[0]!.id);
   expect(app.shows("text:No speaker")).toBe(false);
   await keys(app, "mod+shift+p");
-  await app.wait(400);
+  await app.waitFor("text:No speaker");
   await app.screenshot(`${OUT}/print-speaker.png`);
-  expect(app.shows("text:No speaker")).toBe(true);
 });
 
 run("with the first lines selected the Note button lies below them, not on the title", async () => {

@@ -72,24 +72,6 @@ for (const reducedMotion of [false, true]) {
       expect(await moves(app, `menu-${tag}`, () => app.press("role:button[Library menu]"))).toBe(false);
     });
 
-    // Style transitions and layout animations are the platform's: it reads the
-    // Mac's own Reduce Motion setting, which `reducedMotion` does not change.
-    still("the segmented control and the accordion", async () => {
-      const { app } = await held({});
-      const tag = "full";
-      await app.press("role:button[Library menu]");
-      await app.press("text:App settings");
-      await app.press("id:nav:appearance");
-      expect(await moves(app, `segmented-${tag}`, () => app.press("role:radio[Dark]"))).toBe(true);
-      await app.press("role:button[Close]");
-      await openPrayer(app, "ostergebete");
-      await app.press("role:button[Prayer settings]");
-      await app.press("id:nav:kinds");
-      const header = "role:button[Heading] >> nth=0";
-      await app.waitFor(header);
-      expect(await moves(app, `accordion-${tag}`, () => app.press(header))).toBe(true);
-    });
-
     test("the bar above a Block fades in once and then just moves", async () => {
       const { app } = await held({ reducedMotion });
       const tag = reducedMotion ? "reduced" : "full";

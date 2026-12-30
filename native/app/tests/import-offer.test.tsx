@@ -6,7 +6,7 @@
  */
 import { describe, expect, open, test, type App } from "nsh/test";
 import { mkdir, writeFile } from "fs/promises";
-import { APP, cells, copyLibrary, frames, prayerOnDisk, fill, scratchDir, still, recentStorage, submitImport } from "./helpers";
+import { APP, cells, copyLibrary, frames, prayerOnDisk, fill, scratchDir, still, recentStorage, submitImport, choose } from "./helpers";
 
 /** Petitions under a label no rule knows, each answered by the same line. */
 const LITANY = [
@@ -42,10 +42,12 @@ const run = process.env.PRAYER_TOOLKIT_REAL_INPUT ? test : test.skip;
 const shot = (app: App, name: string) => app.screenshot(`${APP}/.nsh/shots/offer-${name}.png`);
 
 async function contextPick(app: App, row: number, menu: "Kind" | "Speaker", item: string) {
+  // A row still moving takes the right click somewhere else.
+  await still(app);
   await app.rightClick(`id:${cells(app)[row]!.id}`);
   await app.waitFor(`text:${menu}`);
   await app.hover(`text:${menu}`);
-  await app.press(`text:${item}`);
+  await choose(app, `text:${item}`);
   await app.wait(400);
 }
 
@@ -161,7 +163,7 @@ describe("All N like it, for speakers", () => {
     await app.hover("text:Speaker");
     await app.waitFor("text:All 4 like it");
     await app.hover("text:All 4 like it");
-    await app.press("text:Chor >> nth=1");
+    await choose(app, "text:Chor >> nth=1");
     await app.wait(500);
     // A change of several Blocks offers nothing.
     expect(app.shows("id:offer")).toBe(false);

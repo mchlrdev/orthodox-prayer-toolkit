@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { installLinux, installWindows, macInstallScript } from "../electron/nativeMove/install";
 
 const work = realpathSync(mkdtempSync(join(tmpdir(), "native-move-")));
@@ -74,44 +74,45 @@ describe.skipIf(process.platform !== "darwin")("moving to the native app on macO
     killApps();
   });
 
-  function expectOldBack(s: Scene) {
+  async function expectOldBack(s: Scene) {
     expect(version(s.installed)).toBe("old");
     expect(beside(s)).toEqual(["Orthodox Prayer Toolkit.app"]);
     expect(readFileSync(s.failed, "utf8")).not.toBe("");
-    expect(running(s.installed)).toBe(true);
+    // `open` returns before the app is in the process list (the stand-in starts it in the background).
+    await vi.waitFor(() => expect(running(s.installed)).toBe(true), { timeout: 4000, interval: 50 });
     killApps();
   }
 
-  it("keeps the old app when the new one cannot be copied", () => {
+  it("keeps the old app when the new one cannot be copied", async () => {
     const s = scene("no-copy");
     rmSync(s.fresh, { recursive: true });
     expect(run(s).status).not.toBe(0);
-    expectOldBack(s);
+    await expectOldBack(s);
   });
 
-  it("restores the old app when the new one cannot be moved into place", () => {
+  it("restores the old app when the new one cannot be moved into place", async () => {
     const s = scene("no-move");
     const shim = join(s.dir, "shim");
     mkdirSync(shim);
     // The second move is the new app's; the first set the old one aside.
     writeFileSync(join(shim, "mv"), `#!/bin/sh\necho x >> "${shim}/count"\n[ "$(wc -l < "${shim}/count")" -eq 2 ] && exit 1\nexec /bin/mv "$@"\n`, { mode: 0o755 });
     expect(run(s, { path: shim }).status).not.toBe(0);
-    expectOldBack(s);
+    await expectOldBack(s);
   });
 
-  it("restores the old app when the new one quits at once", () => {
+  it("restores the old app when the new one quits at once", async () => {
     const s = scene("quits", "dies");
     expect(run(s).status).not.toBe(0);
-    expectOldBack(s);
+    await expectOldBack(s);
   });
 
-  it("restores the old app when the new one cannot be opened", () => {
+  it("restores the old app when the new one cannot be opened", async () => {
     const s = scene("no-open");
     const open = join(s.dir, "open.sh");
     // Fails for the new app only.
     writeFileSync(open, `#!/bin/sh\n[ "$(cat "$1/Contents/version")" = new ] && exit 1\nexec "${join(work, "open.sh")}" "$1"\n`, { mode: 0o755 });
     expect(run(s, { open }).status).not.toBe(0);
-    expectOldBack(s);
+    await expectOldBack(s);
   });
 
   it("changes nothing while the old app is still running", () => {

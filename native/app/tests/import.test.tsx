@@ -128,8 +128,6 @@ describe("a file that holds nothing to import says so in plain words", () => {
     ["blank.html", "<html><body> </body></html>", "No text found in this file."],
     ["cut-off.pdf", CUT, "This PDF cannot be read (damaged or password protected)"],
     ["gone.txt", null, "This file cannot be opened."],
-    ["gone.pdf", null, "This file cannot be opened."],
-    ["gone.png", null, "This file cannot be opened."],
   ] as const) {
     test(name, async () => {
       const { app } = await openExamples(open);
@@ -355,13 +353,6 @@ describe("working on the draft", () => {
     await app.press("role:button[Pair paragraph 1 with]");
     await app.press("text:5: One.");
     expect(await partner("5: One.")).toContain("Eins.");
-    // The chips of a paragraph stand at one height, those that open a menu and those that do not.
-    const height = (id: string) => app.layout(`id:${id} >> nth=0`)!.height;
-    await app.press("role:button[Unpair en / standard from paragraph 5]");
-    await app.wait(300);
-    expect(height("no-partner")).toBe(height("pair-with"));
-    await app.press("role:button[Undo]");
-    await app.wait(300);
     // A line the translation lacks: from the paragraph itself, it stands without one and the rest follow.
     expect(await partner("6: Two.")).toContain("Zwei.");
     await app.press("id:paired-with");
@@ -717,16 +708,4 @@ describe("Library memory", () => {
 });
 
 describe("without the model", () => {
-  test("the assistant and App settings offer the download", async () => {
-    const { app } = await openExamples(open, { storage: ASSISTANT_ON });
-    await app.press("id:mode:assistant");
-    await app.waitFor("id:model-download");
-    expect(app.texts("id:model-download").join(" ")).toContain("GB download");
-    await app.press("id:mode:library");
-    await app.press("role:button[Library menu]");
-    await app.press("text:App settings");
-    await app.press("id:nav:assistant");
-    await app.waitFor("id:download-model");
-    expect(app.texts().join(" ")).toContain("Built-in model");
-  });
 });

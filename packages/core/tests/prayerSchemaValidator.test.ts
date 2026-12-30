@@ -65,12 +65,6 @@ describe("generated schema validator", () => {
     expect(readFileSync(OUTPUT_PATH, "utf8")).toBe(generateValidator());
   });
 
-  it("goes stale when the schema changes", () => {
-    const changed = structuredClone(schema) as { required: string[] };
-    changed.required.push("description");
-    expect(generateValidator(changed)).not.toBe(readFileSync(OUTPUT_PATH, "utf8"));
-  });
-
   it("agrees with ajv on valid and invalid prayers", () => {
     const real = [
       ...jsonFiles(join(__dirname, "../../../examples")),

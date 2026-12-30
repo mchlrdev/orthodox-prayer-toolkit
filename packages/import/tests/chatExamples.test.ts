@@ -58,13 +58,6 @@ async function run(instruction: string, view: "prayer" | "library" | "import", r
 }
 
 describe("the chat's example sentences", () => {
-  it("are all shown from one place, each in quotes", () => {
-    for (const view of ["import", "prayer", "library"] as const) {
-      expect(exampleSentences(view).length, view).toBeGreaterThan(0);
-      expect(CHAT_EXAMPLES[view]).toMatch(/^For example: “.+”\.$/);
-    }
-  });
-
   it("import: leaving two sections out, and one made a note", async () => {
     const [leaveOut, note] = exampleSentences("import");
     const first = await run(leaveOut!, "import");

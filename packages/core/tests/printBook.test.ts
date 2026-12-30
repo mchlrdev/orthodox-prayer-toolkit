@@ -95,16 +95,11 @@ describe("buildPrintBook", () => {
     expect(geometry.columns[0]!.font).toBe(DEFAULT_PRINT_FONT);
     expect(source).toContain("hyphenate: true");
     expect(source).not.toContain(SOFT_HYPHEN);
+    // Black is pure K, and the line pitch is what the source sets.
+    expect(source).toContain("cmyk(0%, 0%, 0%, 100%)");
+    expect(geometry.linePitch).toBeCloseTo(geometry.baseSize * 1.17);
   });
 
-  it("sets black as pure K", () => {
-    const { source } = buildPrintBook({
-      prayers: [prayer],
-      columns: [{ lang: "de", variant: "standard" }],
-      styles: DEFAULT_KIND_STYLES,
-    });
-    expect(source).toContain("cmyk(0%, 0%, 0%, 100%)");
-  });
 });
 
 describe("buildPrintBook front matter", () => {
@@ -135,10 +130,6 @@ describe("buildPrintBook front matter", () => {
     expect(source).toContain("not opt-padding(n)");
   });
 
-  it("reports the line pitch it sets", () => {
-    const { geometry } = buildPrintBook(base);
-    expect(geometry.linePitch).toBeCloseTo(geometry.baseSize * 1.17);
-  });
 });
 
 describe("print language tags", () => {

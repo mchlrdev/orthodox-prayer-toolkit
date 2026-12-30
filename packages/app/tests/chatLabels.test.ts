@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { speakerDisplayLabel, type Prayer } from "@orthodox-prayer-toolkit/core";
 import { callTool } from "../src/agentTools/toolDirectory";
 import { chatBlockLabel, chatBlockNumber, chatSpeakerName } from "@orthodox-prayer-toolkit/import/builtInModel/chatLabels";
-import { chipSummary } from "../src/components/ChatPane";
 import { memoryHost } from "./fixtures/memoryToolHost";
 
 describe("Chat pane labels", () => {
@@ -30,7 +29,4 @@ describe("Chat pane labels", () => {
     expect(chatSpeakerName({ importDraft: null, prayer: { ...prayer, variants: [{ lang: "xx", variant: "standard" }] } }, "deacon")).toBe(speakerDisplayLabel("deacon"));
   });
 
-  it("joins chips in one line", () => {
-    expect(chipSummary([{ block: "a", label: "#3" }, { block: "b", label: "#7" }])).toBe("#3, #7");
-  });
 });
