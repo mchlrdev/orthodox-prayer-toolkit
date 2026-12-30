@@ -76,6 +76,8 @@ sh tests/all.sh check headless   # only the parts named
 sh tests/all.sh failed           # after a red run: only what failed, not everything again
 ```
 
+A full run takes about 17 minutes. Start it as a background task and wait for its notification; do not poll it with `sleep` loops. A failed part names its tests as soon as it ends, so fixing can start then.
+
 It runs what does not disturb each other side by side, holds the display awake, prints the time and result of each part and exits non-zero if one failed (logs: `target/all-logs/`). While working, run the test file you change; before finishing, the parts for what you changed:
 
 | Changed | Parts |

@@ -99,6 +99,8 @@ step() {
   seconds=$(($(date +%s) - start))
   echo "$name $result $seconds" >>"$L/summary"
   echo "$name: $result (${seconds}s)"
+  # Named at once: the other parts may run for many minutes more.
+  [ $result = ok ] || grep '^✗ ' "$L/$name.log" | head -5
 }
 
 # What every part builds on: Core's build and the import's reader helper.
