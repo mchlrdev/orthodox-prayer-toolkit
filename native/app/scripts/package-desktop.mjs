@@ -5,7 +5,7 @@
 //   node scripts/package-desktop.mjs
 // Windows needs Inno Setup 6 (ISCC.exe on PATH, ISCC, or its default folder).
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -53,8 +53,25 @@ for (const helper of ["prayer-reader", "prayer-model"]) {
   if (!windows) chmodSync(join(folder, file), 0o755);
 }
 
+/**
+ * Microsoft's C and C++ runtime, which a fresh Windows does not have: the DLLs
+ * the three programs load, copied beside them from Visual Studio's folder for
+ * redistribution.
+ */
+function addVcRuntime() {
+  const vswhere = join(process.env["ProgramFiles(x86)"] ?? "", "Microsoft Visual Studio", "Installer", "vswhere.exe");
+  const studio = execFileSync(vswhere, ["-latest", "-products", "*", "-property", "installationPath"], { encoding: "utf8" }).trim();
+  const redist = join(studio, "VC", "Redist", "MSVC");
+  const versions = readdirSync(redist).filter((name) => /^\d+\./.test(name)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+  const x64 = join(redist, versions.at(-1) ?? "", "x64");
+  const crt = readdirSync(x64).find((name) => /^Microsoft\.VC\d+\.CRT$/.test(name));
+  if (!crt) throw new Error(`No Visual C++ runtime in ${x64}.`);
+  for (const dll of ["vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"]) copyFileSync(join(x64, crt, dll), join(folder, dll));
+}
+
 const stem = `${SLUG}-${version}-${windows ? "windows" : "linux"}-x86_64`;
 if (windows) {
+  addVcRuntime();
   // Not the folder the Electron app installs into (Programs\Orthodox Prayer
   // Toolkit): the two must not mix, and either uninstaller takes its folder.
   const script = join(build, `${NAME}.iss`);
@@ -67,8 +84,12 @@ if (windows) {
     join(process.env["ProgramFiles(x86)"] ?? "", "Inno Setup 6", "ISCC.exe"),
     join(process.env.ProgramFiles ?? "", "Inno Setup 6", "ISCC.exe"),
   ].find((path) => path && existsSync(path));
-  run(found ?? "ISCC.exe", [script]);
-  copyFileSync(join(build, `${NAME}-setup.exe`), join(out, `${stem}-setup.exe`));
+  // nsh's own installer lacks the helpers and the runtime. Without /O, Inno
+  // Setup writes into a folder of its own and that one would stay.
+  const setup = join(build, `${NAME}-setup.exe`);
+  rmSync(setup, { force: true });
+  run(found ?? "ISCC.exe", [`/O${build}`, script]);
+  copyFileSync(setup, join(out, `${stem}-setup.exe`));
   // Windows' own tar writes zip files; the one of Git Bash does not.
   run(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), ["-a", "-cf", join(out, `${stem}.zip`), "-C", build, NAME]);
 } else {

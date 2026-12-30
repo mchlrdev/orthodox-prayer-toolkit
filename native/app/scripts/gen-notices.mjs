@@ -194,6 +194,7 @@ const content = `${[
   "",
   ...libraries,
   "- llama.cpp is part of the crate llama-cpp-sys-2 below, with its license.",
+  ...(platform === "windows" ? ["- Microsoft Visual C++ Runtime (vcruntime140.dll, msvcp140.dll): redistributed under the terms of Visual Studio."] : []),
   "",
   "RUST CRATES",
   "",
