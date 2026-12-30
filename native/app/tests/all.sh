@@ -5,6 +5,8 @@
 #   sh tests/all.sh full                  before a release and when screens changed:
 #                                         the pictures too, and the scan downloads anew
 #   sh tests/all.sh headless recovery     only these parts
+#   sh tests/all.sh failed                only what failed in the last run: the
+#                                         failed tests where a part is one `nsh test`
 # Parts, in the order they run:
 #   check     nsh check (types of the app, its Rust extensions)
 #   repo      pnpm test, pnpm typecheck                       alone
@@ -38,6 +40,27 @@ if [ "$*" = full ]; then
   PARTS=$ALL
   fresh=1
 fi
+
+L="$APP/target/all-logs"
+# Names of the tests to repeat, one file for each part.
+F="$APP/target/all-failed"
+rm -rf "$F"
+mkdir -p "$F"
+if [ "$*" = failed ]; then
+  [ -f "$L/summary" ] || { echo "No earlier run to repeat."; exit 2; }
+  PARTS=$(grep ' FAILED ' "$L/summary" | cut -d' ' -f1 | grep -v '^prepare$' | tr '\n' ' ')
+  [ -n "$PARTS" ] || { echo "Nothing failed in the last run."; exit 0; }
+  # Parts that are one `nsh test`: a part of several commands stops at its first
+  # failure, so what came after it has not run and the part is repeated whole.
+  for part in headless errors model mac input motion; do
+    case " $PARTS " in *" $part "*) ;; *) continue ;; esac
+    lines=$(grep '^✗ ' "$L/$part.log")
+    # A failure that names no test (a file that did not load): the whole part.
+    { [ -n "$lines" ] && ! printf '%s\n' "$lines" | grep -qv ' › '; } || continue
+    printf '%s\n' "$lines" |
+      sed -E 's/ \(([0-9]+m )?[0-9.]+m?s\)( \([0-9]+ attempts\))?$//; s/.* › //' >"$F/$part"
+  done
+fi
 for part in $PARTS; do
   case " $ALL " in
     *" $part "*) ;;
@@ -46,7 +69,6 @@ for part in $PARTS; do
 done
 want() { case " $PARTS " in *" $1 "*) return 0 ;; esac; return 1; }
 
-L="$APP/target/all-logs"
 rm -rf "$L"
 mkdir -p "$L"
 
@@ -70,6 +92,9 @@ step() {
   name=$1
   shift
   start=$(date +%s)
+  NSH_FILTERS=
+  [ -s "$F/$name" ] && NSH_FILTERS="$F/$name"
+  export NSH_FILTERS
   if "$@" >"$L/$name.log" 2>&1; then result=ok; else result=FAILED; fi
   seconds=$(($(date +%s) - start))
   echo "$name $result $seconds" >>"$L/summary"

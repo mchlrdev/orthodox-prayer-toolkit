@@ -46,6 +46,8 @@ In `native/app`. Every `nsh` command goes through `scripts/locked.sh`: they all 
 What keeps them apart: each test has a Library and settings of its own; only the macOS-host lane has windows, the platform's input and the system clipboard; only `e2e` uses the agent's port. Before the lanes start, both hosts are built, so they never compile at once. A new part goes into the lane of the host it needs; one that shares a folder, port or the clipboard with the other lane goes into that lane or runs alone.
 
 `nsh test` itself runs headless test files side by side, but takes one file at a time with `--target macos`, and the tests of a file always run one after another.
+
+After a red run, `sh tests/all.sh failed` repeats the parts that failed, and in the parts that are one `nsh test` only the failed tests. It is not a full check: run everything once more before a release.
 | `node scripts/gen-notices.mjs` | The third-party licences the app ships with, and `runner.Cargo.lock` (commit both). CI checks them: run it after changing a dependency |
 | `cargo test` | In `native/` and in each `native/app/ext/*` (each is its own workspace) |
 

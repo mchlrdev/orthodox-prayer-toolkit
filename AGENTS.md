@@ -73,6 +73,7 @@ In `native/app`, one command (macOS):
 sh tests/all.sh                  # every check, without the pictures
 sh tests/all.sh full             # before a release, and when screens changed: pictures too, the scan downloads anew
 sh tests/all.sh check headless   # only the parts named
+sh tests/all.sh failed           # after a red run: only what failed, not everything again
 ```
 
 It runs what does not disturb each other side by side, holds the display awake, prints the time and result of each part and exits non-zero if one failed (logs: `target/all-logs/`). While working, run the test file you change; before finishing, the parts for what you changed:
