@@ -15,10 +15,11 @@ const ID = "ostergebete";
 
 type Theme = "light" | "dark";
 
-async function start(theme: Theme, lib: "a" | "d" | `${"m" | "c" | "f" | "g" | "n" | "p"}-${Theme}` | null, size: { width?: number; seen?: string } = {}) {
+async function start(theme: Theme, lib: "a" | "d" | `${"m" | "c" | "f" | "g" | "n" | "p"}-${Theme}` | null, size: { width?: number; seen?: string; more?: Record<string, string> } = {}) {
   const storage: Record<string, string> = {
     "orthodox-prayer-toolkit.whats-new": JSON.stringify({ lastSeenWhatsNew: size.seen ?? "9999.0.0" }),
     "orthodox-prayer-toolkit.appearance-prefs": JSON.stringify({ colorScheme: theme }),
+    ...size.more,
   };
   if (lib) {
     const path = `${LIBS}/${lib}/examples`;
@@ -62,8 +63,8 @@ function cellOfRow(app: App, row: number) {
   return cells.filter((c) => Math.round(c.y) === tops[row]).sort((a, b) => a.x - b.x)[0]!;
 }
 
-async function inPrayer(theme: Theme, columns = 1) {
-  const app = await start(theme, "a");
+async function inPrayer(theme: Theme, columns = 1, more?: Record<string, string>) {
+  const app = await start(theme, "a", { more });
   await openLibrary(app);
   await openPrayer(app);
   if (columns === 2) await twoColumns(app);
@@ -155,7 +156,8 @@ for (const theme of ["light", "dark"] as const) {
   });
 
   picture(`${theme}: library settings`, async () => {
-    const app = await inPrayer(theme);
+    // The Memory pane only shows with the Assistant on.
+    const app = await inPrayer(theme, 1, ASSISTANT_ON);
     await app.press("role:button[Library menu]");
     await app.press("text:Library settings");
     for (const pane of ["library", "styles", "templates", "memory"]) {

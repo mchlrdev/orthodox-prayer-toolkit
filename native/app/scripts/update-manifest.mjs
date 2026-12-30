@@ -1,13 +1,11 @@
 // Writes latest.json and latest.json.sig for the update archives of one version
-// in a folder, with the notes from releaseNotes.ts and, for the old app's move,
-// the Windows installer (platform "windows-x86_64-setup", which nsh's updater
-// does not look at). The release workflow runs it once over all platforms:
+// in a folder, with the notes from releaseNotes.ts. The release workflow runs it
+// once over all platforms:
 //   node scripts/update-manifest.mjs <version> [folder]
 // Env: UPDATE_KEY (default ~/.config/orthodox-prayer-toolkit/update-keys/release.secret),
 // UPDATE_BASE_URL (default: the GitHub release v<version>), UPDATE_PUBLIC_KEY
 // (tests: a key other than nsh.json's).
 import { execFileSync } from "node:child_process";
-import { createHash, createPrivateKey, sign } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -66,32 +64,6 @@ try {
     rmSync(join(out, "latest.json"), { force: true });
     process.exit(1);
   }
-  addInstallers();
 } finally {
   rmSync(work, { recursive: true, force: true });
-}
-
-/** nsh lists only what its updater installs; the old app also needs the installer. */
-function addInstallers() {
-  const setup = readdirSync(out).find((name) => name.endsWith(`-${version}-windows-x86_64-setup.exe`));
-  if (!setup) return;
-  const path = join(out, "latest.json");
-  const manifest = JSON.parse(readFileSync(path, "utf8"));
-  const bytes = readFileSync(join(out, setup));
-  manifest.platforms["windows-x86_64-setup"] = {
-    url: `${baseUrl}/${setup}`,
-    sha256: createHash("sha256").update(bytes).digest("hex"),
-    size: bytes.length,
-  };
-  const written = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
-  // Signed as nsh-updater signs: its context, then the manifest's bytes.
-  const secret = createPrivateKey({
-    // PKCS #8 around the key file's 32 bytes.
-    key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(readFileSync(key, "utf8").trim(), "base64")]),
-    format: "der",
-    type: "pkcs8",
-  });
-  const signature = sign(null, Buffer.concat([Buffer.from("nsh-updater-manifest\0"), written]), secret);
-  writeFileSync(path, written);
-  writeFileSync(join(out, "latest.json.sig"), `${signature.toString("base64")}\n`);
 }
