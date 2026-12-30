@@ -11,6 +11,7 @@ import { columnLayout } from "./geometry";
 import { contentRuns } from "./content";
 import { surfaceWiring, type WiringEvents } from "./wiring";
 import type { CellRange, EditorColumn, EditorRow, PrayerEditorProps } from "./types";
+import type { Rect } from "./types";
 
 const timing = !!process.env.PRAYER_EDITOR_TIMING;
 
@@ -22,8 +23,6 @@ export type PrayerSurfaceExtras = {
   /** The pointer is over an inline note (null: it left). */
   onNoteHover?: (e: (CellRange & { rect: Rect }) | null) => void;
 };
-
-type Rect = { x: number; y: number; width: number; height: number };
 
 function rowData(row: EditorRow, columns: readonly EditorColumn[]) {
   return {

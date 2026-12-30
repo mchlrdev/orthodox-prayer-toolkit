@@ -248,9 +248,12 @@ export function guardLibrary(go: () => void): void {
   else go();
 }
 
-/** Before the app goes away: asks when a draft is open. */
+/** Set by the dialog: a recognition has no draft yet, and takes up to an hour. */
+export const scanRunning = signal(false);
+
+/** Before the app goes away: asks when a draft is open or a scan is being recognised. */
 export function guardImport(go: () => void, stay: () => void = () => {}): void {
-  if (importing()) askLeaving({ to: "quit", go, stay });
+  if (importing() || untracked(scanRunning)) askLeaving({ to: "quit", go, stay });
   else go();
 }
 

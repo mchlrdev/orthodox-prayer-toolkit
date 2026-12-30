@@ -14,6 +14,7 @@ import {
 } from "@orthodox-prayer-toolkit/core";
 import type { ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
 import { level } from "./sourceView";
+import type { StartImportInput } from "./useImportDraft";
 
 /**
  * Editor actions on the Import draft preview → Import operations. The
@@ -244,11 +245,9 @@ export function pairOps(draft: ImportDraft, { block, variant, from }: PairItem):
   return [{ op: "unpairVariant", block, variant, above: at(from) > at(block) }, taken];
 }
 
-export type AddColumnInput = {
+export type AddColumnInput = Pick<StartImportInput, "origin" | "variant"> & {
   /** 0-based text column (`segmentColumn`). */
   column: number;
-  origin: string;
-  variant: ActiveVariant;
 };
 
 /** Second language from another Source: new Variant, its blocks, paired by order. */

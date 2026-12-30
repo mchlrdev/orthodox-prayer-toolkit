@@ -49,12 +49,10 @@ export type EditorRow = {
 export type EditorMatch = { blockId: string; column: string; start: number; end: number; current: boolean };
 
 /** A row's box relative to the surface's top left corner. */
-export type RowRect = {
+export type Rect = { x: number; y: number; width: number; height: number };
+
+export type RowRect = Rect & {
   blockId: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
   /** From the top of the layer: where the row is in the scrolled text. */
   top: number;
   /** The `head` and `tail` room that `height` has in it, from the same layout. */
@@ -69,7 +67,7 @@ export type SelectionChange = CellRange & {
   /** The selection (or caret) is inside an inline note. */
   overNote: boolean;
   /** Caret box relative to the surface, when known. */
-  rect: { x: number; y: number; width: number; height: number } | null;
+  rect: Rect | null;
   /** On the print pages: the space between a Prayer title above and the box. */
   room?: number | null;
 };
@@ -133,7 +131,7 @@ export type PrayerEditorProps = {
   lead?: number;
   /** Words to underline as unsure (scans). */
   unclear?: EditorMatch[];
-  onUnclearHover?: (rect: { x: number; y: number; width: number; height: number } | null) => void;
+  onUnclearHover?: (rect: Rect | null) => void;
   ref?: (handle: EditorHandle) => void;
 
   /** `documentId`: the Prayer the text was typed into, perhaps no longer the one shown. */

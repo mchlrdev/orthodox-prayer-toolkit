@@ -20,6 +20,7 @@ import {
   type Block,
   type InlineContent,
   type Prayer,
+  type Translation,
   type ValidationError,
   type VariantMeta,
 } from "@orthodox-prayer-toolkit/core";
@@ -37,6 +38,8 @@ import * as s from "./schema";
 import { ToolError } from "./tool";
 import { cellPlainText, findVariant, parseNewRef, variantRef, VARIANT_HELP } from "./view";
 
+/** One printed speaker label. */
+export const speakerLabel = s.object({ name: s.optional(s.string()), short: s.optional(s.string()) });
 const run = s.object({ t: s.oneOfStrings(["text", "note"]), v: s.string() });
 export const inline = s.union([s.string(), s.array(run)], {
   description: 'A string, or runs [{"t":"text","v":"…"},{"t":"note","v":"…"}] when it holds inline notes.',
@@ -113,7 +116,7 @@ export const editOp = s.tagged("op", {
     source: s.optional(s.string({ minLength: 1 })),
     rtl: s.optional(s.boolean()),
     speakers: s.optional(
-      s.record(s.object({ name: s.optional(s.string()), short: s.optional(s.string()) }), {
+      s.record(speakerLabel, {
         description: 'Printed labels per speaker id; "" removes one.',
       }),
     ),
@@ -130,7 +133,7 @@ export const editOp = s.tagged("op", {
 });
 
 export type EditOp = s.Infer<typeof editOp>;
-export type Content = { text?: InlineContent; lines?: InlineContent[] };
+export type Content = Pick<Translation, "text" | "lines">;
 
 function indexOfBlock(prayer: Prayer, id: string): number {
   const index = prayer.structure.findIndex((b) => b.id === id);

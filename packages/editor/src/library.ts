@@ -1,9 +1,10 @@
 import type { Prayer } from "@orthodox-prayer-toolkit/core";
 import type { CatalogEntry } from "./catalog";
+import type { ActiveVariant } from "./variant";
 
 export type LibraryEntry = CatalogEntry;
 
-export function emptyPrayer(id: string, column: { lang: string; variant: string } = { lang: "de", variant: "standard" }): Prayer {
+export function emptyPrayer(id: string, column: ActiveVariant = { lang: "de", variant: "standard" }): Prayer {
   return {
     id,
     type: "prayer",

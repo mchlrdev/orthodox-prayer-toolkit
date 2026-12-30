@@ -4,10 +4,7 @@ import {
   normalizeLibraryManifest,
   sanitizeStyles,
   sanitizeTemplates,
-  type KindTemplate,
   type LibraryManifest,
-  type StyleMap,
-  type ValidationError,
 } from "@orthodox-prayer-toolkit/core";
 import { mergeCatalogs } from "./patch";
 import type { PrayerToolkitApi } from "../host";
@@ -38,11 +35,7 @@ async function loadManifest(
   return null;
 }
 
-export type LibraryStylesState = {
-  libraryStyles: StyleMap;
-  styleErrors: ValidationError[];
-  libraryStylesRaw: unknown;
-};
+export type LibraryStylesState = Pick<LibraryCatalog, "libraryStyles" | "styleErrors" | "libraryStylesRaw">;
 
 /**
  * Parse `styles.json` text (null = no file); keeps the raw object for
@@ -68,11 +61,7 @@ export function parseLibraryStyles(stylesRaw: string | null): LibraryStylesState
   };
 }
 
-export type LibraryTemplatesState = {
-  templates: KindTemplate[];
-  templateErrors: ValidationError[];
-  templatesRaw: unknown;
-};
+export type LibraryTemplatesState = Pick<LibraryCatalog, "templates" | "templateErrors" | "templatesRaw">;
 
 /** Parse `templates.json` text (null = no file). */
 export function parseLibraryTemplates(

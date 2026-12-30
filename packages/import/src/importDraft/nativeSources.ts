@@ -31,7 +31,7 @@ export type ScanPdfResult = {
   pages: Array<{ page: number; width: number; height: number; scale: number; lines: OcrLine[] }>;
 };
 
-type SourceOptions = { id?: string; name?: string };
+export type SourceOptions = { id?: string; name?: string };
 
 export function htmlSource(result: HtmlResult, options: ReadHtmlOptions = {}): Source {
   const doc = treeDocument(result.root) as unknown as Document;

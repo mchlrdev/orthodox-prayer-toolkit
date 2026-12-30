@@ -57,10 +57,7 @@ export function compactText(block: Block, translation: Block["translations"][num
   return lines.every((l) => typeof l === "string" && !l.includes("\n")) ? lines.join("\n") : lines;
 }
 
-export type CompactBlock = {
-  id: string;
-  kind: string;
-  speaker?: string;
+export type CompactBlock = Omit<Block, "translations"> & {
   text: Record<string, InlineContent | InlineContent[]>;
 };
 

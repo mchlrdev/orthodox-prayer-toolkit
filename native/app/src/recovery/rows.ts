@@ -10,12 +10,8 @@ import { api } from "../platform/api";
 import type { Leftover } from "./copies";
 import { workKey, type PrayerData } from "./work";
 
-export type Row = {
+export type Row = Pick<Leftover, "kind" | "path" | "title" | "time"> & {
   key: string;
-  kind: Leftover["kind"];
-  path: string;
-  title: string;
-  time: number;
   /** Oldest first: the last one is what is restored, the others lie under it. */
   copies: Leftover[];
   /** What happened to the Prayer since the last copy was written. */

@@ -14,6 +14,7 @@ import { onCommand } from "./commands";
 import { installBridge } from "../updates/bridge";
 import { isUnderRoot, resolveUnderRoot } from "./libraryFs";
 import { TRASH } from "./shortcut";
+import type { LibraryChange, TrashOutcome } from "@orthodox-prayer-toolkit/editor/host";
 
 const STYLES_FILE = ".orthodox-prayer-toolkit/styles.json";
 const TEMPLATES_FILE = ".orthodox-prayer-toolkit/templates.json";
@@ -73,8 +74,7 @@ export async function isDirectory(path: string): Promise<boolean> {
 
 // --- Watching ---------------------------------------------------------------
 
-type Change = { root: string; paths: string[] };
-const changeListeners = new Set<(change: Change) => void>();
+const changeListeners = new Set<(change: LibraryChange) => void>();
 let watch: { root: string; native: LibraryWatch } | null = null;
 /**
  * Mark of the text this app wrote (null: deleted), so its echo is not an
@@ -179,7 +179,7 @@ export const api: PrayerToolkitApi = {
     const chosen = await FileDialog.openFolder({ title: "Open prayer library folder" });
     return chosen ? allowChosen(chosen) : null;
   },
-  createLibraryFolder: async (opts: { name: string; manifestJson: string }): Promise<string | null> => {
+  createLibraryFolder: async (opts): Promise<string | null> => {
     const name = opts.name.trim();
     const parent = await FileDialog.openFolder({
       title: "Choose location for the new library",
@@ -258,7 +258,7 @@ export const api: PrayerToolkitApi = {
   },
   trashName: TRASH,
   trashText: async (libraryRoot: string, relativePath: string, expected: string) => {
-    const outcome = Files.trashText(inLibrary(libraryRoot, relativePath), expected) as "trashed" | "changed" | "no-trash";
+    const outcome = Files.trashText(inLibrary(libraryRoot, relativePath), expected) as TrashOutcome;
     if (outcome === "trashed") noteWrite(resolve(libraryRoot), relativePath, null);
     return outcome;
   },
@@ -312,7 +312,7 @@ export const api: PrayerToolkitApi = {
   confirmClose: () => closing.close(),
   setDirty: () => {},
   watchLibrary: async (libraryRoot: string | null) => watchLibrary(libraryRoot),
-  onLibraryChanged: (cb: (change: Change) => void) => subscribe(changeListeners, cb),
+  onLibraryChanged: (cb: (change: LibraryChange) => void) => subscribe(changeListeners, cb),
   onCommand: (cb: (command: string) => void) => onCommand(cb),
   runEdit: async (action: "cut" | "copy" | "paste" | "selectAll") => Menu.perform(action),
   // updates: "Restart now" with unsaved changes (src/updates).

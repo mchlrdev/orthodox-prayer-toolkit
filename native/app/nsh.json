@@ -8,6 +8,7 @@
     "publicKey": "Oqyw8arVaGrFn46Wz+8Evb2xPe2/V1MP3QRvddjqHtw="
   },
   "build": 1,
+  "singleInstance": true,
   "dependencies": {
     "agent-server": {
       "path": "ext/agent-server"

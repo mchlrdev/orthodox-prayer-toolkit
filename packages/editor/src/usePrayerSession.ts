@@ -129,6 +129,7 @@ import {
   hasUncommittedEdits,
   UNCOMMITTED_CHANGE_EVENT,
 } from "./appCommands";
+import type { NewLibrary } from "./session/types";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
@@ -561,7 +562,7 @@ export function usePrayerSession(opts?: {
   };
 
   /** Asks for the place and makes the folder; null: cancelled or refused (said). */
-  const makeLibraryFolder = async (input: { name: string; manifest: LibraryManifest }): Promise<string | null> => {
+  const makeLibraryFolder = async (input: NewLibrary): Promise<string | null> => {
     try {
       const root = await api.createLibraryFolder({
         name: input.name,

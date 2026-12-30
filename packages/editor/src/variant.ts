@@ -1,4 +1,6 @@
-export type ActiveVariant = { lang: string; variant: string };
+import type { VariantRef } from "@orthodox-prayer-toolkit/core";
+
+export type ActiveVariant = VariantRef;
 
 export function variantKey(v: ActiveVariant): string {
   return `${v.lang}::${v.variant}`;
@@ -21,7 +23,7 @@ export function variantLabel(v: ActiveVariant): string {
 /** Drop columns whose variants no longer exist; fall back to a valid pick. */
 export function reconcileVisibleVariants(
   columns: ActiveVariant[],
-  prayerVariants: { lang: string; variant: string }[],
+  prayerVariants: ActiveVariant[],
   fallback: ActiveVariant | null,
 ): ActiveVariant[] {
   const next = columns.filter((col) =>

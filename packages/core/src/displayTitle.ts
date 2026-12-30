@@ -1,9 +1,6 @@
-import type { Prayer } from "./types.js";
+import type { Prayer, VariantRef } from "./types.js";
 
-export type PreferredVariant = {
-  lang: string;
-  variant: string;
-};
+export type PreferredVariant = VariantRef;
 
 /**
  * Human-facing title for lists and headers.

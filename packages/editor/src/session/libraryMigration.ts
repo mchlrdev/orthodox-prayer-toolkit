@@ -39,6 +39,7 @@ import type {
   SessionNotice,
   SessionOpResult,
 } from "./types";
+import type { Skipped } from "./types";
 
 /**
  * Whether to ask to update the files to the new format. Counts the
@@ -123,7 +124,7 @@ export type LibraryMigrationReport = {
   written: string[];
   /** Paths with unsaved session edits: left alone, their next save migrates. */
   skippedUnsaved: string[];
-  failed: { path: string; reason: string }[];
+  failed: Skipped[];
   templatesWritten: boolean;
   stylesWritten: boolean;
 };
@@ -133,7 +134,7 @@ type DiskPrayer = { path: string; text: string; data: Prayer };
 type DiskRead = {
   prayers: DiskPrayer[];
   /** Files that could not be read or are not JSON (cannot be migrated). */
-  unreadable: { path: string; reason: string }[];
+  unreadable: Skipped[];
   /** Folders that cannot be read now: what they hold is unknown. */
   folders: string[];
 };

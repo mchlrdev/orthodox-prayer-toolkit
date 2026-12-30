@@ -13,11 +13,9 @@ import {
   resolveSpeakerExport,
   type SpeakerExportOptions,
 } from "./speakerExport.js";
-import type { Prayer, StyleMap, Translation } from "./types.js";
+import type { Prayer, StyleMap, Translation, VariantRef } from "./types.js";
 
-export type ExportHtmlOptions = {
-  lang: string;
-  variant: string;
+export type ExportHtmlOptions = VariantRef & {
   /** kind → HTML tag; missing or disallowed values become `div`. */
   tagMap?: Record<string, string>;
   wrapper?: {

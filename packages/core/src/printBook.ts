@@ -29,9 +29,9 @@ import {
   type CoverMarkupOptions,
   type CoverSettings,
 } from "./printCover.js";
-import type { Block, Prayer, StyleMap, VariantMeta } from "./types.js";
+import type { Block, Prayer, StyleMap, VariantMeta, VariantRef } from "./types.js";
 
-export type PrintColumn = { lang: string; variant: string };
+export type PrintColumn = VariantRef;
 
 /**
  * Typst `text` arguments for a BCP 47 tag. Typst takes only a 2–3 letter

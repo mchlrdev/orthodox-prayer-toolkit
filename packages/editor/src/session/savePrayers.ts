@@ -19,6 +19,7 @@ import { setDraftErrors } from "./operations";
 import { persistPrayer, warningNotice, writeRefusal } from "./persistPrayer";
 import { plainError } from "./plainError";
 import type { PrayerSessionState, SessionNotice, SessionOpResult } from "./types";
+import type { TrashOutcome } from "../host";
 
 type Work = { root: string; path: string };
 
@@ -220,7 +221,7 @@ async function write(
       const refused = writeRefusal(path, current.prayer, entries.values(), checked);
       if (refused) return stop(cannot, refused);
       const stays = `“${prayerName(next, path)}”: the damaged file could not be moved to the ${trashWord(api)}.`;
-      let outcome: "trashed" | "changed" | "no-trash";
+      let outcome: TrashOutcome;
       try {
         outcome = await api.trashText!(root, path, current.diskText!);
       } catch (err) {

@@ -2,8 +2,10 @@ import { readStored, writeStored } from "./stored";
 import {
   isAllowedHtmlTag,
   isAllowedWrapperTag,
+  type ParallelSpeakerExportOptions,
+  type SpeakerExportOptions,
 } from "@orthodox-prayer-toolkit/core";
-import type { ExportFormat, LayoutFormat } from "./session/renderExport";
+import type { ExportFormat, HtmlExportRequest, LayoutFormat } from "./session/renderExport";
 import type { ActiveVariant } from "./variant";
 
 const STORAGE_KEY = "orthodox-prayer-toolkit.export-prefs";
@@ -11,20 +13,11 @@ const STORAGE_KEY = "orthodox-prayer-toolkit.export-prefs";
 export type { ExportFormat, LayoutFormat };
 
 /** HTML-specific fields remembered with the rest of the Export form. */
-export type HtmlExportPrefs = {
-  tagMap: Record<string, string>;
-  wrapperEnabled: boolean;
-  wrapperTag: string;
-  wrapperAttributes: string;
-};
+export type HtmlExportPrefs = HtmlExportRequest;
 
-export type SpeakerPlacement = "inline" | "column" | "off";
-export type ParallelSpeakerPlacement =
-  | "inline-left"
-  | "inline-both"
-  | "column"
-  | "off";
-export type SpeakerForm = "name" | "short";
+export type SpeakerPlacement = SpeakerExportOptions["placement"];
+export type ParallelSpeakerPlacement = ParallelSpeakerExportOptions["placement"];
+export type SpeakerForm = SpeakerExportOptions["form"];
 
 const EXPORT_FORMATS: readonly string[] = [
   "flat-json",
@@ -45,17 +38,12 @@ export function isExportFormat(value: unknown): value is ExportFormat {
 }
 
 /** Per-prayer export preferences (cross-format + format-specific). */
-export type ExportPrefs = {
+export type ExportPrefs = Partial<HtmlExportPrefs> &
+  /** An empty `layoutPrefixStem` means bare kind names (no prefix). */
+  Partial<NonNullable<ExportPrefsPatch["layout"]>> & {
   format?: ExportFormat;
   variant?: ActiveVariant;
   includeBlocksWithoutTranslation?: boolean;
-  tagMap?: Record<string, string>;
-  wrapperEnabled?: boolean;
-  wrapperTag?: string;
-  wrapperAttributes?: string;
-  layoutFormat?: LayoutFormat;
-  /** Empty string means bare kind names (no prefix). */
-  layoutPrefixStem?: string;
   parallelLeft?: ActiveVariant;
   parallelRight?: ActiveVariant;
   parallelGutterColumn?: boolean;
@@ -100,10 +88,7 @@ export type ExportFormFields = {
   variant?: ActiveVariant | null;
   includeBlocksWithoutTranslation: boolean;
   html: HtmlExportPrefs;
-  layout: {
-    layoutFormat: LayoutFormat;
-    layoutPrefixStem: string;
-  };
+  layout: NonNullable<ExportPrefsPatch["layout"]>;
   parallelLeft?: ActiveVariant | null;
   parallelRight?: ActiveVariant | null;
   gutterColumn: boolean;

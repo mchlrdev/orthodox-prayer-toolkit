@@ -10,9 +10,10 @@ import { Button } from "../../ui/Button";
 import { TextField } from "../../ui/Field";
 import { Disclosure } from "../../ui/Disclosure";
 import { pick } from "../../app/store";
+import type { VariantMeta } from "@orthodox-prayer-toolkit/core";
 
 /** What a language of the new Prayer says. */
-export type LanguageValues = { title: string; source: string; license: string };
+export type LanguageValues = Pick<VariantMeta, "title" | "source" | "license">;
 export type PrayerValues = { id: string | null; type: string; tone: string; book: string; occasion: string };
 
 /** A tone is one of the eight, or none; what else is typed stays and is named. */

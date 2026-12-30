@@ -338,7 +338,7 @@ pnpm --filter @orthodox-prayer-toolkit/core test
 
 ## Speakers
 
-A Block may carry `speaker` (id, same rules as kind ids); a Variant may carry `speakers` (`{ [id]: { name?, short? } }`). `CURRENT_FORMAT_VERSION` is `3`; `validate` returns one error with `code: "format-version-newer"` for anything newer. `ValidationResult` always has `warnings` (e.g. `code: "speaker-name-missing"`, `code: "title-blank"`); `ok` is unaffected by them. A title of only spaces is read with that warning, and `validateForWrite` refuses it: everything that writes a Prayer (save, create, import, agent tools) uses it.
+A Block may carry `speaker` (id, same rules as kind ids); a Variant may carry `speakers` (`{ [id]: { name?, short? } }`). `CURRENT_FORMAT_VERSION` is `3`; `validate` returns one error with `code: "format-version-newer"` for anything newer. `ValidationResult` always has `warnings` (e.g. `code: "speaker-name-missing"`, `code: "title-blank"`, `code: "translation-unlisted"`); `ok` is unaffected by them. A title of only spaces is read with that warning, and `validateForWrite` refuses it: everything that writes a Prayer (save, create, import, agent tools) uses it.
 
 ### Speaker export options
 

@@ -1,4 +1,4 @@
-import type { Prayer, ValidationError } from "./types.js";
+import type { Prayer, ValidationError, VariantRef } from "./types.js";
 
 /** Where in a prayer a validation error points, for UI markers. */
 export type ValidationErrorLocation = {
@@ -6,7 +6,7 @@ export type ValidationErrorLocation = {
   /** Block the error belongs to (`/structure/{i}/…`), when it resolves. */
   blockId: string | null;
   /** Translation (column) inside that block, when the path names one. */
-  variant: { lang: string; variant: string } | null;
+  variant: VariantRef | null;
 };
 
 const STRUCTURE_PATH = /^\/structure\/(\d+)(?:\/translations\/(\d+))?(?:\/|$)/;

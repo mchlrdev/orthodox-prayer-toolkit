@@ -1,11 +1,9 @@
 import { isPlainObject } from "./plainObject.js";
 import { isKindPreset, type Prayer } from "./types.js";
 import type { KindTemplate } from "./templates.js";
+import type { VariantRef } from "./types.js";
 
-export type IndexedVariant = {
-  lang: string;
-  variant: string;
-};
+export type IndexedVariant = VariantRef;
 
 /**
  * Union of all kinds across a set of prayers (used on blocks or declared in

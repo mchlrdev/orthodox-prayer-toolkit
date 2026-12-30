@@ -2,7 +2,9 @@
  * The caret or selection placed last in the text or on the pages, so that
  * switching between the two keeps it.
  */
-export type PlacedCaret = { blockId: string; column: string; start: number; end: number };
+import type { CellRange } from "./types";
+
+export type PlacedCaret = CellRange;
 
 let last: PlacedCaret | null = null;
 

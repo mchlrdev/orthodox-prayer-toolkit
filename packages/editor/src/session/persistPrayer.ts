@@ -14,6 +14,7 @@ import { plainProblem } from "../plainProblem";
 import { plainError } from "./plainError";
 import { prayerFileText } from "./prayerFileText";
 import type { PersistResult } from "./types";
+import type { CatalogEntry } from "../catalog/types";
 
 export { prayerFileText };
 
@@ -135,7 +136,7 @@ const targetOf = (path: string, prayer: Prayer): string => path.slice(0, path.la
 export function writeRefusal(
   path: string,
   prayer: Prayer,
-  catalogEntries: Iterable<{ path: string; id: string | null }>,
+  catalogEntries: Iterable<Pick<CatalogEntry, "path" | "id">>,
   result = validateForWrite(prayer),
 ): string | null {
   if (!result.ok) {
@@ -167,7 +168,7 @@ export async function persistPrayer(
   path: string,
   prayer: Prayer,
   expected: string | null,
-  catalogEntries: Iterable<{ path: string; id: string | null }> = [],
+  catalogEntries: Iterable<Pick<CatalogEntry, "path" | "id">> = [],
   result = validateForWrite(prayer),
 ): Promise<PersistResult> {
   const refused = writeRefusal(path, prayer, catalogEntries, result);

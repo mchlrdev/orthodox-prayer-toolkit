@@ -210,6 +210,49 @@ describe("name and Source after a fetched scan", () => {
   }, 150_000);
 });
 
+/** No draft yet, but the recognition is work that closing or quitting would throw away. */
+describe("closing and quitting during text recognition", () => {
+  const LOST = "Text recognition is still running. Its result will be lost.";
+  const recognising = async (app: App, f: Files) => {
+    await hold();
+    await chooseImport(app);
+    await STEPS.find((step) => step.name === "a scan being recognised")!.start(app, f);
+  };
+  const asksThenContinues = async (app: App, ask: () => Promise<unknown>) => {
+    await ask();
+    await app.waitFor(LOST);
+    await app.press("role:button[Cancel]");
+    expect(app.quit()).toBe(false);
+    await writeFile(GATE, "");
+    await app.waitFor("id:import-workspace", { timeout: 20_000 });
+  };
+
+  run("the Mac's close button asks; a finished draft alone does not", async () => {
+    const f = await files();
+    const { app } = await openExamples(open);
+    await recognising(app, f);
+    await asksThenContinues(app, () => app.window("main").pressClose());
+    await app.window("main").pressClose();
+    await app.wait(300);
+    await app.reopen();
+    await app.waitFor("id:import-workspace");
+    expect(app.shows("text:Discard this import?")).toBe(false);
+  }, 90_000);
+
+  run("quitting asks, and Discard quits", async () => {
+    const f = await files();
+    const { app } = await openExamples(open);
+    await recognising(app, f);
+    await asksThenContinues(app, () => app.quitRequest());
+    await app.press("id:discard");
+    await app.press("id:confirm");
+    await recognising(app, f);
+    await app.quitRequest();
+    await app.press("id:confirm");
+    await app.waitUntil(() => app.quit());
+  }, 90_000);
+});
+
 /** The sorting runs beside the dialogs: what they do is theirs, its answers are its draft's. */
 describe("the input wins: beside the model", () => {
   const unsure = (app: App) => app.texts("id:import-workspace").join(" ").split("Verse?").length - 1;

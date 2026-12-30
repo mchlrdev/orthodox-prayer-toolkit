@@ -19,10 +19,8 @@ export const DEFAULT_SPEAKER_EXPORT: SpeakerExportOptions = {
 };
 
 /** Word table speaker options (`exportLayoutDocxParallel`). */
-export type ParallelSpeakerExportOptions = {
+export type ParallelSpeakerExportOptions = Omit<SpeakerExportOptions, "placement"> & {
   placement: "inline-left" | "inline-both" | "column" | "off";
-  form: "name" | "short";
-  separator: string;
 };
 
 export const DEFAULT_PARALLEL_SPEAKER_EXPORT: ParallelSpeakerExportOptions = {

@@ -60,6 +60,8 @@ There is **no** top-level canonical `title`. Human-facing titles come from the a
 | `rtl` | Optional. `true` when this **whole edition** is right-to-left. Omit for LTR (do not write `false`). |
 | `speakers` | Optional. Printed labels per Speaker id for this edition. See [Speakers](#speakers). |
 
+A translation whose `lang` and `variant` have no entry here is kept in the file but shown, printed and exported nowhere; `validate` warns (`translation-unlisted`).
+
 Church Slavonic script differences are **separate variants** under `cu`, not a schema field. Direction is the optional `rtl` flag on that variant — not inferred from `lang`.
 
 Kind-level direction (`dir`: `rtl` / `ltr`) lives in library `styles.json`, not on blocks. A set kind `dir` overrides the variant; omit the token to inherit.

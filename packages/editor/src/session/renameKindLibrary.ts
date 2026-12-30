@@ -39,6 +39,7 @@ import {
   writeLibraryTemplatesFile,
 } from "./libraryFiles";
 import type { KindRenamePlan, PrayerSessionState, SessionDraft, SessionNotice, SessionOpResult } from "./types";
+import type { Skipped } from "./types";
 
 
 /** The prayer uses `kind` on a block or declares it in `kinds`. */
@@ -131,7 +132,7 @@ type KindPaths = {
    * Why nothing may be written: files that cannot be rewritten (in conflict,
    * not valid on disk), and files whose Kinds nobody knows.
    */
-  blocked: { path: string; reason: string }[];
+  blocked: Skipped[];
 };
 
 /**
@@ -223,7 +224,7 @@ export async function planKindRename(
   from: string,
   to: string,
   opts: { drafts: Drafts },
-): Promise<KindRenamePlan & { blocked: { path: string; reason: string }[] }> {
+): Promise<KindRenamePlan & { blocked: Skipped[] }> {
   const empty = { from, to, affectedPaths: [], affectedTemplates: [], blocked: [] };
   if (isKindPreset(from)) return empty;
   const { paths: affectedPaths, blocked } = await collectKindPaths(
@@ -258,7 +259,7 @@ export function kindRenameConfirmMessage(plan: KindRenamePlan): string {
 
 export type KindRenameResult = {
   written: { path: string; prayer: Prayer; text: string }[];
-  skipped: { path: string; reason: string }[];
+  skipped: Skipped[];
   drafts: Drafts;
 };
 

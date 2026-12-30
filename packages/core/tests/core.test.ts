@@ -69,6 +69,18 @@ describe("validate", () => {
     expect(write).toMatchObject({ ok: false, errors: [blank] });
   });
 
+  it("warns once about text whose translation is not in variants", () => {
+    const text = (id: string) => ({ id, kind: "verse", translations: [{ lang: "de", variant: "standart", text: "x" }] });
+    const prayer = raw({ structure: [text("b1"), text("b2")] });
+    const hidden = { path: "/structure/0/translations/0", code: "translation-unlisted", message: 'Text in "de / standart" has no entry in variants' };
+    const read = validate(prayer);
+    expect(read.ok).toBe(true);
+    expect(read.warnings).toEqual([hidden]);
+    expect(validateForWrite(prayer).ok).toBe(true);
+    const listed = raw({ structure: [text("b1")], variants: [variant("de"), variant("de", { variant: "standart" })] });
+    expect(validate(listed).warnings).toEqual([]);
+  });
+
   it("accepts the multilingual fixture and the minimal Prayer the cases below start from", () => {
     expect(tropar().variants).toHaveLength(2);
     expect(validate(raw()).ok).toBe(true);

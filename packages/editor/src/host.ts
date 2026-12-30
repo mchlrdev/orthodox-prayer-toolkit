@@ -5,6 +5,12 @@
  * preview host (Electron's browser preview).
  */
 
+/** `changed`: the file is not what was expected. */
+export type TrashOutcome = "trashed" | "changed" | "no-trash";
+
+/** Outside changes to a Library's files. */
+export type LibraryChange = { root: string; paths: string[] };
+
 export type CreateLibraryOptions = {
   name: string;
   /** Pretty-printed JSON body for manifest.json (including trailing newline). */
@@ -55,7 +61,7 @@ export type PrayerToolkitApi = {
    * (kept) when it holds something else, "no-trash" (kept) on a disk without
    * one. A host without this removes files with `deleteText`.
    */
-  trashText?: (libraryRoot: string, relativePath: string, expected: string) => Promise<"trashed" | "changed" | "no-trash">;
+  trashText?: (libraryRoot: string, relativePath: string, expected: string) => Promise<TrashOutcome>;
   /** What the system calls its Trash, where that is another word ("Recycle Bin"). */
   trashName?: string;
   /** Never replaces: fails when `toRelative` exists. */
@@ -84,7 +90,7 @@ export type PrayerToolkitApi = {
   /** Watch the open library folder (null stops watching); rejects when it cannot. */
   watchLibrary: (libraryRoot: string | null) => Promise<void>;
   /** `.json` files changed on disk outside the app. */
-  onLibraryChanged: (cb: (change: { root: string; paths: string[] }) => void) => () => void;
+  onLibraryChanged: (cb: (change: LibraryChange) => void) => () => void;
   /** App menu command (shortcuts on macOS go through the menu). */
   onCommand: (cb: (command: string) => void) => () => void;
   /** Clipboard edit actions for context menus. */

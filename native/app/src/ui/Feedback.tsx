@@ -4,6 +4,7 @@ import { Toast, ToastManager, ToastStack, type ToastEntry } from "nsh/base";
 import { Button, IconButton } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import { exit, leave, move, TOAST_TIMES, tween } from "./motion";
+import type { SessionNotice } from "@orthodox-prayer-toolkit/editor/session/types";
 
 export function Badge(props: { children: string; variant?: "filled" | "light" | "gray"; icon?: IconName; class?: string }) {
   const variant = () => props.variant ?? "light";
@@ -41,14 +42,7 @@ export function Alert(props: { title: string; children?: JSX.Element; icon?: Ico
   );
 }
 
-export type Notice = {
-  color: "dark" | "accent";
-  title: string;
-  message: string;
-  autoClose?: number;
-  /** A button on the toast ("Undo"); pressing it dismisses the toast. */
-  action?: { label: string; onPress: () => void };
-};
+export type Notice = SessionNotice;
 
 const manager = new ToastManager(TOAST_TIMES);
 const shown = signal<ToastEntry[]>([]);

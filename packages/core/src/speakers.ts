@@ -1,4 +1,4 @@
-import type { Prayer, SpeakerLabel, VariantMeta } from "./types.js";
+import type { Prayer, SpeakerLabel, VariantMeta, VariantRef } from "./types.js";
 import { normalizeFormatVersion } from "./formatVersion.js";
 import {
   isValidKindId,
@@ -58,7 +58,7 @@ export function isSpeakerPreset(id: string): id is SpeakerPreset {
   return (SPEAKER_PRESETS as readonly string[]).includes(id);
 }
 
-export type VariantRef = { lang: string; variant: string };
+export type { VariantRef };
 
 export type SpeakerSummary = {
   /** True for built-in ids ({@link SPEAKER_PRESETS}). Set by {@link listSpeakers}. */

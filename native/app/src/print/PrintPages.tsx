@@ -11,6 +11,7 @@ import type { PrintDocumentInput } from "@orthodox-prayer-toolkit/core";
 import { surfaceWiring, type PrayerSurfaceHandle, type WiringEvents } from "../editor/wiring";
 import type { CellRange, EditorMatch } from "../editor/types";
 import { createPrintFeed, type PrintSource } from "./printFeed";
+import type { ContextRequest, Rect } from "../editor/types";
 
 const timing = !!process.env.PRAYER_EDITOR_TIMING;
 
@@ -35,12 +36,7 @@ export type PagePick = {
   x: number;
   y: number;
   height: number;
-  /** A right click on text that takes the caret. */
-  inText: boolean;
-  /** The marked word clicked on, now selected, and proposals for it. */
-  misspelled?: string | null;
-  suggestions?: string[];
-};
+} & Pick<ContextRequest, "inText" | "misspelled" | "suggestions">;
 
 /**
  * `spine`: the width of the cover sheet's spine, mm; null without a sheet.
@@ -54,8 +50,6 @@ export type LaidOut = {
   spine: number | null;
   unread: string[];
 };
-
-type Box = { x: number; y: number; width: number; height: number };
 
 /** "root\npath\nedition": the Prayer the pages' text belongs to. */
 const prayerOf = (document: string) => document.split("\n").slice(0, 2).join("\n");
@@ -78,7 +72,7 @@ export function PrintPages(
     onPick: (pick: PagePick | null) => void;
     onContextMenu: (pick: PagePick) => void;
     onAnchor: (blockId: string | null) => void;
-    onNoteHover: (e: (CellRange & { rect: Box }) | null) => void;
+    onNoteHover: (e: (CellRange & { rect: Rect }) | null) => void;
   },
 ) {
   const surface = signal<PrintSurfaceRef | null>(null);

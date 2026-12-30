@@ -9,7 +9,7 @@ import { hasDirtyLayouts } from "@orthodox-prayer-toolkit/editor/layoutDrafts";
 import { pendingQuestion, questionComesForward } from "../agent/question";
 import { closing } from "../platform/api";
 import { isMac } from "../platform/shortcut";
-import { dropPictures, guardImport, importing } from "../import/store";
+import { dropPictures, guardImport, importing, scanRunning } from "../import/store";
 import { find, pick, session, storesStarted } from "./store";
 import { closeDialogs } from "./ui";
 import { flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
@@ -96,8 +96,9 @@ async function quitRequest(): Promise<void> {
 export function watchLifecycle(): void {
   closing.pressClose = () => {
     quitting = false;
-    // On macOS a closed window keeps the app, and the draft with it; elsewhere it goes.
-    if (isMac) closing.request();
+    // On macOS a closed window keeps the app, and the draft with it (a running
+    // recognition it does not); elsewhere the app goes.
+    if (isMac && !untracked(scanRunning)) closing.request();
     else guardImport(() => closing.request());
   };
   closing.close = () => {

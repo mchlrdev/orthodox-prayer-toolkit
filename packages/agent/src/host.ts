@@ -3,9 +3,9 @@
  * session (`native/app/src/agent/host.ts`), the tests with a fake. Prayers are
  * named by id; file paths never cross this interface.
  */
-import type { ImportDraft, ImportOp, KindStyle, Prayer, StyleMap, ValidationError } from "@orthodox-prayer-toolkit/core";
+import type { ImportDraft, ImportOp, KindStyle, Prayer, StyleMap, ValidationError, VariantRef } from "@orthodox-prayer-toolkit/core";
 
-export type VariantRef = { lang: string; variant: string };
+export type { VariantRef };
 
 export type PrayerSummary = {
   id: string;

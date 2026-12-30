@@ -20,6 +20,7 @@ import { trashWord } from "./trashWord";
 import { notifyUncommittedChange } from "./appCommands";
 import { sameContent } from "./session/same";
 import { plainError } from "./session/plainError";
+import type { TrashOutcome } from "./host";
 
 export type LayoutDraft = {
   root: string;
@@ -277,7 +278,7 @@ export async function keepLayout(root: string, prayerPath: string): Promise<stri
 async function binDamaged(root: string, prayerPath: string, text: string): Promise<void> {
   const api = getToolkitApi();
   const stays = `The damaged layout file could not be moved to the ${trashWord()}.`;
-  let outcome: "trashed" | "changed" | "no-trash";
+  let outcome: TrashOutcome;
   try {
     outcome = await api.trashText!(root, layoutPathFor(prayerPath), text);
   } catch (err) {

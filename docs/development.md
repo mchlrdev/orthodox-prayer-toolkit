@@ -96,6 +96,7 @@ Found in nsh 0.11.0 on macOS; check them again after an upgrade.
 - A right click reaches only the innermost listener: menus at a point are the app's own (`src/ui/Menu.tsx`).
 - A single-line field loses focus on Enter unless `submitBehavior="submit"`.
 - `backdrop-blur` turns flat grey on macOS; the app blurs the content itself.
+- `"singleInstance": true` in `nsh.json` keeps two running apps from overwriting each other's settings. Only packaged Windows and Linux apps act on it (a second launch brings the first forward); macOS does that itself, and `nsh run` and tests are not affected.
 - The first menu item with `role: "close"`, `minimize` or `zoom` makes its menu the Window menu.
 - Writing a signal inside an effect warns. A value that follows another and can also be set is a `linkedSignal` (`ui/draftField.ts`); else write in `queueMicrotask`.
 - `fetch("asset:/…")` of a file only listed under `assets` never settles in `nsh run`: import it instead (`import url from "./file.txt?url"`).

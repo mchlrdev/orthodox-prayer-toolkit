@@ -7,7 +7,7 @@ import {
 
 export function pickDefaultVariant(
   prayer: Prayer,
-  preferred: { lang: string; variant: string } | undefined,
+  preferred: ActiveVariant | undefined,
 ): ActiveVariant[] {
   const first = prayer.variants[0];
   const match = preferred
@@ -24,7 +24,7 @@ export function resolveVisibleVariants(
   prayer: Prayer,
   libraryRoot: string,
   path: string,
-  preferred: { lang: string; variant: string } | undefined,
+  preferred: ActiveVariant | undefined,
 ): ActiveVariant[] {
   const saved = loadPrayerView(libraryRoot, path);
   if (saved) {

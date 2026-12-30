@@ -21,6 +21,7 @@ import {
 import type { ReadHtmlOptions } from "@orthodox-prayer-toolkit/import/importDraft/htmlSegments";
 import { ScanCancelled, type ScanOptions } from "@orthodox-prayer-toolkit/import/importDraft/scanSource";
 import { ocrPackFiles } from "./importHost";
+import type { SourceOptions } from "@orthodox-prayer-toolkit/import/importDraft/nativeSources";
 
 type JobOptions = {
   /** Recognition may take an hour. */
@@ -57,8 +58,6 @@ async function readerJob<T>(request: Record<string, unknown>, options: JobOption
  */
 export const painted = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-
-type SourceOptions = { id?: string; name?: string };
 
 export async function readPdfFile(path: string, options: SourceOptions = {}, signal?: AbortSignal): Promise<Source> {
   const result = await readerJob<PdfTextResult>({ job: "pdfText", file: path }, { signal });

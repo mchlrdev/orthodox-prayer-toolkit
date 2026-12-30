@@ -160,6 +160,23 @@ function titleWarnings(prayer: Prayer): ValidationError[] {
   );
 }
 
+/** Columns, print and export start from `variants`: other text is in the file and nowhere to be seen. */
+function unlistedWarnings(prayer: Prayer): ValidationError[] {
+  const seen = new Set(prayer.variants.map((v) => `${v.lang}::${v.variant}`));
+  return prayer.structure.flatMap((block, i) =>
+    block.translations.flatMap((tr, j) => {
+      const key = `${tr.lang}::${tr.variant}`;
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [{
+        path: `/structure/${i}/translations/${j}`,
+        message: `Text in "${tr.lang} / ${tr.variant}" has no entry in variants`,
+        code: "translation-unlisted" as const,
+      }];
+    }),
+  );
+}
+
 function speakerWarnings(prayer: Prayer): ValidationError[] {
   const warnings: ValidationError[] = [];
   const used = new Set<string>();
@@ -257,7 +274,7 @@ export function validate(data: unknown): ValidationResult {
     return { ok: false, errors: semantic, warnings: [] };
   }
 
-  return { ok: true, prayer, warnings: [...titleWarnings(prayer), ...speakerWarnings(prayer)] };
+  return { ok: true, prayer, warnings: [...titleWarnings(prayer), ...unlistedWarnings(prayer), ...speakerWarnings(prayer)] };
 }
 
 /**

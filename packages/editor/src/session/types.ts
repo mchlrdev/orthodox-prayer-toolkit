@@ -41,7 +41,7 @@ export type LeaveAction =
   | { type: "open-folder"; root: string }
   | { type: "install-update" }
   /** "New library" with unsaved work: the folder is made after the answer. */
-  | { type: "create-library"; input: { name: string; manifest: LibraryManifest } };
+  | { type: "create-library"; input: NewLibrary };
 
 export type PersistResult =
   /** `text`: what the file holds now. `warning`: saved, but something beside it went wrong. */
@@ -57,6 +57,11 @@ export type SessionNotice = {
   /** A button on the toast; an app without one shows the text alone. */
   action?: { label: string; onPress: () => void };
 };
+
+/** A file a Library-wide change left out, and why. */
+export type Skipped = { path: string; reason: string };
+
+export type NewLibrary = { name: string; manifest: LibraryManifest };
 
 export type KindRenamePlan = {
   from: string;
@@ -95,7 +100,7 @@ export type PrayerSessionState = {
   deleteForGood: boolean;
   pendingKindRename: KindRenamePlan | null;
   /** A rename that left something out: the same one may be run again to finish it. */
-  unfinishedKindRename: { from: string; to: string } | null;
+  unfinishedKindRename: Pick<KindRenamePlan, "from" | "to"> | null;
   /** The user declined the library migration prompt for this library. */
   migrationDismissed: boolean;
 };

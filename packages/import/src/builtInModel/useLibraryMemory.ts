@@ -21,7 +21,7 @@ export type LibraryMemoryState = {
   /** Problems in `memory.json`; while non-empty the app does not rewrite it. */
   errors: ValidationError[];
   /** Change and write the memory; false when the file has errors or no Library is open. */
-  update: (change: (memory: LibraryMemory) => LibraryMemory) => boolean;
+  update: (change: Change) => boolean;
   /** Resolves once every change is written (before quitting). */
   settled: () => Promise<void>;
 };

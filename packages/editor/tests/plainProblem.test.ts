@@ -14,6 +14,12 @@ const prayer = {
 const say = (path: string, message: string) => plainProblem({ path, message }, { prayer });
 
 describe("plainProblem", () => {
+  it("says that text of an unlisted translation is hidden", () => {
+    expect(say("/structure/0/translations/0", 'Text in "de / standart" has no entry in variants')).toBe(
+      "Text in de / standart is hidden. Add this translation to show it.",
+    );
+  });
+
   it("says a damaged file and missing parts without the parser's words", () => {
     expect(say("/", "Invalid JSON")).toBe("The file is incomplete or has a typing error.");
     expect(say("/", 'Missing required property "variants"')).toBe("This prayer has no languages.");

@@ -1,7 +1,7 @@
-import { splitLines, toRuns, withoutControls } from "./textRuns.js";
+import { splitLines, toRuns, withoutControls, type TextRun } from "./textRuns.js";
 import { paragraphStyleName, styleNameWithPrefix } from "./stylePrefix.js";
 import { resolveBlockDir } from "./resolveDir.js";
-import type { InlineContent, Prayer, StyleMap, Translation, VariantMeta } from "./types.js";
+import type { InlineContent, Prayer, StyleMap, Translation, VariantMeta, VariantRef } from "./types.js";
 import {
   blockSpeakerLabel,
   resolveParallelSpeakerExport,
@@ -11,14 +11,9 @@ import {
   type SpeakerExportOptions,
 } from "./speakerExport.js";
 
-export type LayoutColumnRef = {
-  lang: string;
-  variant: string;
-};
+export type LayoutColumnRef = VariantRef;
 
-export type ExportLayoutOptions = {
-  lang: string;
-  variant: string;
+export type ExportLayoutOptions = VariantRef & {
   /**
    * Style-name prefix stem. Empty string → bare `kind` / `note` names.
    * Callers resolve library/prefs chain before passing this.
@@ -61,10 +56,7 @@ export type LayoutSpeaker = {
   styleName: string;
 };
 
-export type LayoutRun = {
-  t: "text" | "note";
-  v: string;
-};
+export type LayoutRun = TextRun;
 
 /** One structure block as a single paragraph (soft breaks between lines). */
 export type LayoutParagraph = {

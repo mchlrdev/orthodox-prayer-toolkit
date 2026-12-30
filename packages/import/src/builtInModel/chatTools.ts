@@ -6,13 +6,9 @@
 
 import { applyImportOps, type Block, type ImportDraft, type ImportOp, type ImportOrigin, type Prayer } from "@orthodox-prayer-toolkit/core";
 import { applyBlockEdits, type BlockEdit } from "@orthodox-prayer-toolkit/editor/prayerEdit/blockEdits";
-import type { ConfirmRequest } from "./chatHost";
+import type { ChatHost, ChatOverrides } from "./chatHost";
 
-export type ImportToolHost = {
-  importDraft(): ImportDraft | null;
-  /** Apply as one undo step; false when refused. */
-  applyImportOps(ops: ImportOp[]): boolean;
-};
+export type ImportToolHost = Pick<ChatHost, "importDraft"> & Pick<ChatOverrides, "applyImportOps">;
 
 export function openDraft(host: Pick<ImportToolHost, "importDraft">): ImportDraft {
   const draft = host.importDraft();
@@ -39,14 +35,8 @@ export type PrayerEditRequest = {
   was?: Block;
 };
 
-export type PrayerEditHost = {
-  /** By path or id, unsaved edits and all. */
-  readPrayer(prayer: string): Promise<Prayer | null>;
-  /** The prayer open in the editor, or null (none, or the import view). */
-  selectedPrayer(): Prayer | null;
-  /** Its path, where the host names Prayers by path. */
-  selectedPath?(): string | null;
-  confirm(request: ConfirmRequest): Promise<boolean>;
+export type PrayerEditHost = Pick<ChatHost, "readPrayer" | "selectedPrayer" | "selectedPath"> &
+  Pick<ChatOverrides, "confirm"> & {
   /**
    * Unsaved changes with each prayer's own undo: `apply` gets the Prayer as it
    * is by then, and returns it unchanged to leave it. Resolves to the prayers

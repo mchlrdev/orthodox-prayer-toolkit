@@ -30,6 +30,8 @@ import {
   type Block,
   type KindDef,
   type Prayer,
+  type VariantMeta,
+  type VariantRef,
   type SpeakerLabel,
   type Translation,
   type ValidationResult,
@@ -48,16 +50,10 @@ export type ImportOrigin = {
   confidence?: number;
 };
 
-export type DraftVariant = {
+export type DraftVariant = Omit<VariantMeta, "rtl"> & {
   /** Stable key used by block content; survives lang/variant renames. */
   key: string;
-  lang: string;
-  variant: string;
-  title: string;
-  license: string;
-  source: string;
   rtl?: true;
-  speakers?: Record<string, SpeakerLabel>;
 };
 
 export type DraftBlock = {
@@ -84,14 +80,7 @@ export type DraftBlock = {
   out?: true;
 };
 
-export type DraftPrayerMeta = {
-  id: string;
-  type: string;
-  book?: string;
-  occasion?: string;
-  tone?: number | null;
-  description?: string;
-};
+export type DraftPrayerMeta = Pick<Prayer, "id" | "type" | "book" | "occasion" | "tone" | "description">;
 
 export type ImportDraft = {
   sources: Source[];
@@ -132,7 +121,7 @@ export function importDefaults(draft: ImportDraft) {
   };
 }
 
-export function importSaveOps(meta: Partial<DraftPrayerMeta>, variants: Record<string, Partial<DraftVariant>>): ImportOp[] {
+export function importSaveOps(meta: Partial<DraftPrayerMeta>, variants: Record<string, Extract<ImportOp, { op: "setVariantMeta" }>["patch"]>): ImportOp[] {
   return [
     { op: "setPrayerMeta", patch: meta },
     ...Object.entries(variants).map(([variant, patch]) => ({ op: "setVariantMeta" as const, variant, patch })),
@@ -141,7 +130,7 @@ export function importSaveOps(meta: Partial<DraftPrayerMeta>, variants: Record<s
 
 export type CreateImportDraftOptions = {
   sources: Source[];
-  variant: { lang: string; variant: string } & Partial<
+  variant: VariantRef & Partial<
     Pick<DraftVariant, "title" | "license" | "source" | "rtl">
   >;
   meta?: Partial<DraftPrayerMeta>;
@@ -538,7 +527,7 @@ export type ImportOp =
   | { op: "pairInOrder"; block: string; variant: string; from?: string }
   | {
       op: "addVariant";
-      variant: { lang: string; variant: string } & Partial<Omit<DraftVariant, "key" | "lang" | "variant">>;
+      variant: VariantRef & Partial<Omit<DraftVariant, "key" | "lang" | "variant">>;
     }
   | { op: "addSource"; source: Source; variant: string }
   /** An added language goes, with its text and the Sources only it had. */

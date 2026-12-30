@@ -22,11 +22,13 @@ import {
   importDefaults,
   importSaveOps,
   validateForWrite,
+  type DraftPrayerMeta,
   type ImportDraft,
   type ImportOp,
   type ImportReview,
 } from "@orthodox-prayer-toolkit/core";
 import type { AgentImport } from "../host";
+import { inline, speakerLabel } from "../ops";
 import * as s from "../schema";
 import { storedMeta } from "@orthodox-prayer-toolkit/editor/prayerEdit/variants";
 import { defineTool, READ_ONLY, ToolError, writes, type ToolContext } from "../tool";
@@ -73,9 +75,7 @@ function free(context: ToolContext): void {
 const block = s.string();
 const key = s.string();
 const count = s.integer({ min: 0 });
-const run = s.object({ t: s.oneOfStrings(["text", "note"]), v: s.string() });
-const inline = s.union([s.string(), s.array(run)]);
-const speakers = s.record(s.object({ name: s.optional(s.string()), short: s.optional(s.string()) }));
+const speakers = s.record(speakerLabel);
 const meta = {
   title: s.optional(s.string()),
   license: s.optional(s.string()),
@@ -114,7 +114,7 @@ const importOp = s.tagged("op", {
       occasion: s.optional(s.string()),
       tone: s.optional(s.nullable(s.integer({ min: 1, max: 8 }))),
       description: s.optional(s.string()),
-    }),
+    } satisfies Record<keyof DraftPrayerMeta, unknown>),
   },
   declareKind: { kind: s.object({ id: s.string(), speaker: s.optional(s.boolean()) }) },
   renameKind: { from: s.string(), to: s.string() },

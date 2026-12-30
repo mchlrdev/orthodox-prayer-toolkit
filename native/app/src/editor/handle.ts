@@ -1,11 +1,12 @@
 import { parseVariantKey } from "@orthodox-prayer-toolkit/editor/variant";
+import type { CellRange } from "./types";
 
 /** The text surface on screen, for commands that come from outside it. */
 export type EditorCommands = {
   openSpeakerMenu(): void;
   toggleNote(): void;
   /** Where the caret is (UTF-16), or null. */
-  caret(): { blockId: string; column: string; start: number } | null;
+  caret(): Omit<CellRange, "end"> | null;
 };
 
 let current: EditorCommands | null = null;

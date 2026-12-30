@@ -25,6 +25,9 @@ export type Prayer = {
   };
 };
 
+/** Names one language and edition of a Prayer. */
+export type VariantRef = Pick<VariantMeta, "lang" | "variant">;
+
 export type VariantMeta = {
   lang: string;
   variant: string;
@@ -137,10 +140,7 @@ export type ValidationResult =
 
 export type LibraryManifest = {
   description?: string;
-  defaultVariant?: {
-    lang: string;
-    variant: string;
-  };
+  defaultVariant?: VariantRef;
   /**
    * Style-name prefix stem for Layout export (without trailing `_`).
    * Empty/absent → app constant `opt` at resolution time.

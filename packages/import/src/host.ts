@@ -70,13 +70,10 @@ export type ModelJobMessage =
   | { type: "done"; job: number; text?: string }
   | { type: "error"; job: number; message: string };
 
-export type OcrLanguageStatus = {
+export type OcrLanguageStatus = Pick<ModelStatus, "state" | "received" | "message"> & {
   code: string;
   name: string;
   size: number;
-  state: ModelState;
-  received: number;
-  message?: string;
 };
 
 export type FetchedSource = {

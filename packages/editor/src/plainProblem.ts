@@ -72,6 +72,9 @@ function sentence(error: Problem, context: ProblemContext): string | null {
   if ((m = /^Duplicate translation for lang="(.*)" variant="(.*)"$/.exec(message))) return `${nameOf(m[1]!, m[2]!)} appears twice.`;
   if ((m = /^Duplicate variant lang="(.*)" variant="(.*)"$/.exec(message))) return `${nameOf(m[1]!, m[2]!)} is listed twice.`;
   if (/either text or lines/.test(message)) return "The text is stored twice, as one piece and as lines.";
+  if ((m = /^Text in "(.*) \/ (.*)" has no entry in variants$/.exec(message))) {
+    return `Text in ${nameOf(m[1]!, m[2]!)} is hidden. Add this translation to show it.`;
+  }
   if ((m = /^Speaker “(.*)” has no name in (.*) \/ (.*)$/.exec(message))) {
     const id = /\/speakers\/([^/]+)$/.exec(path)?.[1];
     const first = context.prayer?.variants[0];
@@ -93,7 +96,7 @@ export function plainProblem(error: Problem, context: ProblemContext = {}): stri
   const own = sentence(error, context);
   const at = place(error.path, context);
   // Not where the sentence names the place itself.
-  if (own) return at && !own.includes(at) && !own.startsWith("No name") ? `${at}: ${own}` : own;
+  if (own) return at && !own.includes(at) && !/^(No name|Text in) /.test(own) ? `${at}: ${own}` : own;
   const missing = /^Missing required property ['"](.*)['"]$|required property ['"]([^'"]+)['"]/.exec(error.message);
   if (missing) {
     const field = (missing[1] ?? missing[2])!;

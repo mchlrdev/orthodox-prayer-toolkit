@@ -1,7 +1,7 @@
 import type { Prayer } from "@orthodox-prayer-toolkit/core";
 import { sameVariant, type ActiveVariant } from "../variant";
 
-function asRef(v: { lang: string; variant: string }): ActiveVariant {
+function asRef(v: ActiveVariant): ActiveVariant {
   return { lang: v.lang, variant: v.variant };
 }
 
@@ -15,7 +15,7 @@ function existsOnPrayer(prayer: Prayer, col: ActiveVariant): boolean {
  */
 export function pickExportVariant(
   prayer: Prayer,
-  libraryDefault: { lang: string; variant: string } | undefined,
+  libraryDefault: ActiveVariant | undefined,
   saved?: ActiveVariant | null,
 ): ActiveVariant | null {
   if (saved && existsOnPrayer(prayer, saved)) {
@@ -56,7 +56,7 @@ function pickOtherExportColumn(
 export function pickExportParallelColumns(
   prayer: Prayer,
   options: {
-    libraryDefault?: { lang: string; variant: string };
+    libraryDefault?: ActiveVariant;
     visible?: ActiveVariant[];
     saved?: { left: ActiveVariant; right: ActiveVariant } | null;
   } = {},

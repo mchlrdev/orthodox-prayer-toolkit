@@ -4,8 +4,9 @@ import { IconButton } from "../ui/Button";
 import { Popover, type MenuEntry } from "../ui/Menu";
 import { SpeakerList } from "./SpeakerList";
 import type { SpeakerScope } from "./blockEntries";
+import type { Rect } from "../editor/types";
 
-export type Box = { x: number; y: number; width: number; height: number };
+export type Box = Rect;
 
 /** Marks the selection (or takes the note under it), centred above its text. */
 export function NoteButton(props: {

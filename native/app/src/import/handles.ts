@@ -6,7 +6,9 @@
 
 export const TARGET = 24;
 
-export type Box = { id: string; x: number; y: number; width: number; height: number };
+import type { Rect } from "../editor/types";
+
+export type Box = Rect & { id: string };
 
 /** `x` counts from the page's left edge: negative in the left gutter. */
 export type Target = Box & { right: boolean };

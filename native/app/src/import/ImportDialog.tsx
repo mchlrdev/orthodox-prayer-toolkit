@@ -42,7 +42,7 @@ import { toast } from "../ui/Feedback";
 import { PRESS } from "../ui/motion";
 import { ScanPanel, type ScanStep } from "./ScanPanel";
 import { sniff } from "./sniff";
-import { addLanguageOpen, droppedFile, imports, importOpen, keepPictures, pickImport, attachSource, type SourceFile } from "./store";
+import { addLanguageOpen, droppedFile, imports, importOpen, keepPictures, pickImport, attachSource, scanRunning, type SourceFile } from "./store";
 import { addLanguageTarget, libraryVariants, type AddLanguageTarget } from "./ui";
 
 /** A file's text shown in the dialog; the whole of it is imported. */
@@ -222,7 +222,14 @@ export function ImportDialog() {
       wasOpen = now;
     });
   });
-  cleanup(() => { setInput(blank()); });
+  effect(() => {
+    const running = phase()?.phase === "recognize";
+    queueMicrotask(() => scanRunning.set(running));
+  });
+  cleanup(() => {
+    setInput(blank());
+    scanRunning.set(false);
+  });
 
   // The language packs, while a scan waits.
   effect(() => {
