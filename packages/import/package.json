@@ -1,6 +1,6 @@
 {
   "name": "@orthodox-prayer-toolkit/import",
-  "version": "0.4.2",
+  "version": "2026.1231.1",
   "private": true,
   "description": "Import without a UI: Source readers, the Import draft, the Built-in model's jobs and the chat; shared by the native and the Electron app",
   "type": "module",

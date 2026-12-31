@@ -40,7 +40,7 @@ export function notesMarkdown(entry: ReleaseNotesEntry): string {
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
   {
     // The next release. Add lines here before pushing user-visible UI/export work (docs/RELEASE.md).
-    version: "next",
+    version: "2026.1231.1",
     new: [
       "A completely new app; your recent Libraries come along",
       "Pages shows a prayer as it prints, with its own layout",
