@@ -306,6 +306,8 @@ describe("working on the draft", () => {
     const { app } = await openExamples(open);
     await openImport(app);
     await dropFile(app, "text.txt");
+    // Read it first: arriving later, the file's text would mix with what is typed.
+    await app.waitUntil(() => app.value("id:import-text") !== "", { timeout: 10_000 });
     await fill(app, "id:import-text", "Ein anderes Gebet.\n\nAmen.");
     await start(app);
     await app.press("id:save-to-library");
