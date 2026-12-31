@@ -10,7 +10,15 @@ use prayer_helpers::{Event, Job, Limits, Model, ModelEvent};
 
 fn script(folder: &tempfile::TempDir, body: &str) -> PathBuf {
     let path = folder.path().join("helper.sh");
-    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    // Written by another process: while a sibling test forks, a file this one
+    // still holds open for writing cannot be run on Linux ("Text file busy").
+    let written = std::process::Command::new("sh")
+        .args(["-c", r#"printf '#!/bin/sh\n%s\n' "$1" > "$0""#])
+        .arg(&path)
+        .arg(body)
+        .status()
+        .unwrap();
+    assert!(written.success());
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
     path
 }
