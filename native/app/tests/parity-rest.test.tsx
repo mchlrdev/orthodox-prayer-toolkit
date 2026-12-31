@@ -327,6 +327,7 @@ describe("find and export", () => {
       modules: { "nsh/desktop": { "FileDialog.saveFile": () => `${out}/${++n}.html` } },
     });
     await openPrayer(app, ID);
+    let written = 0;
     const write = async (choose: string[]) => {
       await app.press("role:button[Export]");
       // The format is remembered from the second time on.
@@ -336,8 +337,11 @@ describe("find and export", () => {
       }
       for (const radio of choose) await app.press(`role:radio[${radio}]`);
       await app.press("id:run-export");
-      await app.waitFor("Exported");
-      return readFile(`${out}/${n}.html`, "utf8");
+      // This export's own file: the toast of the one before still says "Exported".
+      const file = `${out}/${++written}.html`;
+      // A regex: a path with a leading slash is read as one anyway.
+      await app.waitFor(`text:/\\/${written}\\.html$/`);
+      return readFile(file, "utf8");
     };
     expect(await write([])).toContain("Priester");
     const short = await write(["Short"]);

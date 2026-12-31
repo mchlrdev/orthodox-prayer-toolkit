@@ -157,7 +157,8 @@ describe("pages and pane", () => {
     await app.press("role:radio[Text]");
     await app.wait(800);
     expect(Math.abs(Number(top().replace(/\D/g, "")) - Number(there.replace(/\D/g, "")))).toBeLessThanOrEqual(1);
-  });
+    // 300 Blocks: 20 s on a Mac at hand, over 30 s on GitHub's.
+  }, 120_000);
 
   test("Export PDF writes the book", async () => {
     const out = `${scratchDir("pdf")}/book.pdf`;
