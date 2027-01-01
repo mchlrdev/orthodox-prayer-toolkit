@@ -100,6 +100,11 @@ export function pickerKinds(prayer: Pick<Prayer, "kinds">): string[] {
   return [...KIND_PRESETS, ...(prayer.kinds ?? []).map((k) => k.id)];
 }
 
+/** Content shape of a Kind: verse holds `lines`, every other Kind `text`. */
+export function usesLines(kind: string): boolean {
+  return kind === "verse";
+}
+
 /**
  * Whether blocks of a kind may take a speaker in this prayer.
  * verse: always; heading/subheading/annotation: never; custom kinds: when

@@ -18,7 +18,7 @@ import {
   speakerNameOps,
 } from "./importDecisions.js";
 import { keepNotes } from "./textRuns.js";
-import { kindAllowsSpeaker } from "./kinds.js";
+import { kindAllowsSpeaker, usesLines } from "./kinds.js";
 import { kindDisplayLabel } from "./types.js";
 import { speakerDisplayLabel } from "./speakers.js";
 
@@ -355,7 +355,7 @@ export function editTextOps(draft: ImportDraft, block: string, variant: string, 
   if (!b || text === draftBlockPlainText(draft, b, variant)) return [];
   const now = draftBlockContent(draft, b, variant);
   const current = now && ("lines" in now ? now.lines : now.text);
-  return [{ op: "setText", block, variant, content: keepNotes(current ?? undefined, b.kind === "verse" ? text.split("\n") : text) }];
+  return [{ op: "setText", block, variant, content: keepNotes(current ?? undefined, usesLines(b.kind) ? text.split("\n") : text) }];
 }
 
 /** The plan in one line for the user: "Speaker Reader for 12", "Inline annotation „(dreimal)“ in 3". */

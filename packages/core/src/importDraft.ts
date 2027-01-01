@@ -22,7 +22,7 @@ import {
   type Piece,
 } from "./importContent.js";
 import type { Source, SourceSegment, UncertainRange } from "./importSource.js";
-import { kindAllowsSpeaker } from "./kinds.js";
+import { kindAllowsSpeaker, usesLines } from "./kinds.js";
 import { isValidSpeakerId } from "./speakers.js";
 import { keepNotes, type InlineContent, inlineFlags } from "./textRuns.js";
 import {
@@ -239,10 +239,6 @@ export function draftSegment(draft: ImportDraft, id: string): SourceSegment | un
   return contextOf(draft).segment(id);
 }
 
-function lineMode(kind: string): boolean {
-  return kind === "verse";
-}
-
 /** Translation payload of a block in one Variant; null when nothing is visible. */
 export function draftBlockContent(
   draft: ImportDraft,
@@ -252,7 +248,7 @@ export function draftBlockContent(
   if (block.out) return null;
   const spans = block.content[variantKey];
   if (!spans) return null;
-  return spanContent(spans, contextOf(draft), lineMode(block.kind));
+  return spanContent(spans, contextOf(draft), usesLines(block.kind));
 }
 
 function spanContent(spans: DraftSpan[], ctx: ContentContext, lines: boolean) {
@@ -271,7 +267,7 @@ export function draftBlockPlainText(
   if (block.out) return "";
   const spans = block.content[variantKey];
   if (!spans) return "";
-  return plainOf(contextOf(draft), spans, lineMode(block.kind));
+  return plainOf(contextOf(draft), spans, usesLines(block.kind));
 }
 
 /** A word of a block's plain text that text recognition read with low confidence. */
@@ -426,7 +422,7 @@ function draftBlockToBlock(
   for (const v of draft.variants) {
     const spans = block.content[v.key];
     if (!spans) continue;
-    const payload = spanContent(spans, ctx, lineMode(block.kind));
+    const payload = spanContent(spans, ctx, usesLines(block.kind));
     if (payload) translations.push({ lang: v.lang, variant: v.variant, ...payload });
   }
   if (translations.length === 0) return null;
@@ -807,7 +803,7 @@ function editPieces(
   const spans = block.content[ref.variant] ?? (allowMissing ? [] : undefined);
   if (!spans) fail(`Block "${ref.block}" has no text in variant "${ref.variant}"`);
   const ctx = contextOf(draft);
-  const pieces = edit(buildPieces(spans, ctx), lineMode(block.kind));
+  const pieces = edit(buildPieces(spans, ctx), usesLines(block.kind));
   const content = { ...block.content };
   if (pieces.length === 0) delete content[ref.variant];
   else content[ref.variant] = piecesToSpans(pieces, ctx);

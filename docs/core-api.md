@@ -151,9 +151,11 @@ import {
   pickerKinds,
   renameKind,
   setKindSpeaker,
+  usesLines,
 } from "@orthodox-prayer-toolkit/core";
 
 pickerKinds(prayer); // presets, then prayer.kinds ids in order
+usesLines("verse"); // content shape: verse holds `lines`, every other Kind `text`
 let next = declareKinds(prayer, [{ id: "refrain", speaker: true }]);
 next = declareBlockKinds(next, pastedBlocks, sourcePrayer); // speaker flag from source or block speakers (Core-only for now: the editor has no block paste between prayers)
 next = setKindSpeaker(next, "refrain", false);

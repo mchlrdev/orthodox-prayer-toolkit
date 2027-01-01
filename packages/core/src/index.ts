@@ -122,6 +122,7 @@ export {
   pickerKinds,
   renameKind,
   setKindSpeaker,
+  usesLines,
 } from "./kinds.js";
 
 export {

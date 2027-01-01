@@ -7,12 +7,11 @@ import {
   type InlineContent,
   type Prayer,
   type Translation,
+  usesLines,
 } from "@orthodox-prayer-toolkit/core";
 import type { ActiveVariant } from "../variant";
 
-export function usesLines(kind: string): boolean {
-  return kind === "verse";
-}
+export { usesLines };
 
 /**
  * What the editor shows for a translation. Verse is line-mode and reads
