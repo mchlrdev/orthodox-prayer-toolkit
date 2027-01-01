@@ -14,9 +14,6 @@ importers:
       '@orthodox-prayer-toolkit/import':
         specifier: workspace:*
         version: link:packages/import
-      '@tabler/icons-react':
-        specifier: 3.46.0
-        version: 3.46.0(react@19.2.8)
       bumpp:
         specifier: ^12.2.0
         version: 12.2.0
@@ -26,6 +23,9 @@ importers:
       '@orthodox-prayer-toolkit/core':
         specifier: workspace:*
         version: link:../core
+      '@orthodox-prayer-toolkit/editor':
+        specifier: workspace:*
+        version: link:../editor
     devDependencies:
       '@modelcontextprotocol/client':
         specifier: ^2.6.0
@@ -663,14 +663,6 @@ packages:
     resolution: {integrity: sha512-zD6NdeWEByGE9QF9vCrlJ5YQB4oq9q91kPZS37Jwj5hOkvR1lTBSpsKhKDw4IJtbQ35LsTS1HD9DZYGKIshU1Q==}
     cpu: [x64]
     os: [win32]
-
-  '@tabler/icons-react@3.46.0':
-    resolution: {integrity: sha512-CCm7xJWhDT2PH4ZIFkP6AgYKtVhq0gpYkjUN+GVh1AzmIQaa77OW0bQPBPQiTE0PsXMR9oSxFqA3qBglzPyrVQ==}
-    peerDependencies:
-      react: '>= 16'
-
-  '@tabler/icons@3.46.0':
-    resolution: {integrity: sha512-f2RYFl3fzPwj5WO82x6en0dmkjefxEfOm16D1ByM6cj/McNiwOkL4VaPUoP9VVIrXAD9WnTSVFr70px703b//A==}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -2030,13 +2022,6 @@ snapshots:
 
   '@rollup/rollup-win32-x64-msvc@4.62.4':
     optional: true
-
-  '@tabler/icons-react@3.46.0(react@19.2.8)':
-    dependencies:
-      '@tabler/icons': 3.46.0
-      react: 19.2.8
-
-  '@tabler/icons@3.46.0': {}
 
   '@types/chai@5.2.3':
     dependencies:

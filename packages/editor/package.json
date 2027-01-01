@@ -2,7 +2,7 @@
   "name": "@orthodox-prayer-toolkit/editor",
   "version": "2026.1231.1",
   "private": true,
-  "description": "The editor without a UI: session, Prayer edits, catalog, find and replace, prefs; shared by the native and the Electron app",
+  "description": "The editor without a UI: session, Prayer edits, catalog, find and replace, prefs; used by the native app",
   "type": "module",
   "exports": {
     "./catalog": "./src/catalog/index.ts",

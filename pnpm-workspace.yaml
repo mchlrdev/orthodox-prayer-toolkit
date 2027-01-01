@@ -2,8 +2,4 @@ packages:
   - "packages/*"
 
 allowBuilds:
-  electron: set this to true or false
-  electron-winstaller: set this to true or false
   esbuild: true
-  # Its install script only prints a donation note.
-  tesseract.js: false

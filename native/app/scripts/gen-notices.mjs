@@ -36,6 +36,8 @@ const workspace = ["rust-describe", "rust"]
   .find((dir) => existsSync(join(dir, `${platform}-app`, "Cargo.toml")));
 /** What `nsh package` builds the runner with, for this app. */
 const FEATURES = "js,updater,svg";
+/** The release the SVGs in src/ui/icons were copied from. */
+const TABLER_ICONS_VERSION = "3.46.0";
 
 if (!workspace) {
   console.error("gen-notices: no runner in .nsh yet. Package the app once.");
@@ -129,12 +131,10 @@ function visit(name, from) {
   for (const dep of Object.keys(info.dependencies ?? {})) visit(dep, dir);
 }
 // Core is the only source in the bundle with dependencies (docx; ajv's code is in
-// the generated validator). The icons are copies of Tabler's.
+// the generated validator). The icons are copies of Tabler's, their licence beside them.
 const core = join(repo, "packages", "core");
 for (const dep of Object.keys(JSON.parse(readFileSync(join(core, "package.json"), "utf8")).dependencies)) visit(dep, core);
-const icons = locate("@tabler/icons-react", repo);
-const iconInfo = JSON.parse(readFileSync(join(icons, "package.json"), "utf8"));
-npm.set("icons", { name: "Tabler Icons (the app's icons)", version: iconInfo.version, licence: iconInfo.license, dir: icons });
+npm.set("icons", { name: "Tabler Icons (the app's icons)", version: TABLER_ICONS_VERSION, licence: "MIT", dir: join(app, "src", "ui", "icons") });
 
 // --- the file ----------------------------------------------------------------
 

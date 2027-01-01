@@ -12,7 +12,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@orthodox-prayer-toolkit/core": "workspace:*"
+    "@orthodox-prayer-toolkit/core": "workspace:*",
+    "@orthodox-prayer-toolkit/editor": "workspace:*"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.6.0",

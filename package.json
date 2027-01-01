@@ -20,7 +20,6 @@
   "devDependencies": {
     "@orthodox-prayer-toolkit/editor": "workspace:*",
     "@orthodox-prayer-toolkit/import": "workspace:*",
-    "@tabler/icons-react": "3.46.0",
     "bumpp": "^12.2.0"
   }
 }
