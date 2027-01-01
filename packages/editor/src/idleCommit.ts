@@ -1,6 +1,6 @@
 /**
- * Idle-debounce policy for committing a contenteditable Block cell into the
- * Session draft. Typing stays in the DOM until idle, flush, or blur.
+ * Idle-debounce policy for committing a Block cell into the Session draft.
+ * Typing stays in the text surface until idle, flush, or blur.
  *
  * One model for every Kind: headings are not live-committed per keystroke.
  * Outline labels catch up after idle instead of every key, so undo stays

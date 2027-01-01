@@ -1,7 +1,7 @@
 /**
  * The text surface behind `PrayerEditorProps` (`src/editor/types.ts`): turns
  * the rows into the kernel's input with Core's style rules, and the surface's
- * text back into `InlineContent` as `serializeEditable` does.
+ * text back into `InlineContent`: empty lines go, notes are normalized per line.
  */
 import { variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
 import { effect, signal, untracked, View } from "nsh";

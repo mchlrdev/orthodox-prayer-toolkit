@@ -51,7 +51,7 @@ type Range = CellRange & { prayer: string };
 type Cell = CellPosition & { prayer: string };
 type Selected = CellRange & { overNote: boolean; text: string; rect?: SelectionChange["rect"] };
 
-/** `serializeEditable`: empty lines go, notes are normalized per line. */
+/** What the surface holds as content: empty lines go, notes are normalized per line. */
 export function serializeRuns(runs: readonly Run[], lineMode: boolean): EditorContent | null {
   const lines: InlineContent[] = [];
   let line: TextRun[] = [];
