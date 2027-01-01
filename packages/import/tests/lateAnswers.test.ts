@@ -30,11 +30,10 @@ import {
 import { random, react } from "./reactShim";
 
 vi.mock("react", async () => ({ ...(await import("./reactShim")).react }));
-vi.mock("@orthodox-prayer-toolkit/editor/host", () => ({ isBrowserDev: () => true }));
 const model = vi.hoisted(() => ({ runtime: null as unknown }));
-vi.mock("../src/builtInModel/standInModel", () => ({ standInRuntime: () => model.runtime }));
 
 import { useFirstDraft, type FirstDraft } from "../src/builtInModel/useFirstDraft";
+import type { DecisionRuntime } from "../src/builtInModel/decisionRuntime";
 import { useImportDraft, type ImportDraftSession } from "../src/importDraft/useImportDraft";
 
 const SEEDS = Number(process.env.SEEDS ?? 150);
@@ -164,7 +163,7 @@ async function run(seed: number): Promise<void> {
   let typing: { block: string; key: string; text: string } | null = null;
   react.mount(() => {
     imports = useImportDraft();
-    first = useFirstDraft(imports, memory, () => typing?.block ?? null) as FirstDraft & Offers;
+    first = useFirstDraft(imports, memory, () => typing?.block ?? null, async () => model.runtime as DecisionRuntime) as FirstDraft & Offers;
   });
   const log: string[] = [];
   const said = () => `seed ${seed}:\n${log.join("\n")}`;

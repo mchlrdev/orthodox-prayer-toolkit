@@ -9,14 +9,12 @@ import {
   type ImportOrigin,
   type LibraryMemory,
 } from "@orthodox-prayer-toolkit/core";
-import { isBrowserDev } from "@orthodox-prayer-toolkit/editor/host";
 import { getImportApi } from "../host";
 import type { useImportDraft } from "../importDraft/useImportDraft";
 import { builtInModelRuntime, type DecisionRuntime } from "./decisionRuntime";
 import { applyMemoryRules, applyReaderRules, runFirstDraft, type FirstDraftProgress } from "./firstDraft";
 import { sameDraft } from "../importDraft/sameDraft";
 import { ask, noQuestions, openNow, passOver } from "./questions";
-import { standInRuntime } from "./standInModel";
 
 export type FirstDraft = {
   /** While a sorting asks (not while pairs are checked again on the side). */
@@ -49,9 +47,8 @@ export type FirstDraft = {
   checking: boolean;
 };
 
-/** Browser dev: the stand-in model. Desktop: the Built-in model when installed. */
+/** The Built-in model when installed, else null. */
 export async function availableRuntime(): Promise<DecisionRuntime | null> {
-  if (isBrowserDev()) return standInRuntime();
   const status = await getImportApi().getModelStatus();
   return status.state === "installed" ? builtInModelRuntime() : null;
 }
@@ -120,6 +117,8 @@ export function useFirstDraft(
   memory: () => LibraryMemory,
   /** The Block whose text is typed and not yet in the draft, where the editor can say. */
   typing?: () => string | null,
+  /** The model a run asks when none is handed in; tests put their own here. */
+  findRuntime: () => Promise<DecisionRuntime | null> = availableRuntime,
 ): FirstDraft {
   const askingRef = useRef<Asking>(fresh(-1));
   const [run, publish] = useState<Run>(askingRef.current.run);
@@ -135,6 +134,8 @@ export function useFirstDraft(
   memoryRef.current = memory;
   const typingRef = useRef(typing);
   typingRef.current = typing;
+  const findRef = useRef(findRuntime);
+  findRef.current = findRuntime;
 
   const forget = useCallback(() => {
     const s = askingRef.current;
@@ -181,7 +182,7 @@ export function useFirstDraft(
         ) : [];
       };
       const loop = async () => {
-        const runtime = given ?? (await availableRuntime());
+        const runtime = given ?? (await findRef.current());
         if (signal.aborted) return;
         if (!runtime && required) throw new Error(NO_MODEL);
         if (!runtime) return forget();
@@ -255,7 +256,7 @@ export function useFirstDraft(
   const start = useCallback(
     async (options: { only?: DecisionKind[]; runtime?: DecisionRuntime } = {}) => {
       if (!draftRef.current.currentDraft()) throw new Error("No Import draft is open");
-      const runtime = options.runtime ?? (await availableRuntime());
+      const runtime = options.runtime ?? (await findRef.current());
       if (!runtime) throw new Error(NO_MODEL);
       applyRules(options.only);
       open(options.only);
@@ -278,7 +279,7 @@ export function useFirstDraft(
       };
       transition(s, pending);
       const current = () => askingRef.current === s && s.run === pending && draftRef.current.currentSession() === s.session;
-      return availableRuntime().then(
+      return findRef.current().then(
         (runtime) => {
           // Stopped, or Save opened, meanwhile.
           if (!current()) return;

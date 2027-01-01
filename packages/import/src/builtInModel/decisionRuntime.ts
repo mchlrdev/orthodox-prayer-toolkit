@@ -2,7 +2,7 @@ import type { DecisionBatch, DecisionPrompt } from "@orthodox-prayer-toolkit/cor
 import type { GenerateRequest, ModelJobMessage } from "../host";
 import { getImportApi } from "../host";
 
-/** Answers Decisions and writes free text: the Built-in model (desktop) or the stand-in model. */
+/** Answers Decisions and writes free text: the Built-in model, or a stand-in in tests. */
 export type DecisionRuntime = {
   decide: (
     batch: DecisionBatch,

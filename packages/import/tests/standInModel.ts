@@ -1,9 +1,8 @@
 import { speakerForLabel, type DecisionBatch, type DecisionItem } from "@orthodox-prayer-toolkit/core";
-import type { DecisionRuntime } from "./decisionRuntime";
+import type { DecisionRuntime } from "../src/builtInModel/decisionRuntime";
 
 /**
- * Stand-in for the Built-in model (browser dev, tests): fixed rules instead
- * of a model, answering the same Decisions the same way (one probability per
+ * Stand-in for the Built-in model in tests: fixed rules instead of a model, answering the same Decisions the same way (one probability per
  * option). Rules hit with 0.8; the fallback answer is 0.6, so it shows as
  * uncertain.
  */
@@ -114,7 +113,7 @@ export function standInRuntime(
         onText(plan);
         return plan;
       }
-      const text = standInText?.(request.user) ?? `Stand-in model: no answer in browser dev. (${request.user.split("\n")[0]!.slice(0, 60)})`;
+      const text = standInText?.(request.user) ?? `Stand-in model: no answer. (${request.user.split("\n")[0]!.slice(0, 60)})`;
       onText(text);
       return text;
     },

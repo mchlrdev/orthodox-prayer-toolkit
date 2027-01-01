@@ -18,9 +18,7 @@ export type ModelState =
   | "downloading"
   | "verifying"
   | "installed"
-  | "error"
-  /** Browser dev: no download; a stand-in model answers instead. */
-  | "stand-in";
+  | "error";
 
 export type ModelStatus = {
   model: { name: string; version: string; size: number };

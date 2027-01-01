@@ -25,7 +25,7 @@ export function BuiltInModel() {
   const status = () => store.value().status;
   const device = () => (status()?.state === "installed" ? store.value().device : null);
   const api = () => getImportApi();
-  const there = () => status()?.state === "installed" || status()?.state === "stand-in";
+  const there = () => status()?.state === "installed";
   const line = () => (status() ? modelStatusLine(status()!) : "");
   /** Where it runs: in the tooltip of the state. */
   const where = () => {

@@ -4,18 +4,20 @@ import { applyImportOps, draftBlockPlainText, draftBlockVisible, readText, type 
 import { react } from "./reactShim";
 
 vi.mock("react", async () => ({ ...(await import("./reactShim")).react }));
-// What `availableRuntime` finds when no runtime is handed in: installed unless a test says not.
+// What is found when no runtime is handed in: the stand-in, unless a test says not installed.
 const model = vi.hoisted(() => ({ state: "installed" }));
-vi.mock("@orthodox-prayer-toolkit/editor/host", () => ({ isBrowserDev: () => model.state === "installed" }));
 vi.mock("../src/host", async (original) => ({
   ...(await original<object>()),
   getImportApi: () => ({ getModelStatus: async () => { if (model.state === "broken") throw new Error("Status unavailable"); return { state: model.state }; } }),
 }));
 
-import { useFirstDraft, type FirstDraft } from "../src/builtInModel/useFirstDraft";
+import { availableRuntime, useFirstDraft, type FirstDraft } from "../src/builtInModel/useFirstDraft";
+import { standInRuntime } from "./standInModel";
 import { useImportDraft, type ImportDraftSession } from "../src/importDraft/useImportDraft";
 
 const DE = "Gebet unser\n\nHerr, erbarme dich.\n\nEhre sei dem Vater.";
+
+const found = async () => (model.state === "installed" ? standInRuntime() : availableRuntime());
 
 /** A draft being sorted; `meanwhile` runs once, before the first answer about `about`. */
 async function sorting(about: string, choice: string, meanwhile: (imports: ImportDraftSession) => void, language = false, typing?: string) {
@@ -23,7 +25,7 @@ async function sorting(about: string, choice: string, meanwhile: (imports: Impor
   let first!: FirstDraft;
   react.mount(() => {
     imports = useImportDraft();
-    first = useFirstDraft(imports, () => ({ examples: [], rules: [], hints: [] }) as unknown as LibraryMemory, () => typing ?? null);
+    first = useFirstDraft(imports, () => ({ examples: [], rules: [], hints: [] }) as unknown as LibraryMemory, () => typing ?? null, found);
   });
   const col = { lang: "de", variant: "standard" };
   imports.start({ source: readText(DE, { id: "s1" }), origin: "test", variant: col });
@@ -108,7 +110,7 @@ describe("opening Save while the sorting runs", () => {
     let first!: FirstDraft;
     react.mount(() => {
       imports = useImportDraft();
-      first = useFirstDraft(imports, () => ({ examples: [], rules: [], hints: [] }) as unknown as LibraryMemory);
+      first = useFirstDraft(imports, () => ({ examples: [], rules: [], hints: [] }) as unknown as LibraryMemory, undefined, found);
     });
     imports.start({ source: readText(DE, { id: "s1" }), origin: "test", variant: DE_COL });
     let asked = 0;
@@ -138,7 +140,7 @@ describe("without the model", () => {
     let first!: FirstDraft;
     react.mount(() => {
       imports = useImportDraft();
-      first = useFirstDraft(imports, () => ({ examples: [], rules: [], hints: [] }) as unknown as LibraryMemory);
+      first = useFirstDraft(imports, () => ({ examples: [], rules: [], hints: [] }) as unknown as LibraryMemory, undefined, found);
     });
     imports.start({ source: readText(DE, { id: "s1" }), origin: "test", variant: DE_COL });
     return () => first;
@@ -172,7 +174,7 @@ describe("a second start while the sorting runs", () => {
     let first!: FirstDraft;
     react.mount(() => {
       imports = useImportDraft();
-      first = useFirstDraft(imports, () => ({ examples: [], rules: [], hints: [] }) as unknown as LibraryMemory);
+      first = useFirstDraft(imports, () => ({ examples: [], rules: [], hints: [] }) as unknown as LibraryMemory, undefined, found);
     });
     imports.start({ source: readText(DE, { id: "s1" }), origin: "test", variant: DE_COL });
     const asked: string[] = [];
@@ -225,7 +227,7 @@ describe("sorting controls", () => {
       let first!: FirstDraft;
       react.mount(() => {
         imports = useImportDraft();
-        first = useFirstDraft(imports, () => ({ examples: [], rules: [], hints: [] }) as unknown as LibraryMemory);
+        first = useFirstDraft(imports, () => ({ examples: [], rules: [], hints: [] }) as unknown as LibraryMemory, undefined, found);
       });
       imports.start({ source: readText(DE, { id: "s1" }), origin: "test", variant: DE_COL });
       let fail = () => {};

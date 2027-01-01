@@ -50,7 +50,7 @@ export type Chat = {
 
 /**
  * The Chat pane's conversation: each instruction runs on the Built-in model
- * (or the stand-in) through the Tool directory. Import changes come from the
+ * through the Tool directory. Import changes come from the
  * model (origin "model", one undo step); confirmations show as cards.
  * The conversation belongs to the open Library and Import draft.
  */

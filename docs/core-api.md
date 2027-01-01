@@ -402,7 +402,7 @@ The Built-in model never writes text or JSON: it answers **Decisions**, question
 | `decisionStep(draft, batch, item, answer)` | The Import operations for one answer against the draft as it is now, with origin `{ by: "model", confidence }`; null when nothing changes or someone other than the reader already decided the block (user edits win) |
 | `uncertainDecisions(block)` | Model decisions below `UNCERTAIN_BELOW` (0.85, calibrated on the test set: answers at 0.9–1.0 were right 92% of the time, at 0.8–0.9 75%, below that about half), for "open decisions" |
 
-The first draft is `packages/import/src/builtInModel/firstDraft.ts`; `standInModel.ts` decides by fixed rules in tests. The model itself runs in a helper program (`native/import/model`).
+The first draft is `packages/import/src/builtInModel/firstDraft.ts`; in tests `packages/import/tests/standInModel.ts` decides by fixed rules. The model itself runs in a helper program (`native/import/model`).
 
 ### Chat plan (Chat pane)
 

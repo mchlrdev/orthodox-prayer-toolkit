@@ -34,8 +34,6 @@ export function modelStatusLine(status: ModelStatus): string {
       return `Installed, ${size}`;
     case "error":
       return status.message ?? "The download failed.";
-    case "stand-in":
-      return "Stand-in model in browser dev. The desktop app downloads the real model.";
   }
 }
 

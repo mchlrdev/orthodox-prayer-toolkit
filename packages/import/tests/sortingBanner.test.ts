@@ -6,7 +6,6 @@ import { useFirstDraft, type FirstDraft } from "../src/builtInModel/useFirstDraf
 import type { DecisionRuntime } from "../src/builtInModel/decisionRuntime";
 
 vi.mock("react", async () => ({ ...(await import("./reactShim")).react }));
-vi.mock("@orthodox-prayer-toolkit/editor/host", () => ({ isBrowserDev: () => false }));
 const status = vi.hoisted(() => vi.fn(async () => ({ state: "installed" })));
 vi.mock("../src/host", () => ({ getImportApi: () => ({ getModelStatus: status }) }));
 vi.mock("../src/builtInModel/decisionRuntime", () => ({ builtInModelRuntime: () => runtime }));

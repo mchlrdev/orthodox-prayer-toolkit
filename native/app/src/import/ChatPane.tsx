@@ -102,7 +102,7 @@ export function ChatPane() {
 
   const needsDownload = () => {
     const status = model.value();
-    return status !== null && status.state !== "installed" && status.state !== "stand-in";
+    return status !== null && status.state !== "installed";
   };
 
   return (
