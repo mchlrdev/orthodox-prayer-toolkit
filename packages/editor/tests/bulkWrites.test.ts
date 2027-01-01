@@ -28,7 +28,6 @@ beforeEach(async () => {
   vi.resetModules();
   toolkit = memoryToolkit({});
   vi.doMock("../src/host", () => ({ getToolkitApi: () => toolkit.api as PrayerToolkitApi }));
-  vi.doMock("../src/appCommands", () => ({ notifyUncommittedChange: () => undefined }));
   drafts = await import("../src/layoutDrafts");
   rename = await import("../src/session/renameKindLibrary");
   session = await import("../src/session");

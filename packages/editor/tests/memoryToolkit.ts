@@ -81,21 +81,14 @@ export function memoryToolkit(initial: Record<string, string>) {
     },
     showItem: async () => undefined,
     basename: async (p) => p.split("/").pop() ?? p,
-    onFindRequested: () => () => undefined,
-    onFindNextRequested: () => () => undefined,
     onCloseRequested: () => () => undefined,
     confirmClose: () => undefined,
-    setDirty: () => undefined,
     watchLibrary: async () => undefined,
     onLibraryChanged: () => () => undefined,
     onCommand: () => () => undefined,
-    runEdit: async () => undefined,
     onInstallRequested: () => () => undefined,
     confirmInstall: () => undefined,
     getAppInfo: async () => ({ version: "0.0.0-test", packaged: false }),
-    checkForUpdates: async () => ({ status: "dev", version: "0.0.0-test" }),
-    installUpdate: async () => ({ ok: false }),
-    onUpdateStatus: () => () => undefined,
   };
 
   const json = (path: string): unknown => JSON.parse(read(path));

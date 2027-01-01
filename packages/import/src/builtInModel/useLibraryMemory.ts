@@ -6,7 +6,6 @@ import {
   type LibraryMemory,
   type ValidationError,
 } from "@orthodox-prayer-toolkit/core";
-import { isBrowserDev } from "@orthodox-prayer-toolkit/editor/host";
 import { getImportApi } from "../host";
 
 export const MEMORY_FILE = ".orthodox-prayer-toolkit/memory.json";
@@ -83,14 +82,12 @@ export function useLibraryMemory(
           problem.current("Library memory not read", "The file cannot be read and stays as it is.");
         });
     void load();
-    const unsubscribe = isBrowserDev()
-      ? undefined
-      : api.onLibraryChanged(({ root: changed, paths }) => {
-          if (changed === root && paths.some((p) => p.replace(/\\/g, "/") === MEMORY_FILE)) void load();
-        });
+    const unsubscribe = api.onLibraryChanged(({ root: changed, paths }) => {
+      if (changed === root && paths.some((p) => p.replace(/\\/g, "/") === MEMORY_FILE)) void load();
+    });
     return () => {
       live = false;
-      unsubscribe?.();
+      unsubscribe();
     };
   }, [root, set]);
 

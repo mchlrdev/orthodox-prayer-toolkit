@@ -25,7 +25,6 @@ import {
 import { mergeBlocks } from "@orthodox-prayer-toolkit/editor/prayerEdit/mergeBlocks";
 import { moveRemainderToNext } from "@orthodox-prayer-toolkit/editor/prayerEdit/spillRemainder";
 import { parseVariantKey, variantKey, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
-import { notifyUncommittedChange } from "@orthodox-prayer-toolkit/editor/appCommands";
 import {
   isRunArray,
   kindAllowsSpeaker,
@@ -43,7 +42,6 @@ import { SPEAKER_SHORTCUT } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { declareOffered, offeredKinds } from "@orthodox-prayer-toolkit/editor/prayerEdit/kindLists";
 import type { PrayerSurfaceHandle } from "../editor/wiring";
 import type { CellPosition, CellRange, ContextRequest, EditorContent } from "../editor/types";
-import { editorProbe } from "../platform/globals";
 import { shortcut } from "../platform/shortcut";
 import { pick, session } from "../app/store";
 import { libraryPane, librarySettings, prayerPane, prayerSettings, uncommitted } from "../app/ui";
@@ -173,9 +171,7 @@ export function blockActions(options: {
   };
 
   const uncommittedChange = (value: boolean) => {
-    editorProbe.uncommitted = value;
     uncommitted.set(value);
-    notifyUncommittedChange();
   };
 
   const split = (range: CellRange) => {

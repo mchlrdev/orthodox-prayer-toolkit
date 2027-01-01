@@ -64,14 +64,6 @@ import { resolveVisibleVariants } from "./visibleVariants";
 
 export { mergeOpResult } from "./opMerge";
 
-export const DESKTOP_REQUIRED_NOTICE: SessionNotice = {
-  color: "dark",
-  title: "Desktop app required",
-  message:
-    "Browser preview is pinned to the examples library. Run pnpm dev:electron to open or create another folder.",
-  autoClose: 6000,
-};
-
 export function emptySessionState(): PrayerSessionState {
   return {
     catalog: null,

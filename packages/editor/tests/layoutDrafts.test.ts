@@ -13,8 +13,7 @@ describe("print layouts are saved with their Prayer", () => {
 
   async function setup(initial: Record<string, string>) {
     const toolkit = memoryToolkit(initial);
-    vi.doMock("../src/host", () => ({ getToolkitApi: () => toolkit.api, isBrowserDev: () => true }));
-    vi.doMock("../src/appCommands", () => ({ notifyUncommittedChange: () => undefined }));
+    vi.doMock("../src/host", () => ({ getToolkitApi: () => toolkit.api }));
     const drafts = await import("../src/layoutDrafts");
     return { ...toolkit, drafts };
   }

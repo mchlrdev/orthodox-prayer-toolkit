@@ -26,8 +26,7 @@ describe("usePrayerSession", () => {
       "a.json": prayerFileText(samplePrayer("a", "a")),
       "b.json": prayerFileText(samplePrayer("b", "b")),
     });
-    // jsdom sees no Electron bridge; the session must still watch and listen.
-    vi.doMock("../src/host", () => ({ getToolkitApi: () => toolkit.api, isBrowserDev: () => false }));
+    vi.doMock("../src/host", () => ({ getToolkitApi: () => toolkit.api }));
     ({ usePrayerSession } = await import("../src/usePrayerSession"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
   });

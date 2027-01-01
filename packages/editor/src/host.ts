@@ -1,8 +1,7 @@
 /**
  * What the editor logic needs from the app around it: files of the open
- * Library, dialogs, the window's life. Each app implements it and either sets
- * `window.prayerToolkit` (Electron's preload, the native app) or registers a
- * preview host (Electron's browser preview).
+ * Library, dialogs, the window's life. The app implements it and hands it in
+ * with `setToolkitApi`.
  */
 
 /** `changed`: the file is not what was expected. */
@@ -21,13 +20,6 @@ export type AppInfo = {
   version: string;
   packaged: boolean;
 };
-
-export type AppUpdateCheckResult =
-  | { status: "dev"; version: string }
-  | { status: "up-to-date"; version: string; latestVersion: string }
-  | { status: "available"; version: string; latestVersion: string }
-  | { status: "ready"; version: string; latestVersion: string }
-  | { status: "error"; version: string; message: string };
 
 export type PrayerToolkitApi = {
   getStartupLibrary: () => Promise<string | null>;
@@ -77,53 +69,31 @@ export type PrayerToolkitApi = {
   pickPrayerJson: () => Promise<{ name: string; content: string } | null>;
   showItem: (fullPath: string) => Promise<void>;
   basename: (path: string) => Promise<string>;
-  /** Subscribe to Edit → Find. Returns unsubscribe. */
-  onFindRequested: (cb: () => void) => () => void;
-  /** Subscribe to Edit → Find Next. Returns unsubscribe. */
-  onFindNextRequested: (cb: () => void) => () => void;
   /** Subscribe to window close requests. Returns unsubscribe. */
   onCloseRequested: (cb: () => void) => () => void;
   /** Allow the window to close after unsaved-changes handling. */
   confirmClose: () => void;
-  /** Tell the app whether unsaved changes exist. */
-  setDirty: (dirty: boolean) => void;
   /** Watch the open library folder (null stops watching); rejects when it cannot. */
   watchLibrary: (libraryRoot: string | null) => Promise<void>;
   /** `.json` files changed on disk outside the app. */
   onLibraryChanged: (cb: (change: LibraryChange) => void) => () => void;
   /** App menu command (shortcuts on macOS go through the menu). */
   onCommand: (cb: (command: string) => void) => () => void;
-  /** Clipboard edit actions for context menus. */
-  runEdit: (action: "cut" | "copy" | "paste" | "selectAll") => Promise<void>;
   /** The update's restart chosen while prayers are unsaved. */
   onInstallRequested: (cb: () => void) => () => void;
   /** Unsaved changes handled; quit and install the update. */
   confirmInstall: () => void;
   getAppInfo: () => Promise<AppInfo>;
-  checkForUpdates: () => Promise<AppUpdateCheckResult>;
-  installUpdate: () => Promise<{ ok: boolean }>;
-  onUpdateStatus: (cb: (result: AppUpdateCheckResult) => void) => () => void;
 };
 
-const bridge = (): PrayerToolkitApi | undefined =>
-  (globalThis as { window?: { prayerToolkit?: PrayerToolkitApi } }).window?.prayerToolkit;
+let host: PrayerToolkitApi | null = null;
 
-let createPreview: (() => PrayerToolkitApi) | null = null;
-let preview: PrayerToolkitApi | null = null;
-
-/** The host used when there is no bridge. */
-export function setPreviewHost(create: () => PrayerToolkitApi): void {
-  createPreview = create;
+/** Called once by the app, before anything asks for the host. */
+export function setToolkitApi(api: PrayerToolkitApi): void {
+  host = api;
 }
 
 export function getToolkitApi(): PrayerToolkitApi {
-  const given = bridge();
-  if (given) return given;
-  if (!createPreview) throw new Error("No toolkit host is set up");
-  return (preview ??= createPreview());
-}
-
-/** No bridge: the browser preview, without folders, watching or a window. */
-export function isBrowserDev(): boolean {
-  return !bridge();
+  if (!host) throw new Error("No toolkit host is set up");
+  return host;
 }

@@ -32,7 +32,7 @@ describe("a Prayer in conflict", () => {
       changed = cb;
       return () => undefined;
     };
-    vi.doMock("../src/host", () => ({ getToolkitApi: () => toolkit.api, isBrowserDev: () => false }));
+    vi.doMock("../src/host", () => ({ getToolkitApi: () => toolkit.api }));
     ({ usePrayerSession } = await import("../src/usePrayerSession"));
     layouts = await import("../src/layoutDrafts");
     vi.spyOn(console, "error").mockImplementation(() => undefined);

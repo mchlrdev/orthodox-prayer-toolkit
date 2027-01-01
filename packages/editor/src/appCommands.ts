@@ -49,19 +49,3 @@ export const FLUSH_EDITS_EVENT = "opt:flush-edits";
 export function flushPendingEdits(): void {
   window.dispatchEvent(new Event(FLUSH_EDITS_EVENT));
 }
-
-/**
- * Fired when a cell's uncommitted flag appears or clears. Chrome can enable
- * Save without committing on every keystroke.
- */
-export const UNCOMMITTED_CHANGE_EVENT = "opt:uncommitted-change";
-
-export function notifyUncommittedChange(): void {
-  window.dispatchEvent(new Event(UNCOMMITTED_CHANGE_EVENT));
-}
-
-export function hasUncommittedEdits(
-  root: Pick<ParentNode, "querySelector"> = document,
-): boolean {
-  return root.querySelector("[data-uncommitted]") !== null;
-}

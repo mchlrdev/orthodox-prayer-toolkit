@@ -6,7 +6,7 @@ import { LIBRARY_GONE_MESSAGE } from "@orthodox-prayer-toolkit/core";
 import type { PrayerToolkitApi } from "@orthodox-prayer-toolkit/editor/host";
 import { appInfo } from "nsh";
 import { AlertDialog } from "nsh/base";
-import { FileDialog, Menu, openPath, revealPath } from "nsh/desktop";
+import { FileDialog, openPath, revealPath } from "nsh/desktop";
 import { mkdir, readFile, stat, unlink } from "fs/promises";
 import { basename, join, resolve } from "path";
 import { Files, LibraryWatch } from "toolkit-native";
@@ -306,20 +306,13 @@ export const api: PrayerToolkitApi = {
     else await revealPath(path);
   },
   basename: async (path: string) => basename(path),
-  onFindRequested: (cb: () => void) => onCommand((command) => command === "find" && cb()),
-  onFindNextRequested: (cb: () => void) => onCommand((command) => command === "find-next" && cb()),
   onCloseRequested: (cb: () => void) => subscribe(closeListeners, cb),
   confirmClose: () => closing.close(),
-  setDirty: () => {},
   watchLibrary: async (libraryRoot: string | null) => watchLibrary(libraryRoot),
   onLibraryChanged: (cb: (change: LibraryChange) => void) => subscribe(changeListeners, cb),
   onCommand: (cb: (command: string) => void) => onCommand(cb),
-  runEdit: async (action: "cut" | "copy" | "paste" | "selectAll") => Menu.perform(action),
   // updates: "Restart now" with unsaved changes (src/updates).
   onInstallRequested: (cb: () => void) => installBridge.onRequested(cb),
   confirmInstall: () => installBridge.confirm(),
   getAppInfo: async () => ({ version: appInfo().version ?? "0.0.0", packaged: !appInfo().development }),
-  checkForUpdates: async () => ({ status: "dev" as const, version: appInfo().version ?? "0.0.0" }),
-  installUpdate: async () => ({ ok: false }),
-  onUpdateStatus: () => () => {},
 };

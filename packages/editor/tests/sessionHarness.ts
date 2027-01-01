@@ -34,7 +34,7 @@ export async function startSession(files: Record<string, string>, change?: (tool
     changed = listener;
     return () => (changed = null);
   };
-  vi.doMock("../src/host", () => ({ getToolkitApi: () => toolkit.api, isBrowserDev: () => false }));
+  vi.doMock("../src/host", () => ({ getToolkitApi: () => toolkit.api }));
   const { usePrayerSession } = await import("../src/usePrayerSession");
   const drafts = await import("../src/layoutDrafts");
   let session!: Session;

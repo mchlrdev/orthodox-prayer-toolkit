@@ -69,7 +69,6 @@ export {
   patchLibraryManifest,
   createPrayerFile,
   deletePrayer,
-  DESKTOP_REQUIRED_NOTICE,
   dirtyDrafts,
   discardDirty,
   editDraft,

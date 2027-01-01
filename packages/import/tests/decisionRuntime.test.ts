@@ -1,5 +1,6 @@
 /** A wait for the model ends when it is cancelled, whatever its process says. */
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { setToolkitApi, type PrayerToolkitApi } from "@orthodox-prayer-toolkit/editor/host";
 import type { ModelJobMessage } from "../src/host";
 import { builtInModelRuntime } from "../src/builtInModel/decisionRuntime";
 
@@ -8,20 +9,18 @@ function helper(started: Promise<void> = Promise.resolve()) {
   const sent: string[] = [];
   const listeners = new Set<(message: ModelJobMessage) => void>();
   let job = 0;
-  (globalThis as { window?: unknown }).window = {
-    prayerToolkit: {
-      startGenerate: (id: number) => {
-        job = id;
-        sent.push("start");
-        return started;
-      },
-      cancelDecision: async () => void sent.push("cancel"),
-      onDecision: (listener: (message: ModelJobMessage) => void) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
+  setToolkitApi({
+    startGenerate: (id: number) => {
+      job = id;
+      sent.push("start");
+      return started;
     },
-  };
+    cancelDecision: async () => void sent.push("cancel"),
+    onDecision: (listener: (message: ModelJobMessage) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  } as unknown as PrayerToolkitApi);
   const say = (message: Omit<Extract<ModelJobMessage, { type: "text" }>, "job"> | { type: "done" | "error"; message?: string }) =>
     listeners.forEach((l) => l({ ...message, job } as ModelJobMessage));
   return { sent, say, listening: () => listeners.size };
@@ -29,8 +28,6 @@ function helper(started: Promise<void> = Promise.resolve()) {
 
 const ask = (signal: AbortSignal, onText: (chunk: string) => void = () => {}) =>
   builtInModelRuntime().generate({ system: "", user: "" }, onText, signal);
-
-afterEach(() => delete (globalThis as { window?: unknown }).window);
 
 describe("Stop", () => {
   it("starts no job when it came first", async () => {

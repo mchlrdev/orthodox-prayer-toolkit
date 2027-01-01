@@ -16,7 +16,6 @@ import {
 } from "../prayerEdit/findReplace";
 import type { ActiveVariant } from "../variant";
 import { flushPendingEdits } from "../appCommands";
-import { getToolkitApi, isBrowserDev } from "../host";
 import {
   clampMatchIndex,
   createDefaultFindReplaceState,
@@ -218,75 +217,6 @@ export function useFindReplace({
     () => summarizeReplaceAll(matches),
     [matches],
   );
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const mod = event.metaKey || event.ctrlKey;
-      const target = event.target;
-      const inInput =
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement;
-
-      if (state.open && event.key === "Escape") {
-        event.preventDefault();
-        closeFind();
-        return;
-      }
-
-      if (mod && event.key.toLowerCase() === "f" && !event.shiftKey) {
-        event.preventDefault();
-        findShortcut();
-        return;
-      }
-
-      if (mod && event.altKey && event.key.toLowerCase() === "f") {
-        event.preventDefault();
-        openFind({ expandReplace: true });
-        requestAnimationFrame(() => replaceInputRef.current?.focus());
-        return;
-      }
-
-      if (!state.open) return;
-
-      if (event.key === "Enter" && inInput) {
-        event.preventDefault();
-        if (event.shiftKey) goPrev();
-        else goNext();
-        return;
-      }
-
-      if (mod && event.key.toLowerCase() === "g") {
-        event.preventDefault();
-        if (event.shiftKey) goPrev();
-        else goNext();
-        return;
-      }
-
-      if (event.key === "F3") {
-        event.preventDefault();
-        if (event.shiftKey) goPrev();
-        else goNext();
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [closeFind, findShortcut, goNext, goPrev, openFind, state.open]);
-
-  useEffect(() => {
-    if (isBrowserDev()) return;
-    const api = getToolkitApi();
-    if (!api.onFindRequested) return;
-    const unsubFind = api.onFindRequested(() => openFind());
-    const unsubNext = api.onFindNextRequested?.(() => {
-      if (!state.open) openFind();
-      else goNext();
-    });
-    return () => {
-      unsubFind();
-      unsubNext?.();
-    };
-  }, [goNext, openFind, state.open]);
 
   return {
     state,

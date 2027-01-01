@@ -12,7 +12,7 @@ import {
   type Prayer,
   layoutPathFor,
 } from "@orthodox-prayer-toolkit/core";
-import { getToolkitApi, isBrowserDev } from "./host";
+import { getToolkitApi } from "./host";
 import { scanLibraryCatalog } from "./catalog";
 import type { LibraryEntry } from "./library";
 import {
@@ -43,7 +43,6 @@ import {
   commitCreatePrayer,
   createPrayerFile,
   deletePrayer,
-  DESKTOP_REQUIRED_NOTICE,
   dirtyDrafts,
   discardDirty,
   DRAFT_VALIDATE_DEBOUNCE_MS,
@@ -126,8 +125,6 @@ import { nextIsLayout, undoesOutside } from "./session/history";
 import { sameContent } from "./session/same";
 import {
   flushPendingEdits,
-  hasUncommittedEdits,
-  UNCOMMITTED_CHANGE_EVENT,
 } from "./appCommands";
 import type { NewLibrary } from "./session/types";
 
@@ -537,20 +534,12 @@ export function usePrayerSession(opts?: {
   );
 
   const openFolder = async (): Promise<boolean> => {
-    if (isBrowserDev()) {
-      emit([DESKTOP_REQUIRED_NOTICE]);
-      return false;
-    }
     const root = await api.openLibraryFolder();
     if (!root) return false;
     return activateLibraryRoot(root);
   };
 
   const openRecentLibrary = async (path: string): Promise<boolean> => {
-    if (isBrowserDev()) {
-      emit([DESKTOP_REQUIRED_NOTICE]);
-      return false;
-    }
     try {
       const root = await api.openLibraryPath(path);
       return await activateLibraryRoot(root);
@@ -581,10 +570,6 @@ export function usePrayerSession(opts?: {
     name: string;
     manifest: LibraryManifest;
   }): Promise<boolean> => {
-    if (isBrowserDev()) {
-      emit([DESKTOP_REQUIRED_NOTICE]);
-      return false;
-    }
     flushPendingEdits();
     await runLibraryOp.settled();
     if (anyUnsaved()) {
@@ -1373,28 +1358,6 @@ export function usePrayerSession(opts?: {
   };
 
   useEffect(() => {
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      flushPendingEdits();
-      if (!anyUnsaved()) return;
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, []);
-
-  useEffect(() => {
-    if (isBrowserDev()) return;
-    const syncDirty = () => {
-      api.setDirty(anyUnsaved() || hasUncommittedEdits());
-    };
-    syncDirty();
-    window.addEventListener(UNCOMMITTED_CHANGE_EVENT, syncDirty);
-    return () => window.removeEventListener(UNCOMMITTED_CHANGE_EVENT, syncDirty);
-  }, [api, sessionHasUnsaved]);
-
-  useEffect(() => {
-    if (isBrowserDev()) return;
     return api.onCloseRequested(() => {
       flushPendingEdits();
       persistCurrentView();
@@ -1407,7 +1370,6 @@ export function usePrayerSession(opts?: {
   }, [api, commit, persistCurrentView]);
 
   useEffect(() => {
-    if (isBrowserDev()) return;
     return api.onInstallRequested(() => {
       flushPendingEdits();
       persistCurrentView();
@@ -1444,7 +1406,6 @@ export function usePrayerSession(opts?: {
     [api, emit],
   );
   useEffect(() => {
-    if (isBrowserDev()) return;
     void watchLibrary(libraryRoot);
   }, [libraryRoot, watchLibrary]);
 
@@ -1475,7 +1436,6 @@ export function usePrayerSession(opts?: {
 
   // Coming back to the window looks for the folder; without a watcher, it reads it again.
   useEffect(() => {
-    if (isBrowserDev()) return;
     const onFocus = () => {
       const root = stateRef.current.catalog?.root;
       if (!root) return;
@@ -1489,7 +1449,6 @@ export function usePrayerSession(opts?: {
   }, []);
 
   useEffect(() => {
-    if (isBrowserDev()) return;
     /** A folder that came, or one with Prayers that went. */
     const counts = async (root: string, folder: string): Promise<boolean> => {
       const catalog = stateRef.current.catalog!;

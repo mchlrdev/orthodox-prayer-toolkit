@@ -1,12 +1,11 @@
 /**
  * What Import needs from the app around it, beyond the editor's host: the
  * Built-in model and the OCR language packs (download, keep, run) and fetching
- * a web page the user named. Each app implements it on its
- * `window.prayerToolkit`.
+ * a web page the user named. The app implements it as part of
+ * the object it hands to `setToolkitApi`.
  *
- * Reading a file is not here: each app has its own file handles (bytes in
- * Electron, paths in the native app), and both turn what they read into
- * Source segments with the pure readers of `importDraft/`.
+ * Reading a file is not here: the app has its own file handles and turns what it
+ * reads into Source segments with the pure readers of `importDraft/`.
  */
 
 import type { DecisionPrompt } from "@orthodox-prayer-toolkit/core";

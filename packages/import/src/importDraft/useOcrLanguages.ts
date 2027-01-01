@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import type { OcrLanguageStatus } from "../host";
-import { isBrowserDev } from "@orthodox-prayer-toolkit/editor/host";
 import { getImportApi } from "../host";
 
 /** Tesseract pack for a Variant language ("de", "cu-Cyrl" …). */
@@ -21,13 +20,11 @@ export function ocrPackFor(lang: string): string | null {
   return PACK_FOR[lang.toLowerCase().split(/[-_]/)[0] ?? ""] ?? null;
 }
 
-/** Language packs for scans and their download state (desktop app only). */
+/** Language packs for scans and their download state. */
 export function useOcrLanguages(active: boolean) {
   const [languages, setLanguages] = useState<OcrLanguageStatus[]>([]);
-  const available = !isBrowserDev();
-
   useEffect(() => {
-    if (!active || !available) return;
+    if (!active) return;
     const api = getImportApi();
     let live = true;
     void api.getOcrLanguages().then((l) => {
@@ -38,8 +35,8 @@ export function useOcrLanguages(active: boolean) {
       live = false;
       stop();
     };
-  }, [active, available]);
+  }, [active]);
 
   const download = useCallback((code: string) => getImportApi().downloadOcrLanguage(code), []);
-  return { available, languages, download };
+  return { languages, download };
 }

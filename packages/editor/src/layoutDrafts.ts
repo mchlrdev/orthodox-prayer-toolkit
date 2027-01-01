@@ -17,7 +17,6 @@ import {
 } from "@orthodox-prayer-toolkit/core";
 import { getToolkitApi } from "./host";
 import { trashWord } from "./trashWord";
-import { notifyUncommittedChange } from "./appCommands";
 import { sameContent } from "./session/same";
 import { plainError } from "./session/plainError";
 import type { TrashOutcome } from "./host";
@@ -58,7 +57,6 @@ function emit(): void {
   version++;
   for (const listener of listeners) listener();
   // The window's "edited" mark and Save follow layouts too.
-  notifyUncommittedChange();
 }
 
 export function layoutDraftKey(root: string, prayerPath: string): string {

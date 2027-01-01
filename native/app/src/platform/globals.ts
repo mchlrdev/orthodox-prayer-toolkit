@@ -31,16 +31,14 @@ function deepClone<T>(value: T, seen = new Map<object, unknown>()): T {
   return out as T;
 }
 
-/** What the text surface tells the session code (uncommitted typing, selection). */
+/** What the text surface tells the session code (the selection). */
 export const editorProbe = {
-  uncommitted: false,
   selection: "",
 };
 
 const listeners = new Map<string, Set<Listener>>();
 
 export const windowShim = {
-  prayerToolkit: undefined as unknown,
   addEventListener(type: string, listener: Listener): void {
     let set = listeners.get(type);
     if (!set) listeners.set(type, (set = new Set()));
@@ -75,5 +73,4 @@ global.document ??= {
   activeElement: null,
   // Libraries that see a `document` probe it (docx's setImmediate polyfill).
   createElement: () => ({}),
-  querySelector: (selector: string) => (selector === "[data-uncommitted]" && editorProbe.uncommitted ? {} : null),
 };

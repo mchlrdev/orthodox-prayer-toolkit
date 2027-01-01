@@ -9,7 +9,7 @@ import {
   type PrayerLayoutFile,
   type PrintProblem,
 } from "@orthodox-prayer-toolkit/core";
-import { getToolkitApi, isBrowserDev } from "./host";
+import { getToolkitApi } from "./host";
 import { changeLayoutFile, getLayoutDraft, loadLayout, useLayoutDrafts } from "./layoutDrafts";
 
 /** A side of the cover, as picked on the pages. */
@@ -89,15 +89,13 @@ export function usePrayerLayout(root: string | null, prayerPath: string | null, 
           if (!cancelled) setLoadedKey(readKey);
         });
     load();
-    const off = isBrowserDev()
-      ? undefined
-      : getToolkitApi().onLibraryChanged(({ root: changed, paths }) => {
-          const path = layoutPathFor(prayerPath);
-          if (changed === root && paths.some((p) => p.replace(/\\/g, "/") === path)) load();
-        });
+    const off = getToolkitApi().onLibraryChanged(({ root: changed, paths }) => {
+      const path = layoutPathFor(prayerPath);
+      if (changed === root && paths.some((p) => p.replace(/\\/g, "/") === path)) load();
+    });
     return () => {
       cancelled = true;
-      off?.();
+      off();
     };
   }, [root, prayerPath]);
   const loaded = key !== "" && (loadedKey === key || draft !== undefined);
