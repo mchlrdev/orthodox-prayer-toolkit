@@ -15,7 +15,7 @@ import {
   type FindMatch,
 } from "../prayerEdit/findReplace";
 import type { ActiveVariant } from "../variant";
-import { flushPendingEdits } from "../appCommands";
+import { flushPendingEdits, selectedText } from "../appCommands";
 import {
   clampMatchIndex,
   createDefaultFindReplaceState,
@@ -29,17 +29,6 @@ type Args = {
   visibleVariants: ActiveVariant[];
   onChange: (prayer: Prayer) => void;
 };
-
-function getSelectionTextInWorkspace(): string {
-  const sel = window.getSelection();
-  if (!sel || sel.isCollapsed || sel.rangeCount === 0) return "";
-  const range = sel.getRangeAt(0);
-  const root = range.commonAncestorContainer.parentElement?.closest?.(
-    ".workspace-body",
-  );
-  if (!root) return "";
-  return sel.toString();
-}
 
 export function useFindReplace({
   prayer,
@@ -116,7 +105,7 @@ export function useFindReplace({
   const openFind = useCallback(
     (opts?: { expandReplace?: boolean; from?: FindReplaceState["from"] }) => {
       flushPendingEdits();
-      const selection = getSelectionTextInWorkspace();
+      const selection = selectedText();
       const saved =
         stateByPathRef.current.get(prayerPath) ??
         createDefaultFindReplaceState();

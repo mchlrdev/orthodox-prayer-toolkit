@@ -192,7 +192,7 @@ A stick taken out, a lost network drive or a renamed folder is no empty Library.
 - A prayer with unsaved edits keeps them and shows **Changed outside the app** or **Deleted outside the app**: **Save my version** writes it at once, over the other or as a new file; **Use the other version** (for a deleted file **Discard my version**, confirmed) drops the unsaved changes. Until then ⌘S writes nothing and Save all leaves the prayer out. A button does what it offered: the files are read again at the press, and if the answer is another one now, nothing happens and the new one is shown. This also holds where the file vanished in a rescan or a rename.
 - Changes to `manifest.json`, `.orthodox-prayer-toolkit/styles.json` or `.orthodox-prayer-toolkit/templates.json` rescan the library; a change to `.orthodox-prayer-toolkit/memory.json` reloads the Library memory.
 - `styles.json` and `templates.json` are written only over what the app read, like `manifest.json` and the Prayers: changed outside meanwhile, nothing is written, the app says so and reads the file anew. A Kind rename checks both before the first Prayer is written. A rename that stopped half-way can be asked for again, to the same new name.
-- **Refresh** (library menu) rescans the catalog (the list keeps each title until its file is read again) and reloads the open prayer from disk. Unsaved prayers are prompted first (save all, discard all, or cancel). Browser preview has no folder watcher, so use Refresh after external edits.
+- **Refresh** (library menu) rescans the catalog (the list keeps each title until its file is read again) and reloads the open prayer from disk. Unsaved prayers are prompted first (save all, discard all, or cancel).
 
 ## Dev sample
 

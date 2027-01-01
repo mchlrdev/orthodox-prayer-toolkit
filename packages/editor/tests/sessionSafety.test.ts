@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prayerFileText } from "../src/session/persistPrayer";
-import { FLUSH_EDITS_EVENT } from "../src/appCommands";
 import type { SessionNotice } from "../src/session";
 import { samplePrayer } from "./helpers";
 import { memoryToolkit } from "./memoryToolkit";
@@ -18,6 +17,7 @@ describe("usePrayerSession", () => {
   let notices: SessionNotice[];
   let toolkit: ReturnType<typeof memoryToolkit>;
   let usePrayerSession: typeof import("../src/usePrayerSession").usePrayerSession;
+  let app: typeof import("../src/appCommands");
 
   beforeEach(async () => {
     vi.resetModules();
@@ -28,6 +28,7 @@ describe("usePrayerSession", () => {
     });
     vi.doMock("../src/host", () => ({ getToolkitApi: () => toolkit.api }));
     ({ usePrayerSession } = await import("../src/usePrayerSession"));
+    app = await import("../src/appCommands");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
   });
   afterEach(() => {
@@ -66,7 +67,7 @@ describe("usePrayerSession", () => {
       pending = null;
       session.updateDraft(next);
     };
-    window.addEventListener(FLUSH_EDITS_EVENT, flush);
+    const stop = app.addFlushListener(flush);
     let release!: () => void;
     const read = toolkit.api.readText;
     toolkit.api.readText = (r, path) => new Promise((resolve) => (release = () => resolve(read(r, path))));
@@ -78,7 +79,7 @@ describe("usePrayerSession", () => {
       release();
       await opened;
     });
-    window.removeEventListener(FLUSH_EDITS_EVENT, flush);
+    stop();
     expect(session.selectedPath).toBe("b.json");
     expect(title("a.json")).toBe("typed");
     expect(title("b.json")).toBe("b");
@@ -125,12 +126,12 @@ describe("usePrayerSession", () => {
       pending = null;
       session.updateDraft(next);
     };
-    window.addEventListener(FLUSH_EDITS_EVENT, flush);
+    const stop = app.addFlushListener(flush);
     const column = { lang: "de", variant: "standard" };
     await act(async () =>
       change === "setVisibleVariants" ? session.setVisibleVariants([column]) : session.setActiveVariant(column),
     );
-    window.removeEventListener(FLUSH_EDITS_EVENT, flush);
+    stop();
     expect(title("a.json")).toBe("typed");
   });
 
@@ -144,7 +145,7 @@ describe("usePrayerSession", () => {
     expect(complaints()).toHaveLength(1);
 
     toolkit.files["c.json"] = prayerFileText(samplePrayer("c", "c"));
-    await act(async () => void window.dispatchEvent(new Event("focus")));
+    await act(async () => void app.windowFocused());
     await vi.waitFor(async () => {
       await act(async () => undefined);
       expect(session.sidebarEntries).toHaveLength(3);
@@ -152,10 +153,10 @@ describe("usePrayerSession", () => {
     expect(complaints()).toHaveLength(1);
 
     works = true;
-    await act(async () => void window.dispatchEvent(new Event("focus")));
+    await act(async () => void app.windowFocused());
     await act(async () => undefined);
     const calls = vi.mocked(toolkit.api.watchLibrary).mock.calls.length;
-    await act(async () => void window.dispatchEvent(new Event("focus")));
+    await act(async () => void app.windowFocused());
     expect(toolkit.api.watchLibrary).toHaveBeenCalledTimes(calls);
   });
 
@@ -226,7 +227,7 @@ describe("usePrayerSession", () => {
       await edit("a.json");
       delete toolkit.files["a.json"];
       await act(async () => {
-        window.dispatchEvent(new Event("focus"));
+        app.windowFocused();
         for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
       });
       kept("a.json");

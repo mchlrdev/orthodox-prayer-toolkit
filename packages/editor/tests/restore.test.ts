@@ -106,7 +106,6 @@ describe("a step that holds the print layout", () => {
 
 describe("a restore of the print layout alone", () => {
   it("is one step, and leaves the text as saved", () => {
-    vi.stubGlobal("window", new EventTarget());
     putLayoutDraft({ root: start().catalog!.root, prayerPath: PATH, savedText: null, ...parseLayout(null) });
     const layout: PrayerLayoutFile = {
       formatVersion: EMPTY_LAYOUT_FILE.formatVersion,

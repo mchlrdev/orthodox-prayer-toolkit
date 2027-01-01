@@ -13,7 +13,7 @@ import { percentFilled,
   translationEditorContent,
 } from "@orthodox-prayer-toolkit/editor/prayerEdit/translations";
 import { variantKey, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
-import { FLUSH_EDITS_EVENT } from "@orthodox-prayer-toolkit/editor/appCommands";
+import { addFlushListener } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { plainProblem } from "@orthodox-prayer-toolkit/editor/plainProblem";
 import {
   kindAllowsSpeaker,
@@ -30,7 +30,7 @@ import { columnLayout } from "../editor/geometry";
 import { setEditorHandle } from "../editor/handle";
 import { takeCaret, type PlacedCaret } from "../editor/caretPlace";
 import type { CellPosition, CellRange, ContextRequest, EditorColumn, EditorHandle, EditorMatch, EditorRow, RowRect, SelectionChange } from "../editor/types";
-import { editorProbe, windowShim } from "../platform/globals";
+import { editorProbe } from "../platform/globals";
 import { sendCommand } from "../platform/commands";
 import { onSought, pick, prayerFinder, stillHere, type Finder } from "../app/store";
 import { appearance, focusedBlock, scrollAnchor, editorApi } from "../app/ui";
@@ -593,9 +593,9 @@ export function EditorHost(props: { draft?: ImportEditor }) {
     });
 
   const onFlush = () => handle?.flush();
-  windowShim.addEventListener(FLUSH_EDITS_EVENT, onFlush);
+  const stopFlushing = addFlushListener(onFlush);
   cleanup(() => {
-    windowShim.removeEventListener(FLUSH_EDITS_EVENT, onFlush);
+    stopFlushing();
     handle?.flush();
     setEditorHandle(null);
     editorApi.set(null);

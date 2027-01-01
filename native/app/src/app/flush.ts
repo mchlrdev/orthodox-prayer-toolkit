@@ -4,8 +4,7 @@
  * the shared code asks with `flushPendingEdits`, every such place listens.
  */
 import { cleanup } from "nsh";
-import { FLUSH_EDITS_EVENT, flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
-import { windowShim } from "../platform/globals";
+import { addFlushListener, flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { settingsSaved } from "../platform/localStorage";
 import { imports } from "../import/store";
 import { session, storesStarted } from "./store";
@@ -22,8 +21,7 @@ export function onFlushEdits(commit: () => void): void {
     commit();
     running = false;
   };
-  windowShim.addEventListener(FLUSH_EDITS_EVENT, run);
-  cleanup(() => windowShim.removeEventListener(FLUSH_EDITS_EVENT, run));
+  cleanup(addFlushListener(run));
 }
 
 /** Before the app goes: everything typed is handed on, and what writes at once has been written. */

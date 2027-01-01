@@ -125,6 +125,7 @@ import { nextIsLayout, undoesOutside } from "./session/history";
 import { sameContent } from "./session/same";
 import {
   flushPendingEdits,
+  addWindowFocusListener,
 } from "./appCommands";
 import type { NewLibrary } from "./session/types";
 
@@ -1444,8 +1445,7 @@ export function usePrayerSession(opts?: {
         if (there && (was || unwatchedRef.current === root)) void retryRef.current();
       });
     };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    return addWindowFocusListener(onFocus);
   }, []);
 
   useEffect(() => {

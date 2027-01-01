@@ -15,7 +15,7 @@ import { installMenu } from "./src/app/menu";
 import { isMac } from "./src/platform/shortcut";
 import { MAIN_WINDOW, watchLifecycle, watchQuitAnswer, windowOpen } from "./src/app/lifecycle";
 import { closing } from "./src/platform/api";
-import { windowShim } from "./src/platform/globals";
+import { windowFocused } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { appearance } from "./src/app/ui";
 import config from "./nsh.json";
 import { modalCount } from "./src/ui/Modal";
@@ -59,7 +59,7 @@ function Root() {
       closeOnPress={false}
       onClosePress={() => closing.pressClose()}
       // The session reads the Library again here when it cannot watch it.
-      onFocusChange={({ focused }) => focused && windowShim.dispatchEvent(new Event("focus"))}
+      onFocusChange={({ focused }) => focused && windowFocused()}
     >
       <App />
     </Window>

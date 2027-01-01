@@ -5,8 +5,6 @@
 import { platform } from "nsh";
 import { localStorageMirror } from "./localStorage";
 
-type Listener = (event: unknown) => void;
-
 function deepClone<T>(value: T, seen = new Map<object, unknown>()): T {
   if (value === null || typeof value !== "object") return value;
   const known = seen.get(value as object);
@@ -31,42 +29,13 @@ function deepClone<T>(value: T, seen = new Map<object, unknown>()): T {
   return out as T;
 }
 
-/** What the text surface tells the session code (the selection). */
+/** The text surface's selection, for the session code (`setSelectionSource`). */
 export const editorProbe = {
   selection: "",
 };
 
-const listeners = new Map<string, Set<Listener>>();
-
-export const windowShim = {
-  addEventListener(type: string, listener: Listener): void {
-    let set = listeners.get(type);
-    if (!set) listeners.set(type, (set = new Set()));
-    set.add(listener);
-  },
-  removeEventListener(type: string, listener: Listener): void {
-    listeners.get(type)?.delete(listener);
-  },
-  dispatchEvent(event: { type: string }): boolean {
-    for (const listener of [...(listeners.get(event.type) ?? [])]) listener(event);
-    return true;
-  },
-  getSelection() {
-    const text = editorProbe.selection;
-    if (!text) return null;
-    // Shaped like the DOM selection `useFindReplace` reads.
-    return {
-      isCollapsed: false,
-      rangeCount: 1,
-      toString: () => text,
-      getRangeAt: () => ({ commonAncestorContainer: { parentElement: { closest: () => true } } }),
-    };
-  },
-};
-
 const global = globalThis as unknown as Record<string, unknown>;
 global.structuredClone ??= deepClone;
-global.window ??= windowShim;
 global.localStorage ??= localStorageMirror;
 global.navigator ??= { platform: platform.os === "macos" ? "MacIntel" : platform.os, userAgent: "" };
 global.document ??= {

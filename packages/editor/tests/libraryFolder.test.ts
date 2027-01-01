@@ -89,13 +89,13 @@ describe("a Library folder that is not there", () => {
     const { disk, change } = folder();
     const s = await startSession(files(), change);
     disk.gone = true;
-    await act(async () => void window.dispatchEvent(new Event("focus")));
+    await act(async () => (await import("../src/appCommands")).windowFocused());
     await flush();
     expect(s.session.libraryGone).toBe(true);
     expect(s.session.sidebarEntries).toHaveLength(2);
     disk.gone = false;
     delete s.toolkit.files["b.json"];
-    await act(async () => void window.dispatchEvent(new Event("focus")));
+    await act(async () => (await import("../src/appCommands")).windowFocused());
     await flush();
     expect(s.session.libraryGone).toBe(false);
     expect(s.session.sidebarEntries.map((e) => e.path)).toEqual(["a.json"]);

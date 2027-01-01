@@ -27,12 +27,12 @@ import {
   type PrintDocumentInput,
 } from "@orthodox-prayer-toolkit/core";
 import { variantKey, variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
-import { FLUSH_EDITS_EVENT, flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
+import { addFlushListener, flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { api } from "../platform/api";
 import { painted } from "../platform/readers";
 import { onCommand, sendCommand } from "../platform/commands";
 import { AddTranslation, ColumnName } from "../features/ColumnHead";
-import { editorProbe, windowShim } from "../platform/globals";
+import { editorProbe } from "../platform/globals";
 import { setEditorHandle } from "../editor/handle";
 import type { CellRange, SelectionChange } from "../editor/types";
 import { blockActions, contextAtOf, type ContextMenuAt } from "../features/blockActions";
@@ -157,9 +157,9 @@ export function PrintView() {
     });
   };
   const onFlush = () => pages?.flush();
-  windowShim.addEventListener(FLUSH_EDITS_EVENT, onFlush);
+  const stopFlushing = addFlushListener(onFlush);
   cleanup(() => {
-    windowShim.removeEventListener(FLUSH_EDITS_EVENT, onFlush);
+    stopFlushing();
     pages?.flush();
     pagesHandle.set(null);
     setEditorHandle(null);
