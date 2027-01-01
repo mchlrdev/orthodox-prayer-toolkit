@@ -337,22 +337,3 @@ export function ValueInput(props: {
       );
   }
 }
-
-/** A row that opens something in Selection. */
-export function LinkRow(props: { label: string; onPress: () => void; glide?: Glide }) {
-  return (
-    <Pressable
-      accessibilityLabel={props.label}
-      onPress={() => props.onPress()}
-      class={`min-h-9 flex-row items-center justify-between rounded-md ${props.glide ? ROW_PRESS : "hover:bg-hover"}`}
-      style={PRESS}
-      {...props.glide?.row(() => props.label)}
-    >
-      <If when={props.glide}>
-        <GlideFill glide={props.glide!} id={props.label} class="rounded-md bg-hover" />
-      </If>
-      <Text class={`text-[13px] text-foreground`}>{props.label}</Text>
-      <Icon name="chevron-right" size={12} />
-    </Pressable>
-  );
-}

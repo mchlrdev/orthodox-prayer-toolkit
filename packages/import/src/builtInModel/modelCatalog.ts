@@ -35,7 +35,3 @@ export const BUILT_IN_MODEL: ModelEntry = {
     },
   ],
 };
-
-export function modelSize(entry: ModelEntry): number {
-  return entry.files.reduce((sum, f) => sum + f.size, 0);
-}

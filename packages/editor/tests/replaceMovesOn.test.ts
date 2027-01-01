@@ -25,7 +25,7 @@ async function finder(query: string, replaceWith: string, ...texts: string[]) {
     const [path, setPath] = useState("a.json");
     switchPrayer = setPath;
     prayer = current;
-    find = useFindReplace({ prayer: current, prayerPath: path, visibleVariants: [column], onChange: set, scrollRootRef: { current: null } });
+    find = useFindReplace({ prayer: current, prayerPath: path, visibleVariants: [column], onChange: set });
     return null;
   }
   const root = createRoot(document.createElement("div"));

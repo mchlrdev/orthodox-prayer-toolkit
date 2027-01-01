@@ -41,13 +41,6 @@ export function idleCommitDecision(
   }
 }
 
-export function nativeEventIsComposing(nativeEvent: Event): boolean {
-  return (
-    "isComposing" in nativeEvent &&
-    (nativeEvent as { isComposing: boolean }).isComposing === true
-  );
-}
-
 export function cancelIdleCommitTimer(timer: IdleCommitTimer): void {
   if (timer.id === null) return;
   clearTimeout(timer.id);

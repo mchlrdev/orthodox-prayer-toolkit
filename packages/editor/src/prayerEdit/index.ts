@@ -34,15 +34,7 @@ export {
   mergeBlocks,
 } from "./mergeBlocks";
 export { moveRemainderToNext } from "./spillRemainder";
-export {
-  SPEAKER_ID_INVALID,
-  SPEAKER_ID_USED,
-  addCustomSpeaker,
-  commitSpeakerRename,
-  speakerAddIssue,
-  speakerPaneRows,
-  speakerRenameIssue,
-} from "./speakers";
+export { speakerPaneRows } from "./speakers";
 export {
   kindAddChoices,
   kindSpeakerNote,

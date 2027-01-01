@@ -54,12 +54,6 @@ type Styles = {
   defaultParagraph?: string;
 };
 
-export class DocxWithoutDocumentError extends Error {
-  constructor() {
-    super("This is not a Word document (word/document.xml is missing)");
-  }
-}
-
 function children(el: Element, local?: string): Element[] {
   const out: Element[] = [];
   for (let c = el.firstElementChild; c; c = c.nextElementSibling) {

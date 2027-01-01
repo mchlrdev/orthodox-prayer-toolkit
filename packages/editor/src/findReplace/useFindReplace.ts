@@ -4,7 +4,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type RefObject,
 } from "react";
 import type { Prayer } from "@orthodox-prayer-toolkit/core";
 import {
@@ -19,22 +18,17 @@ import type { ActiveVariant } from "../variant";
 import { flushPendingEdits } from "../appCommands";
 import { getToolkitApi, isBrowserDev } from "../host";
 import {
-  scrollFindMatchIntoView,
-} from "./highlights";
-import {
   clampMatchIndex,
   createDefaultFindReplaceState,
   type FindReplaceState,
 } from "./state";
 import { useDebouncedValue } from "./useDebouncedValue";
-import { useFindReplaceHighlights } from "./useFindReplaceHighlights";
 
 type Args = {
   prayer: Prayer;
   prayerPath: string;
   visibleVariants: ActiveVariant[];
   onChange: (prayer: Prayer) => void;
-  scrollRootRef: RefObject<HTMLDivElement | null>;
 };
 
 function getSelectionTextInWorkspace(): string {
@@ -53,7 +47,6 @@ export function useFindReplace({
   prayerPath,
   visibleVariants,
   onChange,
-  scrollRootRef,
 }: Args) {
   const stateByPathRef = useRef(new Map<string, FindReplaceState>());
   const [state, setState] = useState<FindReplaceState>(() => createDefaultFindReplaceState());
@@ -112,22 +105,6 @@ export function useFindReplace({
   const soughtRef = useRef(0);
   if (state.query === debouncedQuery) soughtRef.current = asked;
   const sought = soughtRef.current;
-
-  const shownRef = useRef(sought);
-  useEffect(() => {
-    if (shownRef.current === sought) return;
-    shownRef.current = sought;
-    if (!state.open || !currentMatch || !scrollRootRef.current) return;
-    scrollFindMatchIntoView(scrollRootRef.current, currentMatch);
-  }, [sought, currentMatch, scrollRootRef, state.open]);
-
-  useFindReplaceHighlights({
-    scrollRootRef,
-    matches,
-    currentIndex: activeIndex,
-    query: debouncedQuery,
-    enabled: state.open,
-  });
 
   const patch = useCallback(
     (partial: Partial<FindReplaceState>) => {

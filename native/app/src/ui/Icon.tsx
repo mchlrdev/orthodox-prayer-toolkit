@@ -9,7 +9,6 @@ import bookSvg from "./icons/book.svg";
 import minusSvg from "./icons/minus.svg";
 import arrowsLeftRightSvg from "./icons/arrows-left-right.svg";
 import bulbSvg from "./icons/bulb.svg";
-import cpuSvg from "./icons/cpu.svg";
 import checkSvg from "./icons/check.svg";
 import checkboxCheckSvg from "./icons/checkbox-check.svg";
 import chevronDownSvg from "./icons/chevron-down.svg";
@@ -67,7 +66,6 @@ const ICONS = {
   "minus": minusSvg,
   "arrows-left-right": arrowsLeftRightSvg,
   "bulb": bulbSvg,
-  "cpu": cpuSvg,
   "check": checkSvg,
   "checkbox-check": checkboxCheckSvg,
   "chevron-down": chevronDownSvg,

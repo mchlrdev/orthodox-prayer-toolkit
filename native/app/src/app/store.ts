@@ -15,7 +15,6 @@ export type Session = ReturnType<typeof usePrayerSession>;
 export type Find = ReturnType<typeof useFindReplace>;
 
 const EMPTY_PRAYER: Prayer = { id: "", type: "", variants: [], structure: [] };
-const NO_SCROLL_ROOT = { current: null };
 
 let sessionStore: HookStore<Session>;
 let findStore: HookStore<Find>;
@@ -53,7 +52,6 @@ export function startStores(): void {
       // Pages hold two languages: a third is not printed, so not searched or changed there.
       visibleVariants: printActive() ? session.visibleVariants.slice(0, 2) : session.visibleVariants,
       onChange: session.updateDraft,
-      scrollRootRef: NO_SCROLL_ROOT,
     });
   });
   let first = true;

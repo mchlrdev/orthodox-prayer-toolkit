@@ -11,7 +11,7 @@ import {
   type ImportDraft,
   type ImportOp,
 } from "@orthodox-prayer-toolkit/core";
-import { addCustomSpeaker } from "@orthodox-prayer-toolkit/editor/prayerEdit/speakers";
+import { addNamedSpeaker } from "@orthodox-prayer-toolkit/editor/prayerEdit/speakers";
 import { addKindOps, applyTemplateOps, createTakenSpeakers, speakerOps } from "../src/importDraft/settingsOps";
 
 function draft(): ImportDraft {
@@ -31,7 +31,7 @@ function run(d: ImportDraft, ops: ImportOp[]): ImportDraft {
 describe("speakerOps", () => {
   const made = () => {
     const d = draft();
-    const next = addCustomSpeaker(importDraftToPrayer(d), "kantor-2", [])!;
+    const next = addNamedSpeaker(importDraftToPrayer(d), "Kantor 2", [])!.prayer;
     return run(d, speakerOps(d, next, { added: "kantor-2" }, "b2"));
   };
 

@@ -39,6 +39,7 @@ import {
   type Prayer,
   pickerKinds,
 } from "@orthodox-prayer-toolkit/core";
+import { SPEAKER_SHORTCUT } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { declareOffered, offeredKinds } from "@orthodox-prayer-toolkit/editor/prayerEdit/kindLists";
 import type { PrayerSurfaceHandle } from "../editor/wiring";
 import type { CellPosition, CellRange, ContextRequest, EditorContent } from "../editor/types";
@@ -49,8 +50,6 @@ import { libraryPane, librarySettings, prayerPane, prayerSettings, uncommitted }
 import type { MenuEntry } from "../ui/Menu";
 import { kindEntries, speakerEntries, type SpeakerScope } from "./blockEntries";
 import type { EditorEdits } from "@orthodox-prayer-toolkit/editor/prayerEdit/editorEdits";
-
-export const SPEAKER_SHORTCUT = "Mod+Shift+P";
 
 /** The last Kind added or split, offered by the add button. */
 export const lastAddedKind = signal("verse");

@@ -103,7 +103,7 @@ function run(command: AppCommand): void {
   }
 }
 
-/** Keys as the Electron app has them (`commandForKey`), Cmd on macOS. */
+/** Shortcuts, Cmd on macOS. */
 const KEYS: Record<string, string> = {
   "mod+s": "save",
   "mod+shift+s": "save-all",

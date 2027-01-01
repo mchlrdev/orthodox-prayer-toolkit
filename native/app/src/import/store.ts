@@ -120,7 +120,6 @@ export function startImportStore(): void {
       prayerPath: `import\n${number}`,
       visibleVariants: shown ? columnOf(shown.lang, shown.variant) : NO_COLUMNS,
       onChange: replaceInDraft,
-      scrollRootRef: { current: null },
     });
   });
   effect(() => {
