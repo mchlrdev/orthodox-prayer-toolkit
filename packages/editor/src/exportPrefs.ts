@@ -1,4 +1,4 @@
-import { readStored, writeStored } from "./stored";
+import { prayerStore } from "./prayerStore";
 import {
   isAllowedHtmlTag,
   isAllowedWrapperTag,
@@ -7,8 +7,6 @@ import {
 } from "@orthodox-prayer-toolkit/core";
 import type { ExportFormat, HtmlExportRequest, LayoutFormat } from "./session/renderExport";
 import type { ActiveVariant } from "./variant";
-
-const STORAGE_KEY = "orthodox-prayer-toolkit.export-prefs";
 
 export type { ExportFormat, LayoutFormat };
 
@@ -125,8 +123,6 @@ export function exportPrefsPatchFromForm(
     speakers: { ...form.speakers },
   };
 }
-
-type PrefsStore = Record<string, Record<string, ExportPrefs>>;
 
 function isTagMap(value: unknown): value is Record<string, string> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -258,38 +254,15 @@ function isPrefs(value: unknown): value is ExportPrefs {
   );
 }
 
-function readStore(): PrefsStore {
-  const parsed = readStored(STORAGE_KEY);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return {};
-  }
-  const store: PrefsStore = {};
-  for (const [root, prayers] of Object.entries(
-    parsed as Record<string, unknown>,
-  )) {
-    if (!prayers || typeof prayers !== "object" || Array.isArray(prayers)) {
-      continue;
-    }
-    const byPath: Record<string, ExportPrefs> = {};
-    for (const [path, prefs] of Object.entries(
-      prayers as Record<string, unknown>,
-    )) {
-      if (isPrefs(prefs)) byPath[path] = prefs;
-    }
-    if (Object.keys(byPath).length > 0) store[root] = byPath;
-  }
-  return store;
-}
-
-function writeStore(store: PrefsStore): void {
-  writeStored(STORAGE_KEY, store);
-}
+const store = prayerStore<ExportPrefs>("orthodox-prayer-toolkit.export-prefs", (value) =>
+  isPrefs(value) ? value : undefined,
+);
 
 export function loadExportPrefs(
   libraryRoot: string,
   path: string,
 ): ExportPrefs | null {
-  return readStore()[libraryRoot]?.[path] ?? null;
+  return store.load(libraryRoot, path) ?? null;
 }
 
 /**
@@ -302,8 +275,7 @@ export function saveExportPrefs(
   path: string,
   patch: ExportPrefsPatch,
 ): void {
-  const store = readStore();
-  const next: ExportPrefs = store[libraryRoot]?.[path] ?? {};
+  const next: ExportPrefs = store.load(libraryRoot, path) ?? {};
   if (patch.format !== undefined) next.format = patch.format;
   if (patch.variant !== undefined) next.variant = { ...patch.variant };
   if (patch.includeBlocksWithoutTranslation !== undefined) {
@@ -348,8 +320,5 @@ export function saveExportPrefs(
     next.speakerSeparator = patch.speakers.separator;
   }
 
-  const byPath = { ...(store[libraryRoot] ?? {}) };
-  byPath[path] = next;
-  store[libraryRoot] = byPath;
-  writeStore(store);
+  store.write(libraryRoot, path, next);
 }

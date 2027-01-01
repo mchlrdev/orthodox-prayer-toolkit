@@ -1,9 +1,5 @@
-import { readStored, writeStored } from "./stored";
+import { prayerStore } from "./prayerStore";
 import type { ActiveVariant } from "./variant";
-
-const STORAGE_KEY = "orthodox-prayer-toolkit.prayer-views";
-
-type ViewStore = Record<string, Record<string, ActiveVariant[]>>;
 
 function isActiveVariant(value: unknown): value is ActiveVariant {
   return (
@@ -16,42 +12,19 @@ function isActiveVariant(value: unknown): value is ActiveVariant {
   );
 }
 
-function readStore(): ViewStore {
-  const parsed = readStored(STORAGE_KEY);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return {};
-  }
-  const store: ViewStore = {};
-  for (const [root, prayers] of Object.entries(
-    parsed as Record<string, unknown>,
-  )) {
-    if (!prayers || typeof prayers !== "object" || Array.isArray(prayers)) {
-      continue;
-    }
-    const byPath: Record<string, ActiveVariant[]> = {};
-    for (const [path, cols] of Object.entries(
-      prayers as Record<string, unknown>,
-    )) {
-      if (!Array.isArray(cols)) continue;
-      const cleaned = cols.filter(isActiveVariant);
-      if (cleaned.length > 0) byPath[path] = cleaned;
-    }
-    if (Object.keys(byPath).length > 0) store[root] = byPath;
-  }
-  return store;
-}
-
-function writeStore(store: ViewStore): void {
-  writeStored(STORAGE_KEY, store);
-}
+const views = prayerStore<ActiveVariant[]>("orthodox-prayer-toolkit.prayer-views", (value) => {
+  if (!Array.isArray(value)) return undefined;
+  const cleaned = value.filter(isActiveVariant);
+  return cleaned.length > 0 ? cleaned : undefined;
+});
 
 /** Saved column layout for a prayer (may be empty / stale). */
 export function loadPrayerView(
   libraryRoot: string,
   path: string,
 ): ActiveVariant[] | null {
-  const cols = readStore()[libraryRoot]?.[path];
-  return cols && cols.length > 0 ? cols.map((c) => ({ ...c })) : null;
+  const cols = views.load(libraryRoot, path);
+  return cols ? cols.map((c) => ({ ...c })) : null;
 }
 
 export function savePrayerView(
@@ -60,42 +33,8 @@ export function savePrayerView(
   columns: ActiveVariant[],
 ): void {
   if (columns.length === 0) return;
-  const store = readStore();
-  const byPath = { ...(store[libraryRoot] ?? {}) };
-  byPath[path] = columns.map((c) => ({ lang: c.lang, variant: c.variant }));
-  store[libraryRoot] = byPath;
-  writeStore(store);
+  views.write(libraryRoot, path, columns.map((c) => ({ lang: c.lang, variant: c.variant })));
 }
 
-export function removePrayerView(libraryRoot: string, path: string): void {
-  const store = readStore();
-  const byPath = store[libraryRoot];
-  if (!byPath || !(path in byPath)) return;
-  const next = { ...byPath };
-  delete next[path];
-  if (Object.keys(next).length === 0) {
-    delete store[libraryRoot];
-  } else {
-    store[libraryRoot] = next;
-  }
-  writeStore(store);
-}
-
-/** When a prayer file is renamed (`id` change), move the saved view with it. */
-export function movePrayerView(
-  libraryRoot: string,
-  fromPath: string,
-  toPath: string,
-): void {
-  if (fromPath === toPath) return;
-  const store = readStore();
-  const byPath = store[libraryRoot];
-  if (!byPath) return;
-  const cols = byPath[fromPath];
-  if (!cols) return;
-  const next = { ...byPath };
-  delete next[fromPath];
-  next[toPath] = cols;
-  store[libraryRoot] = next;
-  writeStore(store);
-}
+export const removePrayerView = views.remove;
+export const movePrayerView = views.move;
