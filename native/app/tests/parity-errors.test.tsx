@@ -181,7 +181,7 @@ describe("outline", () => {
 });
 
 describe("what stays stored", () => {
-  test("delete forgets the column view, export choices stay", async () => {
+  test("delete forgets the column view and the export choices", async () => {
     const { app } = await openExamples(open, {
       modules: { "nsh/desktop": { "FileDialog.saveFile": ({ fileName }: { fileName: string }) => `${APP}/.nsh/${fileName}` } },
     });
@@ -201,7 +201,7 @@ describe("what stays stored", () => {
     await app.press("id:confirm");
     await app.wait(600);
     expect(stored()["orthodox-prayer-toolkit.prayer-views"]).not.toContain(ID);
-    expect(stored()["orthodox-prayer-toolkit.export-prefs"]).toContain(ID);
+    expect(stored()["orthodox-prayer-toolkit.export-prefs"]).not.toContain(ID);
   });
 
 });
