@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Prayer } from "@orthodox-prayer-toolkit/core";
 import type { LibraryCatalog } from "../src/catalog";
 import {
@@ -17,8 +17,13 @@ import {
 } from "../src/session/operations";
 import { saveSelected } from "../src/session/savePrayers";
 import { loadExportPrefs, saveExportPrefs } from "../src/exportPrefs";
+import type { PrayerToolkitApi } from "../src/host";
 import { catalogOf, samplePrayer, stubApi } from "./helpers";
 import { memoryLocalStorage } from "./memoryLocalStorage";
+
+function stateWithCatalog(catalog: LibraryCatalog) {
+  return { ...emptySessionState(), catalog };
+}
 
 describe("applyDraftEdit", () => {
   it("keeps valid prayers with reconciled columns", () => {
@@ -116,6 +121,88 @@ describe("persistPrayer", () => {
   });
 });
 
+describe("export settings of a Prayer file", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage")!;
+  beforeEach(() => {
+    memoryLocalStorage();
+  });
+  afterEach(() => {
+    Object.defineProperty(globalThis, "localStorage", original);
+  });
+
+  /** `morning.json` with saved export choices, open; `to` renames it in the draft. */
+  async function opened(over: Partial<PrayerToolkitApi> = {}, to?: string) {
+    const files: Record<string, Prayer> = { "morning.json": samplePrayer("morning", "Morgen") };
+    const api = stubApi({
+      readText: async (_root, path) => JSON.stringify(files[path === "evening.json" ? "morning.json" : path]),
+      exists: async (_root, path) => path in files,
+      ...over,
+    });
+    let state = stateWithCatalog(catalogOf(files));
+    const root = state.catalog!.root;
+    const entry = state.catalog!.entries[0]!;
+    saveExportPrefs(root, "morning.json", { format: "html" });
+    state = (await openPrayer(state, api, entry)).state;
+    if (to) {
+      const edited = structuredClone(state.drafts["morning.json"]!.prayer);
+      edited.id = to;
+      state = editDraft(state, edited).state;
+    }
+    return { api, state, root, entry };
+  }
+
+  it("moves export settings with a renamed prayer and drops them with a deleted one", async () => {
+    const files: Record<string, Prayer> = {
+      "morning.json": samplePrayer("morning", "Morgen"),
+    };
+    const api = stubApi({
+      readText: async (_root, path) => JSON.stringify(files[path === "evening.json" ? "morning.json" : path]),
+      exists: async (_root, path) => path in files,
+    });
+    let state = stateWithCatalog(catalogOf(files));
+    const root = state.catalog!.root;
+    saveExportPrefs(root, "morning.json", { format: "html" });
+    state = (await openPrayer(state, api, state.catalog!.entries[0]!)).state;
+
+    const edited = structuredClone(state.drafts["morning.json"]!.prayer);
+    edited.id = "evening";
+    state = editDraft(state, edited).state;
+    state = mergeOpResult(state, state, await saveSelected(state, api, state.selectedPath!));
+    expect(loadExportPrefs(root, "morning.json")).toBeNull();
+    expect(loadExportPrefs(root, "evening.json")).toEqual({ format: "html" });
+
+    await deletePrayer(state, api, state.catalog!.entries[0]!);
+    expect(loadExportPrefs(root, "evening.json")).toBeNull();
+  });
+
+  it("does not hand a deleted Prayer's leftovers to one renamed onto its name", async () => {
+    const { api, state, root } = await opened({}, "evening");
+    localStorage.clear();
+    saveExportPrefs(root, "evening.json", { format: "layout" });
+    await saveSelected(state, api, state.selectedPath!);
+    expect(loadExportPrefs(root, "evening.json")).toBeNull();
+  });
+
+  it.each([
+    ["fails", { deleteText: async () => Promise.reject(new Error("no")) }],
+    ["finds the file changed", { trashText: async () => "changed" as const }],
+    ["waits for a yes without a Trash", { trashText: async () => "no-trash" as const }],
+  ])("stay when a delete %s", async (_, over) => {
+    const { api, state, root, entry } = await opened({ exists: async () => true, ...over });
+    const result = await deletePrayer(state, api, entry);
+    expect(result.state.catalog!.entries).toHaveLength(1);
+    expect(loadExportPrefs(root, "morning.json")).toEqual({ format: "html" });
+  });
+
+  it("stay when a rename is refused", async () => {
+    const { api, state, root } = await opened({ exists: async () => true }, "evening");
+    const result = await saveSelected(state, api, state.selectedPath!);
+    expect(result.state.drafts["morning.json"]?.dirty).toBe(true);
+    expect(loadExportPrefs(root, "morning.json")).toEqual({ format: "html" });
+    expect(loadExportPrefs(root, "evening.json")).toBeNull();
+  });
+});
+
 describe("persistPrayer folders and collisions", () => {
   it("renames inside the prayer's folder", async () => {
     const writeText = vi.fn(async () => undefined);
@@ -194,11 +281,6 @@ describe("persistPrayer folders and collisions", () => {
 });
 
 describe("session operations", () => {
-
-  function stateWithCatalog(catalog: LibraryCatalog) {
-    return { ...emptySessionState(), catalog };
-  }
-
   it("marks a draft dirty and evicts a clean prayer on switch", async () => {
     const files: Record<string, Prayer> = {
       "a.json": samplePrayer("a", "A"),
@@ -289,31 +371,6 @@ describe("session operations", () => {
     expect(state.selectedPath).toBe("evening.json");
     expect(state.drafts["morning.json"]).toBeUndefined();
     expect(state.drafts["evening.json"]?.dirty).toBe(false);
-  });
-
-  it("moves export settings with a renamed prayer and drops them with a deleted one", async () => {
-    memoryLocalStorage();
-    const files: Record<string, Prayer> = {
-      "morning.json": samplePrayer("morning", "Morgen"),
-    };
-    const api = stubApi({
-      readText: async (_root, path) => JSON.stringify(files[path === "evening.json" ? "morning.json" : path]),
-      exists: async (_root, path) => path in files,
-    });
-    let state = stateWithCatalog(catalogOf(files));
-    const root = state.catalog!.root;
-    saveExportPrefs(root, "morning.json", { format: "html" });
-    state = (await openPrayer(state, api, state.catalog!.entries[0]!)).state;
-
-    const edited = structuredClone(state.drafts["morning.json"]!.prayer);
-    edited.id = "evening";
-    state = editDraft(state, edited).state;
-    state = mergeOpResult(state, state, await saveSelected(state, api, state.selectedPath!));
-    expect(loadExportPrefs(root, "morning.json")).toBeNull();
-    expect(loadExportPrefs(root, "evening.json")).toEqual({ format: "html" });
-
-    await deletePrayer(state, api, state.catalog!.entries[0]!);
-    expect(loadExportPrefs(root, "evening.json")).toBeNull();
   });
 
   it("keeps typing that lands while a save awaits the disk", async () => {
