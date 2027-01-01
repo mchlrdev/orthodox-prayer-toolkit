@@ -32,6 +32,7 @@ import {
   removePrayerView,
   savePrayerView,
 } from "../viewPrefs";
+import { removeExportPrefs } from "../exportPrefs";
 import { sameVariant, type ActiveVariant } from "../variant";
 import { applyDraftEdit, asEdited } from "./draftEdit";
 import {
@@ -742,6 +743,7 @@ export async function deletePrayer(
     const layoutStays = await deleteLayoutFile(api, root, entry.path, confirmed?.layout);
     forgetLayout(root, entry.path);
     removePrayerView(root, entry.path);
+    removeExportPrefs(root, entry.path);
     const drafts = { ...state.drafts };
     delete drafts[entry.path];
     const selectedPath =

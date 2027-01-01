@@ -16,7 +16,9 @@ import {
   sidebarEntries,
 } from "../src/session/operations";
 import { saveSelected } from "../src/session/savePrayers";
+import { loadExportPrefs, saveExportPrefs } from "../src/exportPrefs";
 import { catalogOf, samplePrayer, stubApi } from "./helpers";
+import { memoryLocalStorage } from "./memoryLocalStorage";
 
 describe("applyDraftEdit", () => {
   it("keeps valid prayers with reconciled columns", () => {
@@ -287,6 +289,31 @@ describe("session operations", () => {
     expect(state.selectedPath).toBe("evening.json");
     expect(state.drafts["morning.json"]).toBeUndefined();
     expect(state.drafts["evening.json"]?.dirty).toBe(false);
+  });
+
+  it("moves export settings with a renamed prayer and drops them with a deleted one", async () => {
+    memoryLocalStorage();
+    const files: Record<string, Prayer> = {
+      "morning.json": samplePrayer("morning", "Morgen"),
+    };
+    const api = stubApi({
+      readText: async (_root, path) => JSON.stringify(files[path === "evening.json" ? "morning.json" : path]),
+      exists: async (_root, path) => path in files,
+    });
+    let state = stateWithCatalog(catalogOf(files));
+    const root = state.catalog!.root;
+    saveExportPrefs(root, "morning.json", { format: "html" });
+    state = (await openPrayer(state, api, state.catalog!.entries[0]!)).state;
+
+    const edited = structuredClone(state.drafts["morning.json"]!.prayer);
+    edited.id = "evening";
+    state = editDraft(state, edited).state;
+    state = mergeOpResult(state, state, await saveSelected(state, api, state.selectedPath!));
+    expect(loadExportPrefs(root, "morning.json")).toBeNull();
+    expect(loadExportPrefs(root, "evening.json")).toEqual({ format: "html" });
+
+    await deletePrayer(state, api, state.catalog!.entries[0]!);
+    expect(loadExportPrefs(root, "evening.json")).toBeNull();
   });
 
   it("keeps typing that lands while a save awaits the disk", async () => {

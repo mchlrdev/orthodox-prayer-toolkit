@@ -9,6 +9,7 @@ import type { PrayerToolkitApi } from "../host";
 import { trashWord } from "../trashWord";
 import { dirtyLayouts, getLayoutDraft, isLayoutDirty, keepLayout, moveLayoutDraft, saveLayout } from "../layoutDrafts";
 import type { ActiveVariant } from "../variant";
+import { moveExportPrefs } from "../exportPrefs";
 import { movePrayerView, savePrayerView } from "../viewPrefs";
 import { canWrite, textFileState } from "./choices";
 import { validateDraft } from "./draftEdit";
@@ -86,6 +87,7 @@ function applyPersistedPath(
   if (toPath !== fromPath) {
     delete drafts[fromPath];
     movePrayerView(catalog.root, fromPath, toPath);
+    moveExportPrefs(catalog.root, fromPath, toPath);
     moveLayoutDraft(catalog.root, fromPath, toPath);
   }
   const previous = state.drafts[fromPath];

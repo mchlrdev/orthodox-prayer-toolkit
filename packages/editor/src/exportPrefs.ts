@@ -258,6 +258,9 @@ const store = prayerStore<ExportPrefs>("orthodox-prayer-toolkit.export-prefs", (
   isPrefs(value) ? value : undefined,
 );
 
+export const removeExportPrefs = store.remove;
+export const moveExportPrefs = store.move;
+
 export function loadExportPrefs(
   libraryRoot: string,
   path: string,
