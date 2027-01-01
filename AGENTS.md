@@ -100,7 +100,7 @@ Run the app: `PRAYER_TOOLKIT_LIBRARY="$TMPDIR/lib" sh scripts/locked.sh nsh run`
 ## nsh: what to know before touching `native/app`
 
 - **Lock.** `nsh check/test/run/package` rewrite `.nsh/`: always `sh scripts/locked.sh nsh …`, one at a time. It also prepares the patched nsh crate (development.md).
-- **Not a browser, not Node.** No DOM; `src/platform/globals.ts` provides the few globals the shared code uses, `src/platform/react.ts` the React hooks. Shared code must run on both.
+- **Not a browser, not Node.** No DOM; `src/platform/globals.ts` provides the few globals the shared code uses, `src/platform/react.ts` the React hooks. Shared code must run here and in the package tests (Node, jsdom).
 - **`capabilities` in `nsh.json` are enforced** in tests and packages (files, dialogs, URLs, environment variables). Dialog and filter mistakes only show in a package.
 - **`path.sep` is `undefined`** at run time.
 - **Tests** work on throwaway Libraries under `target/`. Never point anything at a real Library.

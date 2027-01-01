@@ -56,7 +56,6 @@ let version = 0;
 function emit(): void {
   version++;
   for (const listener of listeners) listener();
-  // The window's "edited" mark and Save follow layouts too.
 }
 
 export function layoutDraftKey(root: string, prayerPath: string): string {

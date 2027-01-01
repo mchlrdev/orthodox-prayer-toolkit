@@ -1,6 +1,6 @@
 /**
- * The browser globals the shared code reaches for, as small as it needs them.
- * Import this before anything from packages/editor.
+ * Globals that the shared code and its libraries reach for and nsh does not
+ * have. Import this before anything from packages/editor.
  */
 import { platform } from "nsh";
 import { localStorageMirror } from "./localStorage";
@@ -28,11 +28,6 @@ function deepClone<T>(value: T, seen = new Map<object, unknown>()): T {
   }
   return out as T;
 }
-
-/** The text surface's selection, for the session code (`setSelectionSource`). */
-export const editorProbe = {
-  selection: "",
-};
 
 const global = globalThis as unknown as Record<string, unknown>;
 global.structuredClone ??= deepClone;

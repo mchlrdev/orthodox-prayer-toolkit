@@ -13,7 +13,7 @@ import { readFile, stat, writeFile } from "fs/promises";
 import type { Source } from "@orthodox-prayer-toolkit/core";
 import { PdfWithoutTextError } from "@orthodox-prayer-toolkit/import/importDraft/pdfLayout";
 import { inputUrl, readImportInput } from "@orthodox-prayer-toolkit/import/importDraft/readInput";
-import { ocrPackFor } from "@orthodox-prayer-toolkit/import/importDraft/useOcrLanguages";
+import { ocrPackFor } from "@orthodox-prayer-toolkit/import/importDraft/ocrCatalog";
 import { ScanCancelled } from "@orthodox-prayer-toolkit/import/importDraft/scanSource";
 import { getImportApi, type OcrLanguageStatus } from "@orthodox-prayer-toolkit/import/host";
 import type { StartImportInput } from "@orthodox-prayer-toolkit/import/importDraft/useImportDraft";

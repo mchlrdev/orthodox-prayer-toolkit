@@ -13,6 +13,11 @@ let current: EditorCommands | null = null;
 
 export const editorHandle = (): EditorCommands | null => current;
 
+/** The text surface's selection, for the session code (`setSelectionSource`). */
+export const editorProbe = {
+  selection: "",
+};
+
 /** Where Find starts: the first hit from the caret on. */
 export function findFrom() {
   const at = current?.caret();

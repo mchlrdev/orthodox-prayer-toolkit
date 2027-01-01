@@ -27,10 +27,9 @@ import {
 import { PrayerEditor } from "../editor/PrayerEditor";
 import type { PrayerSurfaceHandle } from "../editor/wiring";
 import { columnLayout } from "../editor/geometry";
-import { setEditorHandle } from "../editor/handle";
+import { setEditorHandle, editorProbe } from "../editor/handle";
 import { takeCaret, type PlacedCaret } from "../editor/caretPlace";
 import type { CellPosition, CellRange, ContextRequest, EditorColumn, EditorHandle, EditorMatch, EditorRow, RowRect, SelectionChange } from "../editor/types";
-import { editorProbe } from "../platform/globals";
 import { sendCommand } from "../platform/commands";
 import { onSought, pick, prayerFinder, stillHere, type Finder } from "../app/store";
 import { appearance, focusedBlock, scrollAnchor, editorApi } from "../app/ui";

@@ -10,24 +10,6 @@
       "problemMatcher": []
     },
     {
-      "label": "dev",
-      "type": "shell",
-      "command": "pnpm dev",
-      "options": { "cwd": "${workspaceFolder}" },
-      "group": "build",
-      "isBackground": true,
-      "problemMatcher": []
-    },
-    {
-      "label": "dev:electron",
-      "type": "shell",
-      "command": "pnpm dev:electron",
-      "options": { "cwd": "${workspaceFolder}" },
-      "group": "build",
-      "isBackground": true,
-      "problemMatcher": []
-    },
-    {
       "label": "build",
       "type": "shell",
       "command": "pnpm build",
