@@ -114,7 +114,7 @@ Prayer + Kind styles + layout ──► Core printDocumentInput()   rows, looks,
 
 - **Core** (`printStyle.ts`, `printCoverInput.ts`) resolves a Prayer, its visible Variants (one column each, at most two), the Kind styles and the layout into rows with their looks, lengths in pt and colours as palette ids.
 - **Book** places title and contents pages, the [kernel](typeset-kernel.md)'s pages, inserts, padding and cover, and says what stands where. The screen and the PDF draw that same list, so neither breaks a line again.
-- **One editing model** (`ext/prayer-editor/src/model.rs`) types into the editor view's endless page and into the book; keys, input method, clipboard and spelling are one module for both (`typing.rs`).
+- **One editing model** (`ext/prayer-editor/src/model/`) types into the editor view's endless page and into the book; keys, input method, clipboard and spelling are one module for both (`typing.rs`).
 - **App** (`native/app/src/print/`): toolbar, pane, inserts and cover. Block actions, menus and the speaker choice are the editor view's (`features/blockActions.ts`).
 - **Screen:** colours are converted from CMYK with an ICC profile. SVG pictures are drawn by the app's SVG renderer, PDF pictures by CoreGraphics (macOS; elsewhere they do not show on screen, the PDF has them).
 - A Prayer of 1170 Blocks opens in about a quarter of a second, a changed margin reaches the screen in about 0.15 s, a key in about 2 ms.
