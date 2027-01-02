@@ -3,8 +3,7 @@
  * does with the Prayer (commit, split, merge, note, Kind, speaker, add, move,
  * delete), with the surface behind `PrayerEditorProps`.
  */
-import { modalCount } from "../ui/Modal";
-import { computed, cleanup, createMotion, effect, signal, Text, untracked, View, type JSX, type ViewRef, keymap } from "nsh";
+import { computed, cleanup, createMotion, effect, signal, Text, untracked, View, type JSX, type ViewRef } from "nsh";
 import { percentFilled,
   isBlockTranslationFilled,
   isTranslationFilled,
@@ -13,7 +12,6 @@ import { percentFilled,
   translationEditorContent,
 } from "@orthodox-prayer-toolkit/editor/prayerEdit/translations";
 import { variantKey, type ActiveVariant } from "@orthodox-prayer-toolkit/editor/variant";
-import { addFlushListener } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { plainProblem } from "@orthodox-prayer-toolkit/editor/plainProblem";
 import {
   kindAllowsSpeaker,
@@ -28,10 +26,11 @@ import { PrayerEditor } from "../editor/PrayerEditor";
 import type { PrayerSurfaceHandle } from "../editor/wiring";
 import { columnLayout } from "../editor/geometry";
 import { setEditorHandle, editorProbe } from "../editor/handle";
+import { ChromeNoteButton, createNoteChrome, editorCommands, findMarks, holdsTyping, shiftF10 } from "../editor/surfaceChrome";
 import { takeCaret, type PlacedCaret } from "../editor/caretPlace";
-import type { CellPosition, CellRange, ContextRequest, EditorColumn, EditorHandle, EditorMatch, EditorRow, RowRect, SelectionChange } from "../editor/types";
+import type { CellPosition, CellRange, ContextRequest, EditorColumn, EditorHandle, EditorMatch, EditorRow, RowRect } from "../editor/types";
 import { sendCommand } from "../platform/commands";
-import { onSought, pick, prayerFinder, stillHere, type Finder } from "../app/store";
+import { pick, prayerFinder, stillHere, type Finder } from "../app/store";
 import { appearance, focusedBlock, scrollAnchor, editorApi } from "../app/ui";
 import { takeWantedHit } from "../print/state";
 import { chatBlocks } from "../import/ui";
@@ -43,7 +42,7 @@ import { PRESS, tween } from "../ui/motion";
 import { isUnlimitedColumnWidth } from "@orthodox-prayer-toolkit/editor/languageFontPrefs";
 import { KindPicker } from "./KindPicker";
 import { blockActions, contextAtOf, lastAddedKind, type ContextMenuAt, type EditedDraft } from "./blockActions";
-import { NoteButton, SpeakerPicker, type Box } from "./textChrome";
+import { SpeakerPicker, type Box } from "./textChrome";
 import { Pressable } from "../ui/Pressable";
 import { AddTranslation, ColumnName } from "./ColumnHead";
 
@@ -88,35 +87,16 @@ export function EditorHost(props: { draft?: ImportEditor }) {
   const shownRect = computed(() => rowRects().find((r) => r.blockId === shownId()) ?? null);
   const overChrome = signal(false);
   const chromeMenu = signal<"kind" | "speaker" | null>(null);
-  const selection = signal<SelectionChange | null>(null);
   // The open right-click menu: where, on which cell, and the caret it left.
   const contextAt = signal<ContextMenuAt | null>(null);
   let host: ViewRef | null = null;
   let hideTimer: ReturnType<typeof setTimeout> | null = null;
-  // The note button follows a selection, or the note under the pointer.
-  const noteHover = signal<(CellRange & { rect: Box }) | null>(null);
-  let noteTimer: ReturnType<typeof setTimeout> | null = null;
-  const keepNote = () => {
-    if (noteTimer) clearTimeout(noteTimer);
-    noteTimer = null;
-  };
-  const dropNoteSoon = () => {
-    keepNote();
-    noteTimer = setTimeout(() => noteHover.set(null), 220);
-  };
+  const note = createNoteChrome<CellRange & { rect: Box }>();
+  const { selection, noteHover, keepNote, dropNoteSoon } = note;
   /** The unsure word under the pointer (scans). */
   const unclearAt = signal<Box | null>(null);
   /** Caret box of the last selection, for a menu opened from the keyboard. */
   let caret: { blockId: string; rect: Box } | null = null;
-  /** Whether the last selection overlaps an inline note (the menu offers to remove it). */
-  let selectionOverNote = false;
-  /** The note button has the pointer or the focus: its press must not clear the selection. */
-  let overNoteChrome = false;
-  /** The text surface has the focus (a blur to the note button keeps its selection for the press). */
-  let textFocused = false;
-  /** The range last shown over the note button: a press acts on it even if the selection is gone. */
-  let noteTarget: (CellRange & { overNote: boolean }) | null = null;
-
   place = () => {
     const at = focusedBlock();
     return at && rowRects().some((r) => r.blockId === at) ? at : scrollAnchor();
@@ -142,8 +122,6 @@ export function EditorHost(props: { draft?: ImportEditor }) {
     onNoteToggled: () => selection.set(null),
   });
   const finder = own?.finder ?? prayerFinder;
-  const activeMatch = finder.pick((f) => (f.state.open ? f.activeIndex : -1));
-  const found = finder.pick((f) => (f.state.open ? f.matches : null));
 
   const columns = computed<EditorColumn[]>(() => {
     const p = prayer();
@@ -218,33 +196,14 @@ export function EditorHost(props: { draft?: ImportEditor }) {
     return input;
   });
 
-  const matches = computed(() => {
-    const list = found();
-    if (!list) return [];
-    const current = activeMatch();
-    return list.map((m, i) => ({
-      blockId: m.blockId,
-      column: variantKey(m.col),
-      start: m.start,
-      end: m.end,
-      current: i === current,
-    }));
-  });
-
-  // A search brings its hit into view.
-  onSought(finder, (hit) => handle?.revealHit(hit.blockId, variantKey(hit.col), hit.start, hit.end));
+  const matches = findMarks(finder, () => handle);
 
   // Each Prayer comes back where it was left.
   effect(() => {
     const open = at();
     untracked(() => {
       shownId.set(null);
-      selection.set(null);
-      selectionOverNote = false;
-      overNoteChrome = false;
-      textFocused = false;
-      noteTarget = null;
-      noteHover.set(null);
+      note.reset();
       if (!returning) takeCaret();
       focusedBlock.set(null);
       const anchor = open ? scrollMemory.get(open) : undefined;
@@ -270,15 +229,11 @@ export function EditorHost(props: { draft?: ImportEditor }) {
   };
 
   /** Shift+F10 in the text: the Block's menu at the caret. */
-  let unbindMenu: (() => void) | null = null;
-  const menuKey = (cell: CellPosition | null) => {
-    unbindMenu?.();
-    unbindMenu = null;
-    if (!cell) return;
-    unbindMenu = keymap.bind(
-      "shift+f10",
-      () => {
-        if (modalCount() > 0) return;
+  const bindMenu = shiftF10();
+  const menuKey = (cell: CellPosition | null) =>
+    bindMenu(
+      cell &&
+      (() => {
         const rect = caret?.blockId === cell.blockId ? caret.rect : null;
         const range = handle.selection();
         const own = range && range.blockId === cell.blockId && range.column === cell.column ? range : null;
@@ -286,20 +241,17 @@ export function EditorHost(props: { draft?: ImportEditor }) {
           blockId: cell.blockId,
           inText: true,
           range: own,
-          overNote: own !== null && selectionOverNote,
+          overNote: own !== null && note.overNote(),
           spelling: null,
           x: rect?.x ?? 24,
           y: rect ? rect.y + rect.height : 24,
         });
-      },
-      { when: "always" },
+      }),
     );
-  };
-  cleanup(() => unbindMenu?.());
 
   const openContextMenu = async (at: ContextRequest) => {
     const range = handle.selection();
-    const overNote = selectionOverNote;
+    const overNote = note.overNote();
     const still = stillHere();
     const origin = await host?.measure();
     if (!origin || still()) return;
@@ -569,18 +521,16 @@ export function EditorHost(props: { draft?: ImportEditor }) {
   const setHandle = (next: EditorHandle) => {
     handle = next;
     editorApi.set(next);
-    setEditorHandle({
-      openSpeakerMenu: () => {
-        const block = actions.blockOf(focusedBlock());
-        if (!block || (block.speaker === undefined && !kindAllowsSpeaker(block.kind, prayer()!))) return;
-        openSpeakerPicker(block.id, caret?.blockId === block.id ? caret.rect : null);
-      },
-      toggleNote: () => {
-        const range = handle.selection();
-        if (range) actions.toggleNote(range);
-      },
-      caret: () => handle.selection(),
-    });
+    setEditorHandle(
+      editorCommands({
+        surface: () => handle,
+        actions,
+        focused: () => focusedBlock(),
+        prayer: () => prayer()!,
+        caret: () => caret,
+        openSpeaker: openSpeakerPicker,
+      }),
+    );
   };
 
   const speakerPicker = signal<{ blockId: string; x: number; y: number } | null>(null);
@@ -591,14 +541,13 @@ export function EditorHost(props: { draft?: ImportEditor }) {
       y: at ? at.y + at.height + TOP : 48,
     });
 
-  const onFlush = () => handle?.flush();
-  const stopFlushing = addFlushListener(onFlush);
-  cleanup(() => {
-    stopFlushing();
-    handle?.flush();
-    setEditorHandle(null);
-    editorApi.set(null);
-  });
+  holdsTyping(
+    () => handle,
+    () => {
+      setEditorHandle(null);
+      editorApi.set(null);
+    },
+  );
 
   const noteAt = computed(() => {
     const chosen = selection();
@@ -606,12 +555,7 @@ export function EditorHost(props: { draft?: ImportEditor }) {
     const hovered = noteHover();
     return hovered ? { ...hovered, overNote: true } : null;
   });
-  // What the button acts on: kept while it is shown, so a press still lands
-  // after the text lost its selection to the button's own focus.
-  effect(() => {
-    const at = noteAt();
-    if (at) noteTarget = at;
-  });
+  note.follow(noteAt);
   // Centred above the text it marks.
   const notePosition = () => {
     const rect = noteAt()?.rect;
@@ -667,26 +611,14 @@ export function EditorHost(props: { draft?: ImportEditor }) {
           onSelectionChange={(next) => {
             own?.onSelection?.(next);
             if (next?.rect) caret = { blockId: next.blockId, rect: next.rect };
-            // The surface lost its focus to the note button: the selection stays for the press.
-            if (overNoteChrome && !textFocused && !(next && next.start !== next.end)) {
-              selectionOverNote = false;
-              editorProbe.selection = "";
-              return;
-            }
-            selectionOverNote = next?.overNote === true;
-            selection.set(next && next.start !== next.end && !own?.shows?.(next) ? next : null);
-            editorProbe.selection = next && next.start !== next.end ? handle.selectionText() : "";
+            editorProbe.selection = note.selectionChanged(next, () => handle.selectionText(), (chosen) => own?.shows?.(chosen));
           }}
           onFocusChange={(cell) => {
             menuKey(cell);
+            note.focusChanged(cell !== null);
             if (cell) {
-              textFocused = true;
-              overNoteChrome = false;
               focusedBlock.set(cell.blockId);
               chatBlocks.set([cell.blockId]);
-            } else {
-              textFocused = false;
-              if (!overNoteChrome) selection.set(null);
             }
           }}
           onHoverRow={(blockId) => {
@@ -730,45 +662,12 @@ export function EditorHost(props: { draft?: ImportEditor }) {
         </View>
       </If>
       <If when={noteAt() && (!noteAt()!.rect || inView(noteAt()!.rect!.y, 36))}>
-        <NoteButton
+        <ChromeNoteButton
+          note={note}
+          at={noteAt()!}
           style={notePosition()}
-          over={noteAt()!.overNote}
-          onMouseEnter={() => {
-            overNoteChrome = true;
-            keepNote();
-          }}
-          onMouseLeave={() => {
-            overNoteChrome = false;
-            if (!textFocused) selection.set(null);
-            else if (!selection()) dropNoteSoon();
-          }}
-          onFocusIn={() => (overNoteChrome = true)}
-          onFocusOut={() => {
-            overNoteChrome = false;
-            if (!textFocused) selection.set(null);
-          }}
-          onUnmount={() => {
-            overNoteChrome = false;
-          }}
-          onPress={() => {
-            const shown = noteAt();
-            // A kept range counts only while it is still the surface's selection.
-            const current = handle.selection();
-            const kept =
-              noteTarget &&
-              current &&
-              current.blockId === noteTarget.blockId &&
-              current.column === noteTarget.column &&
-              current.start === noteTarget.start &&
-              current.end === noteTarget.end
-                ? noteTarget
-                : null;
-            const range = shown ?? kept;
-            overNoteChrome = false;
-            if (!range) return;
-            noteHover.set(null);
-            actions.toggleNote(range);
-          }}
+          current={() => handle.selection()}
+          onToggle={actions.toggleNote}
         />
       </If>
       <If when={contextAt()}>

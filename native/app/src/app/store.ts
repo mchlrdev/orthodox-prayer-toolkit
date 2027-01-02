@@ -1,5 +1,5 @@
 /**
- * The app's state: the session hook shared with Electron (running in a hook
+ * The app's state: the session hook of packages/editor (running in a hook
  * store), find and replace (the same), and what only the shell knows.
  */
 import { printActive } from "../print/state";

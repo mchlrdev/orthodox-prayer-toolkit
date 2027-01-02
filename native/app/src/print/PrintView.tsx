@@ -6,8 +6,7 @@
  */
 import { allOfKind } from "./names";
 import { toast } from "../ui/Feedback";
-import { modalCount } from "../ui/Modal";
-import { cleanup, computed, effect, keymap, signal, Text, untracked, View, type ViewRef } from "nsh";
+import { cleanup, computed, effect, signal, Text, untracked, View, type ViewRef } from "nsh";
 import { PrintTypefaces } from "prayer-editor";
 import {
   coverTitleHidden,
@@ -16,7 +15,6 @@ import {
   layoutFonts,
   lowResolutionImages,
   resolveDisplayTitle,
-  kindAllowsSpeaker,
   moveInsert,
   removeInsert,
   resolveCover,
@@ -27,16 +25,17 @@ import {
   type PrintDocumentInput,
 } from "@orthodox-prayer-toolkit/core";
 import { variantKey, variantLabel } from "@orthodox-prayer-toolkit/editor/variant";
-import { addFlushListener, flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
+import { flushPendingEdits } from "@orthodox-prayer-toolkit/editor/appCommands";
 import { api } from "../platform/api";
 import { painted } from "../platform/readers";
 import { onCommand, sendCommand } from "../platform/commands";
 import { AddTranslation, ColumnName } from "../features/ColumnHead";
 import { setEditorHandle, editorProbe } from "../editor/handle";
-import type { CellRange, SelectionChange } from "../editor/types";
+import type { CellRange } from "../editor/types";
+import { ChromeNoteButton, createNoteChrome, editorCommands, findMarks, holdsTyping, shiftF10 } from "../editor/surfaceChrome";
 import { blockActions, contextAtOf, type ContextMenuAt } from "../features/blockActions";
-import { NoteButton, SpeakerPicker, type Box } from "../features/textChrome";
-import { notDone, onSought, pick, pickFind, prayerFinder, session, stillHere } from "../app/store";
+import { SpeakerPicker, type Box } from "../features/textChrome";
+import { notDone, pick, prayerFinder, session, stillHere } from "../app/store";
 import { focusedBlock, prayerSettings, editorApi } from "../app/ui";
 import { Button, IconButton } from "../ui/Button";
 import { createGlide, GlideFill } from "../ui/GlideHover";
@@ -69,8 +68,6 @@ export function PrintView() {
   const loaded = computed(() => layoutState().loaded);
 
   const columns = computed(() => visible().slice(0, 2), { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
-  const activeMatch = pickFind((f) => (f.state.open ? f.activeIndex : -1));
-  const found = pickFind((f) => (f.state.open ? f.matches : null));
   const source = computed<PrintSource | null>(
     () => {
       const p = prayer();
@@ -109,28 +106,11 @@ export function PrintView() {
 
   // ---- typing ----
   let pages: PagesHandle | null = null;
-  const selection = signal<SelectionChange | null>(null);
-  const noteHover = signal<(CellRange & { rect: Box; room?: number | null }) | null>(null);
-  let noteTimer: ReturnType<typeof setTimeout> | null = null;
-  const keepNote = () => {
-    if (noteTimer) clearTimeout(noteTimer);
-    noteTimer = null;
-  };
-  const dropNoteSoon = () => {
-    keepNote();
-    noteTimer = setTimeout(() => noteHover.set(null), 220);
-  };
+  const note = createNoteChrome<CellRange & { rect: Box; room?: number | null }>();
+  const { selection, noteHover, keepNote, dropNoteSoon } = note;
   const actions = blockActions({ handle: () => pages!, onNoteToggled: () => selection.set(null) });
   /** Caret box of the last selection, for a menu opened from the keyboard. */
   let caret: { blockId: string; rect: Box } | null = null;
-  /** Whether the last selection overlaps an inline note (the menu offers to remove it). */
-  let selectionOverNote = false;
-  /** The note button has the pointer or the focus: its press must not clear the selection. */
-  let overNoteChrome = false;
-  /** The pages have the focus (a blur to the note button keeps its selection for the press). */
-  let textFocused = false;
-  /** The range last shown over the note button: a press acts on it even if the selection is gone. */
-  let noteTarget: (CellRange & { overNote: boolean; room?: number | null }) | null = null;
   const speakerAt = signal<{ blockId: string; x: number; y: number } | null>(null);
   /** The bar's laid-out height: where the pages start. */
   const barHeight = signal(BAR);
@@ -141,44 +121,27 @@ export function PrintView() {
     pagesHandle.set(next);
     // The outline and the menu's commands act on the pages now.
     editorApi.set(next);
-    setEditorHandle({
-      openSpeakerMenu: () => {
-        const block = actions.blockOf(focusedBlock());
-        if (!block || (block.speaker === undefined && !kindAllowsSpeaker(block.kind, prayer()!))) return;
-        const at = caret?.blockId === block.id ? caret.rect : null;
-        speakerAt.set({ blockId: block.id, x: at?.x ?? 24, y: at ? at.y + at.height + barHeight() : 48 });
-      },
-      toggleNote: () => {
-        const range = next.selection();
-        if (range) actions.toggleNote(range);
-      },
-      caret: () => next.selection(),
-    });
+    setEditorHandle(
+      editorCommands({
+        surface: () => next,
+        actions,
+        focused: () => focusedBlock(),
+        prayer: () => prayer()!,
+        caret: () => caret,
+        openSpeaker: (blockId, at) => speakerAt.set({ blockId, x: at?.x ?? 24, y: at ? at.y + at.height + barHeight() : 48 }),
+      }),
+    );
   };
-  const onFlush = () => pages?.flush();
-  const stopFlushing = addFlushListener(onFlush);
-  cleanup(() => {
-    stopFlushing();
-    pages?.flush();
-    pagesHandle.set(null);
-    setEditorHandle(null);
-    editorApi.set(null);
-  });
+  holdsTyping(
+    () => pages,
+    () => {
+      pagesHandle.set(null);
+      setEditorHandle(null);
+      editorApi.set(null);
+    },
+  );
 
-  const matches = computed(() => {
-    const list = found();
-    if (!list) return [];
-    const current = activeMatch();
-    return list.map((m, i) => ({
-      blockId: m.blockId,
-      column: variantKey(m.col),
-      start: m.start,
-      end: m.end,
-      current: i === current,
-    }));
-  });
-  // A search brings its hit into view.
-  onSought(prayerFinder, (hit) => pages?.revealHit(hit.blockId, variantKey(hit.col), hit.start, hit.end));
+  const matches = findMarks(prayerFinder, () => pages);
 
   // ---- inserts ----
   const insert = computed(() => {
@@ -311,15 +274,12 @@ export function PrintView() {
     if (spot) speakerAt.set({ blockId: at.blockId, ...spot });
   };
   /** Shift+F10 on the pages: the Block's menu at the caret. */
-  let unbindMenu: (() => void) | null = null;
-  const menuKey = (blockId: string | null) => {
-    unbindMenu?.();
-    unbindMenu = null;
-    if (!blockId) return;
-    unbindMenu = keymap.bind(
-      "shift+f10",
-      () => {
-        if (modalCount() > 0) return;
+  const bindMenu = shiftF10();
+  const menuKey = (blockId: string | null) =>
+    bindMenu(
+      blockId === null
+        ? null
+        : () => {
         const rect = caret?.blockId === blockId ? caret.rect : null;
         const range = pages?.selection() ?? null;
         const own = range && range.blockId === blockId ? range : null;
@@ -327,20 +287,17 @@ export function PrintView() {
           blockId,
           inText: true,
           range: own,
-          overNote: own !== null && selectionOverNote,
+          overNote: own !== null && note.overNote(),
           spelling: null,
           x: rect?.x ?? 24,
           y: rect ? rect.y + rect.height + barHeight() : barHeight() + 24,
         });
-      },
-      { when: "always" },
+          },
     );
-  };
-  cleanup(() => unbindMenu?.());
 
   const onContextMenu = async (at: PagePick) => {
     const range = pages?.selection() ?? null;
-    const overNote = selectionOverNote;
+    const overNote = note.overNote();
     select(at.blockId);
     const cell = { ...at, column: columns()[at.column] ? variantKey(columns()[at.column]!) : "" };
     const spot = await inHost(at.x, at.y);
@@ -362,12 +319,7 @@ export function PrintView() {
     const rect = at?.rect;
     return rect && (rect.y + rect.height <= 0 || rect.y >= pagesHeight()) ? null : at;
   });
-  // What the button acts on: kept while it is shown, so a press still lands
-  // after the text lost its selection to the button's own focus.
-  effect(() => {
-    const at = noteAt();
-    if (at) noteTarget = at;
-  });
+  note.follow(noteAt);
   const notePosition = () => {
     const { rect, room } = noteAt()!;
     if (!rect) return { left: 24, bottom: 16 };
@@ -656,25 +608,12 @@ export function PrintView() {
         onRedoRequest={() => sendCommand("redo")}
         onSelectionChange={(next) => {
           if (next?.rect) caret = { blockId: next.blockId, rect: next.rect };
-          // The pages lost their focus to the note button: the selection stays for the press.
-          if (overNoteChrome && !textFocused && !(next && next.start !== next.end)) {
-            selectionOverNote = false;
-            editorProbe.selection = "";
-            return;
-          }
-          selectionOverNote = next?.overNote === true;
-          selection.set(next && next.start !== next.end ? next : null);
-          editorProbe.selection = next && next.start !== next.end ? (pages?.selectionText() ?? "") : "";
+          editorProbe.selection = note.selectionChanged(next, () => pages?.selectionText() ?? "");
         }}
         onFocusChange={(cell) => {
           menuKey(cell?.blockId ?? null);
-          if (!cell) {
-            textFocused = false;
-            if (!overNoteChrome) selection.set(null);
-            return;
-          }
-          textFocused = true;
-          overNoteChrome = false;
+          note.focusChanged(cell !== null);
+          if (!cell) return;
           focusedBlock.set(cell.blockId);
           // Into the text: no insert is picked any more.
           if (untracked(insert)) layoutNow().selectInsert(null);
@@ -698,45 +637,12 @@ export function PrintView() {
       </View>
 
       <If when={noteAt()}>
-        <NoteButton
+        <ChromeNoteButton
+          note={note}
+          at={noteAt()!}
           style={notePosition()}
-          over={noteAt()!.overNote}
-          onMouseEnter={() => {
-            overNoteChrome = true;
-            keepNote();
-          }}
-          onMouseLeave={() => {
-            overNoteChrome = false;
-            if (!textFocused) selection.set(null);
-            else if (!selection()) dropNoteSoon();
-          }}
-          onFocusIn={() => (overNoteChrome = true)}
-          onFocusOut={() => {
-            overNoteChrome = false;
-            if (!textFocused) selection.set(null);
-          }}
-          onUnmount={() => {
-            overNoteChrome = false;
-          }}
-          onPress={() => {
-            const shown = noteAt();
-            // A kept range counts only while it is still the pages' selection.
-            const current = pages?.selection() ?? null;
-            const kept =
-              noteTarget &&
-              current &&
-              current.blockId === noteTarget.blockId &&
-              current.column === noteTarget.column &&
-              current.start === noteTarget.start &&
-              current.end === noteTarget.end
-                ? noteTarget
-                : null;
-            const range = shown ?? kept;
-            overNoteChrome = false;
-            if (!range) return;
-            noteHover.set(null);
-            actions.toggleNote(range);
-          }}
+          current={() => pages?.selection() ?? null}
+          onToggle={actions.toggleNote}
         />
       </If>
       <If when={context()}>
