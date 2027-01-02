@@ -8,6 +8,7 @@ Standalone toolkit: multilingual liturgical **prayer JSON** + **Core** library +
 
 - **The product is the native app**, `native/app` (TSX and Rust on [nsh](https://github.com/longbridge/nsh) 0.11). New features and fixes go there.
 - The old Electron app is gone. UI-free editor logic stays in `packages/editor`.
+- Build leftovers of the old app are archived, untracked, in `.scratch/archive/old-app/`. Leave them there; no need to ask about them.
 
 ## Read first
 
