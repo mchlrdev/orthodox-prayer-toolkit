@@ -1,6 +1,6 @@
 {
   "name": "@orthodox-prayer-toolkit/editor",
-  "version": "2026.1231.1",
+  "version": "2027.102.1",
   "private": true,
   "description": "The editor without a UI: session, Prayer edits, catalog, find and replace, prefs; used by the native app",
   "type": "module",

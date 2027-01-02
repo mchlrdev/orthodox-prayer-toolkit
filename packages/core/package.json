@@ -1,6 +1,6 @@
 {
   "name": "@orthodox-prayer-toolkit/core",
-  "version": "2026.1231.1",
+  "version": "2027.102.1",
   "description": "Schema, validation, flat export, kind indexing, and style resolution for prayer JSON",
   "type": "module",
   "main": "./dist/index.js",

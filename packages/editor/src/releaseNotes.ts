@@ -40,7 +40,7 @@ export function notesMarkdown(entry: ReleaseNotesEntry): string {
 export const RELEASE_NOTES: ReleaseNotesEntry[] = [
   {
     // The next release. Add lines here before pushing user-visible UI/export work (docs/RELEASE.md).
-    version: "next",
+    version: "2027.102.1",
     fixed: ["Export settings stay with a renamed prayer and go with a deleted one"],
   },
   {

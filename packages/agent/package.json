@@ -1,6 +1,6 @@
 {
   "name": "@orthodox-prayer-toolkit/agent",
-  "version": "2026.1231.1",
+  "version": "2027.102.1",
   "private": true,
   "description": "Agent access: the MCP protocol and tools over the running app (no UI, no Node or DOM APIs)",
   "type": "module",
