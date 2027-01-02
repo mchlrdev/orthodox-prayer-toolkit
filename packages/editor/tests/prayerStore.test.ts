@@ -6,7 +6,8 @@ const KEY = "test.prayer-store";
 const store = prayerStore<string>(KEY, (value) => (typeof value === "string" ? value : undefined));
 
 describe("prayerStore", () => {
-  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage")!;
+  // Node 26 has a localStorage of its own, Node 22 (CI) none.
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   let map: Map<string, string>;
   let writes = 0;
 
@@ -20,7 +21,8 @@ describe("prayerStore", () => {
     };
   });
   afterEach(() => {
-    Object.defineProperty(globalThis, "localStorage", original);
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else Reflect.deleteProperty(globalThis, "localStorage");
   });
 
   it("keeps the same path in two Libraries apart", () => {

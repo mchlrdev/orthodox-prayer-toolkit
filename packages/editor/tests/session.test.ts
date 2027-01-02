@@ -122,12 +122,14 @@ describe("persistPrayer", () => {
 });
 
 describe("export settings of a Prayer file", () => {
-  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage")!;
+  // Node 26 has a localStorage of its own, Node 22 (CI) none.
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   beforeEach(() => {
     memoryLocalStorage();
   });
   afterEach(() => {
-    Object.defineProperty(globalThis, "localStorage", original);
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else Reflect.deleteProperty(globalThis, "localStorage");
   });
 
   /** `morning.json` with saved export choices, open; `to` renames it in the draft. */
